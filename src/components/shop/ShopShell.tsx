@@ -51,7 +51,7 @@ import { ShopHubCard } from './ShopHubCard'
 import { ShopQuizStrip } from './ShopQuizStrip'
 import { ShopFinder } from './ShopFinder'
 import { finderCanShow } from '@/lib/shop/finder'
-import { ShopHeroProvider, ShopMasthead, ShopTwinTiles, ShopBreak } from './ShopHeroes'
+import { ShopHeroProvider, ShopTwinTiles, ShopBreak } from './ShopHeroes'
 import { StackReturnBar } from './StackReturnBar'
 import { BREAK_AFTER_SHELF } from '@/lib/shop/placements'
 import { rememberScroll, readScroll, forgetScroll } from '@/lib/shop/scroll-memory'
@@ -767,16 +767,10 @@ export function ShopShell() {
         )}
 
         {/*
-          The masthead. Uploaded artwork when a founder has added any, and a
-          built one made of the shop's own product photography when not — see
-          `ShopHeroes`. The shop never opens on a blank rectangle waiting for
-          somebody.
+          No masthead picture here any more: the quiz banner above the shop
+          already asks "not sure where to start?" and answers it, so a second
+          picture saying the same thing only pushed the shelves down.
         */}
-        {!searching && (
-          <div className="sf-shophead-mast empty:hidden" style={{ marginTop: 'var(--space-3)' }}>
-            <ShopMasthead products={products} fallback={false} />
-          </div>
-        )}
       </div>
 
       {/*

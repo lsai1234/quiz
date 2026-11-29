@@ -31,12 +31,35 @@ describe('the quiz banner', () => {
       }
     }
 
+    // A stem climbs from its point to its own label: it must not run up through
+    // another label on the way (Priya's 6:00 and 7:30 sit almost on top of each other).
+    for (const [screen, width, wide] of [['phone', 230, false], ['phone', 270, false], ['laptop', 600, true]] as const) {
+      for (const ex of BANNER_EXAMPLES) {
+        it(`keeps every stem clear of the other labels for ${ex.who} on a ${screen} (${width})`, () => {
+          const items = ex.day.map(([h, name]) => ({ x: dayX(h, width), w: labelWidth(h, name, wide) }))
+          const placed = placeLabels(items, width)
+          placed.forEach((label, i) => {
+            items.forEach((point, j) => {
+              if (i === j || placed[j].row <= label.row) return
+              const runsThrough = point.x >= label.start && point.x <= label.start + items[i].w
+              expect({ stem: j, label: i, runsThrough }).toEqual({ stem: j, label: i, runsThrough: false })
+            })
+          })
+        })
+      }
+    }
+
     it('puts a label on the row nearest the line when it fits', () => {
       expect(placeLabels([{ x: 50, w: 60 }, { x: 200, w: 60 }], 300).map((p) => p.row)).toEqual([0, 0])
     })
 
-    it('lifts a label that would touch the one before', () => {
-      expect(placeLabels([{ x: 100, w: 80 }, { x: 130, w: 80 }], 300).map((p) => p.row)).toEqual([0, 1])
+    it('moves two labels that would touch apart, without a stem through either', () => {
+      const items = [{ x: 100, w: 80 }, { x: 130, w: 80 }]
+      const [a, b] = placeLabels(items, 300)
+      const touch = a.row === b.row && a.start < b.start + 80 + 10 && b.start < a.start + 80 + 10
+      expect(touch).toBe(false)
+      const through = (label: typeof a, x: number, stemRow: number) => stemRow > label.row && x >= label.start && x <= label.start + 80
+      expect(through(a, 130, b.row) || through(b, 100, a.row)).toBe(false)
     })
 
     it('hangs labels at the ends inwards', () => {

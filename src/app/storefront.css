@@ -1277,19 +1277,20 @@
   flex-direction: column;
   justify-content: center;
   align-items: flex-start;
-  gap: 6px;
-  padding-bottom: 8px;
+  /* Three 20px pills and two 7px gaps, centred: an even 7px clear of the
+     "Example" line above and the foot of the scene below. */
+  gap: 7px;
   transition: opacity 0.35s var(--t-ease), transform 0.5s var(--t-ease);
 }
 
 .sf-qb-chip {
-  padding: 3px 10px;
+  padding: 2px 9px;
   border-radius: var(--r-pill);
   background: var(--text);
   color: var(--bg);
   font-size: 12px;
   font-weight: var(--weight-semibold);
-  line-height: 17px;
+  line-height: 16px;
   white-space: nowrap;
   opacity: 0;
   transform: translateX(-8px);
@@ -1327,19 +1328,23 @@
 .sf-qb.is-line .sf-qb-dot:not(.pick) { opacity: 0; }
 
 /* On the day: a white point in a cyan ring, with a gap of page colour round it
-   so the line reads as passing behind. */
+   so the line reads as passing behind. Smaller on a phone, where two products
+   an hour and a half apart (Priya's 6:00 and 7:30) are under 20px apart: the
+   rings sit side by side instead of one cutting into the other. */
 .sf-qb-dot.node {
-  width: 10px;
-  height: 10px;
-  margin: -5px 0 0 -5px;
+  --qb-node: 8px;
+  --qb-gap: 3px;
+  width: var(--qb-node);
+  height: var(--qb-node);
+  margin: calc(var(--qb-node) / -2) 0 0 calc(var(--qb-node) / -2);
   background: var(--text);
-  box-shadow: 0 0 0 2px var(--accent), 0 0 0 5px var(--bg), 0 0 14px 3px rgba(0, 212, 255, 0.45);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 calc(2px + var(--qb-gap)) var(--bg), 0 0 12px 2px rgba(0, 212, 255, 0.45);
 }
 
 .sf-qb-dot.flash { animation: sf-qb-flash 0.6s var(--t-ease); }
 
 @keyframes sf-qb-flash {
-  40% { box-shadow: 0 0 0 2px var(--accent), 0 0 0 5px var(--bg), 0 0 24px 8px rgba(0, 212, 255, 0.7); }
+  40% { box-shadow: 0 0 0 2px var(--accent), 0 0 0 calc(2px + var(--qb-gap)) var(--bg), 0 0 24px 8px rgba(0, 212, 255, 0.7); }
 }
 
 /* The day: a line from 5am to 11pm that runs on into the bottle's pad. */
@@ -1413,8 +1418,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Labels: one line each, on the first of three rows where they touch nothing
-   (`placeLabels`). */
+/* Labels: one line each, placed so they touch nothing and no stem runs up
+   through another label (`placeLabels`). Labels sit above every stem as well,
+   so if a fourth product ever forces a crossing, the stem passes behind the
+   words rather than over them. */
 .sf-qb-nodes { position: absolute; z-index: 3; inset: 0; pointer-events: none; }
 .sf-qb-node { position: absolute; top: var(--qb-line-y, 78px); --qb-stem: 8px; }
 .sf-qb-node[data-row='1'] { --qb-stem: 30px; }
@@ -1426,6 +1433,7 @@
   bottom: 7px;
   width: 1px;
   height: calc(var(--qb-stem) - 3px);
+  z-index: 0;
   background: linear-gradient(to top, var(--accent), rgba(0, 212, 255, 0.15));
   transform: scaleY(0);
   transform-origin: bottom;
@@ -1436,6 +1444,7 @@
 
 .sf-qb-lab {
   position: absolute;
+  z-index: 1;
   bottom: calc(var(--qb-stem) + 4px);
   display: flex;
   align-items: center;
@@ -1604,6 +1613,7 @@
   .sf-qb-chips { width: 186px; gap: 9px; }
   .sf-qb-chip { padding: 5px 13px; font-size: 13px; line-height: 18px; }
   .sf-qb-ticks span { display: block; }
+  .sf-qb-dot.node { --qb-node: 10px; --qb-gap: 5px; }
   .sf-qb-node { --qb-stem: 10px; }
   .sf-qb-node[data-row='1'] { --qb-stem: 38px; }
   .sf-qb-node[data-row='2'] { --qb-stem: 66px; }

@@ -81,28 +81,68 @@ export interface PlacedLabel {
 export const LABEL_ROWS = 3
 
 /**
- * Place one-line labels above points on the line so no two touch.
+ * Place one-line labels above points on the line so no two touch, and no
+ * point's stem runs up through another point's label.
  *
- * Each label is centred over its point unless that would push it past an end
- * of the line, in which case it hangs from the point towards the middle
- * (`inset` past the point, so it still reads as belonging to it). Then each
- * takes the lowest row on which it clears every label already there by `gap`.
- * With three labels and three rows the last fallback never triggers, but it is
- * there so a fourth product would overlap visibly rather than vanish.
+ * A label sits centred over its point, or hangs from it to one side (`inset`
+ * past the point, so it still reads as belonging to it); never past an end of
+ * the line by more than that. It goes on one of three rows, and a stem climbs
+ * from its point to its own label, so it crosses any label on a lower row that
+ * sits over the point: two products close in time (Priya's 6:00 and 7:30) read
+ * as a tangle of lines through words.
+ *
+ * So the labels are placed together rather than one at a time. Of every way to
+ * put them (centred or hung either side, on each row: 729 ways for three, which
+ * costs nothing to try), the one with no two touching, then the fewest stems
+ * through a label, then the fewest labels hung to one side, then the labels
+ * nearest the line. When nothing clears completely (a fourth product, a very
+ * narrow line) the best of them still overlaps visibly rather than a label
+ * vanishing.
  */
 export function placeLabels(items: Array<{ x: number; w: number }>, width: number, gap = 10, inset = 8): PlacedLabel[] {
-  const ends = Array.from({ length: LABEL_ROWS }, () => -Infinity)
-  return items.map(({ x, w }) => {
-    let align: LabelAlign
-    let start: number
-    if (x - w / 2 < 0) { align = 'l'; start = x - inset }
-    else if (x + w / 2 > width) { align = 'r'; start = x + inset - w }
-    else { align = 'c'; start = x - w / 2 }
-    let row = ends.findIndex((end) => start >= end + gap)
-    if (row < 0) row = LABEL_ROWS - 1
-    ends[row] = start + w
-    return { align, row, start }
+  type Option = { align: LabelAlign; start: number; end: number }
+  const options: Option[][] = items.map(({ x, w }) => {
+    const all: Option[] = [
+      { align: 'c', start: x - w / 2, end: x + w / 2 },
+      { align: 'l', start: x - inset, end: x - inset + w },
+      { align: 'r', start: x + inset - w, end: x + inset },
+    ]
+    const fits = all.filter((o) => o.start >= -inset && o.end <= width + inset)
+    // Too long for the line whichever way: hang it inwards from the nearer end.
+    return fits.length ? fits : [x < width / 2 ? all[1] : all[2]]
   })
+  const n = items.length
+  const pick: Option[] = options.map((o) => o[0])
+  const rows: number[] = new Array(n).fill(0)
+  const cost = () => {
+    let touching = 0
+    let crossing = 0
+    let hung = 0
+    for (let i = 0; i < n; i++) {
+      if (pick[i].align !== 'c' && options[i][0].align === 'c') hung++
+      for (let j = 0; j < n; j++) {
+        if (i === j) continue
+        if (j > i && rows[i] === rows[j] && pick[i].start < pick[j].end + gap && pick[j].start < pick[i].end + gap) touching++
+        // j's stem climbs past i's row when j's point sits under i's label.
+        if (rows[j] > rows[i] && items[j].x >= pick[i].start && items[j].x <= pick[i].end) crossing++
+      }
+    }
+    return touching * 10000 + crossing * 1000 + hung * 10 + rows.reduce((a, r) => a + r, 0)
+  }
+  let best = { cost: Infinity, pick: [...pick], rows: items.map((_, i) => Math.min(i, LABEL_ROWS - 1)) }
+  const walk = (i: number) => {
+    if (i === n) {
+      const c = cost()
+      if (c < best.cost) best = { cost: c, pick: [...pick], rows: [...rows] }
+      return
+    }
+    for (const o of options[i]) {
+      pick[i] = o
+      for (let r = 0; r < LABEL_ROWS; r++) { rows[i] = r; walk(i + 1) }
+    }
+  }
+  if (n <= 5) walk(0)
+  return best.pick.map(({ align, start }, i) => ({ align, row: best.rows[i], start }))
 }
 
 /**

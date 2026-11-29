@@ -65,6 +65,11 @@ export interface Placement {
   fallback: boolean
   /** Sort order in the Hub, top of the page first. */
   order: number
+  /**
+   * No longer drawn in the shop, and so left out of the Hub. Kept here so
+   * artwork already saved against it still validates and can be read.
+   */
+  retired?: boolean
 }
 
 /**
@@ -88,6 +93,8 @@ export const PLACEMENTS: Placement[] = [
     maxSubhead: 64,
     fallback: true,
     order: 1,
+    // The quiz banner at the top of the shop does this job now.
+    retired: true,
   },
   {
     id: 'duo-a',
@@ -167,9 +174,9 @@ export function isPlacementId(id: string): boolean {
   return BY_ID.has(id)
 }
 
-/** The placements in Hub order. */
+/** The placements in Hub order: the ones the shop still draws. */
 export function placementsInOrder(): Placement[] {
-  return [...PLACEMENTS].sort((a, b) => a.order - b.order)
+  return PLACEMENTS.filter((p) => !p.retired).sort((a, b) => a.order - b.order)
 }
 
 /** `1280x720` — for the guidance text and the error messages. */
