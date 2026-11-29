@@ -27,7 +27,8 @@
     "clean:descriptions": "tsx scripts/clean-descriptions.ts",
     "claims:signoff": "tsx scripts/claims-signoff.ts",
     "claims:signoff:consult": "tsx scripts/consult-claims-signoff.ts",
-    "review-pack:consult": "tsx scripts/consult-review-pack.ts"
+    "review-pack:consult": "tsx scripts/consult-review-pack.ts",
+    "review:patterns": "tsx scripts/consult-pattern-review.ts"
   },
   "dependencies": {
     "@types/canvas-confetti": "^1.9.0",
