@@ -12,7 +12,8 @@ import { AREAS, HABITS, SIGNPOSTS, SOURCES } from './sources'
 import { TRAITS, TRAIT_BY_ID } from './traits'
 import { PATTERNS, PATTERN_BY_ID } from './patterns'
 import { COMPLAINTS } from './complaints'
-import { checkLibrary } from './check'
+import { checkLibrary, checkQuestions } from './check'
+import { QUESTIONS, type Evidence, type QuestionDef } from './questions'
 import type { Cue, PatternDef, PatternKind, TraitDef } from './types'
 
 /** The stack's needs, as a founder would say them. */
@@ -57,6 +58,30 @@ function sourceLink(id: string): string {
   return s.url ? `<a href="${esc(s.url)}">${esc(s.label)}</a>` : esc(s.label)
 }
 
+const ASK_IF: Record<string, string> = { trains: 'Only if they train', 'female-under-55': 'Women under 55', 'female-40-plus': 'Women 40 and over' }
+
+function moves(e: Evidence): string {
+  const t = trait(e.trait)
+  return `<span class="cue ${e.high ? 'yes' : 'no'}" title="${esc(t?.means ?? '')}">${e.high ? '↑' : '↓'} ${esc(t?.label ?? e.trait)} <span class="w">${'●'.repeat(e.w)}</span></span>`
+}
+
+function questionCard(q: QuestionDef): string {
+  const flags = [
+    `<span class="tag q-${q.kind}">${q.kind === 'direct' ? 'Direct' : q.kind === 'indirect' ? 'Indirect' : 'Flipped'}</span>`,
+    q.sweep ? '<span class="tag fix">Opening sweep</span>' : '',
+    q.sensitive ? '<span class="tag sens">Asked gently</span>' : '',
+    q.askIf ? `<span class="tag">${esc(ASK_IF[q.askIf] ?? q.askIf)}</span>` : '',
+    q.splits?.length ? `<span class="tag new">Splits lookalikes</span>` : '',
+  ].join('')
+  const rows = q.options.map((o) => `<tr><td>${esc(o.label)}</td><td>${o.evidence.length ? o.evidence.map(moves).join(' ') : '<span class="none">No change</span>'}</td></tr>`).join('')
+  return `<article class="question" id="q-${q.id}">
+    <div class="qflags">${flags}</div>
+    <p class="qtext">${esc(q.text)}</p>
+    ${q.hint ? `<p class="qhint">${esc(q.hint)}</p>` : ''}
+    <table><tbody>${rows}</tbody></table>
+  </article>`
+}
+
 function patternCard(p: PatternDef): string {
   const needs = Object.entries(p.needs).filter(([, w]) => (w ?? 0) > 0) as [NeedId, number][]
   const habits = p.habits.map((id) => {
@@ -85,7 +110,9 @@ function patternCard(p: PatternDef): string {
 }
 
 export function buildPatternReview(): string {
-  const problems = checkLibrary()
+  const problems = [...checkLibrary(), ...checkQuestions()]
+  const questions = QUESTIONS as QuestionDef[]
+  const kindCount = (k: QuestionDef['kind']) => questions.filter((q) => q.kind === k).length
   const patterns = PATTERNS as PatternDef[]
   const traits = TRAITS as readonly TraitDef[]
   const pairs = COMPLAINTS.reduce((n, c) => n + c.pairs.length, 0)
@@ -158,6 +185,12 @@ dl { display:grid; grid-template-columns:6.5rem 1fr; gap:.4rem .6rem; margin:0; 
 .tag { font-size:.72rem; font-weight:600; padding:.1rem .5rem; border-radius:999px; white-space:nowrap; margin-left:.25rem; }
 .tag.kind-cause { background:var(--accent-soft); color:var(--accent); } .tag.kind-signpost { background:var(--warn-soft); color:var(--warn); } .tag.kind-reassurance { background:var(--good-soft); color:var(--good); }
 .tag.new { background:var(--warn-soft); color:var(--warn); } .tag.fix { background:var(--accent-soft); color:var(--accent); } .tag.sens { background:var(--violet-soft); color:var(--violet); }
+.questions { display:grid; grid-template-columns:repeat(auto-fill,minmax(20rem,1fr)); gap:.8rem; }
+.question { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:.85rem .95rem; display:grid; gap:.45rem; align-content:start; min-width:0; }
+.qflags { display:flex; flex-wrap:wrap; gap:.25rem; } .qflags .tag { margin-left:0; }
+.qtext { font-family:var(--display); font-weight:600; font-size:1rem; line-height:1.35; } .qhint { font-size:.82rem; color:var(--ink-3); }
+.question td:first-child { width:42%; color:var(--ink); } .question td { font-size:.82rem; } .question td .cue { display:inline-block; margin:0 .15rem .2rem 0; }
+.tag.q-direct { background:var(--line); color:var(--ink-2); } .tag.q-indirect { background:var(--accent-soft); color:var(--accent); } .tag.q-flipped { background:var(--violet-soft); color:var(--violet); }
 .tw { overflow-x:auto; background:var(--surface); border:1px solid var(--line); border-radius:12px; } .tw table { min-width:36rem; } .tw td, .tw th { padding:.5rem .7rem; }
 .covers { font-family:var(--body); font-weight:400; font-size:.85rem; color:var(--ink-3); letter-spacing:0; }
 .list { display:grid; gap:.5rem; } .item { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:.65rem .85rem; display:grid; gap:.2rem; font-size:.9rem; } .item small { color:var(--ink-3); }
@@ -165,10 +198,11 @@ ol.problems { color:var(--bad); }
 </style>
 <div class="wrap">
   <header class="intro">
-    <span class="eyebrow">Amp's pattern engine · phase 1 · for your review</span>
+    <span class="eyebrow">Amp's pattern engine · phases 1 and 2 · for your review</span>
     <h1>Amp's pattern library</h1>
-    <p>Everything the new engine will reason with: the traits it measures, the patterns they form, the lookalikes and exactly what tells each pair apart, plus the habits, signposts and sources behind them. This page is built from the code itself, so it's exactly what the engine will use. Comment on anything you'd change, and I'll update the library and republish.</p>
+    <p>Everything the new engine will reason with: the questions, the traits they measure, the patterns those form, the lookalikes and exactly what tells each pair apart, plus the habits, signposts and sources behind them. This page is built from the code itself, so it's exactly what the engine will use. Comment on anything you'd change, and I'll update the library and republish.</p>
     <div class="stats">
+      <div class="stat"><b>${questions.length}</b><span>questions</span></div>
       <div class="stat"><b>${AREAS.length}</b><span>areas of life</span></div>
       <div class="stat"><b>${traits.length}</b><span>traits</span></div>
       <div class="stat"><b>${patterns.length}</b><span>patterns</span></div>
@@ -176,9 +210,19 @@ ol.problems { color:var(--bad); }
       <div class="stat"><b>${pairs}</b><span>lookalike pairs</span></div>
       <div class="stat"><b>${proposed}</b><span>new habits to approve</span></div>
     </div>
-    ${problems.length ? `<span class="ok bad">${problems.length} problems to fix</span><ol class="problems">${problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>` : '<span class="ok">✓ Every rule passes: each finding needs 3+ traits, causes look at 2+ areas of life, every lookalike pair has 3+ tells that can\'t back the other side, signposts never sell, and no claim words anywhere</span>'}
-    <nav><a href="#lookalikes">Lookalikes</a><a href="#patterns">Patterns</a><a href="#traits">Traits</a><a href="#habits">Habits</a><a href="#signposts">Signposts</a><a href="#sources">Sources</a></nav>
+    ${problems.length ? `<span class="ok bad">${problems.length} problems to fix</span><ol class="problems">${problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>` : '<span class="ok">✓ Every rule passes: each finding needs 3+ traits, causes look at 2+ areas of life, every lookalike pair has 3+ tells that can\'t back the other side and a question for each, every asked trait is built from 2+ questions and can move both ways, signposts never sell, and no claim words, exclamation marks or gimmicks anywhere</span>'}
+    <nav><a href="#questions">Questions</a><a href="#lookalikes">Lookalikes</a><a href="#patterns">Patterns</a><a href="#traits">Traits</a><a href="#habits">Habits</a><a href="#signposts">Signposts</a><a href="#sources">Sources</a></nav>
   </header>
+
+  <section class="block" id="questions">
+    <span class="eyebrow">Questions</span>
+    <h2>${questions.length} questions: ${kindCount('direct')} direct, ${kindCount('indirect')} indirect, ${kindCount('flipped')} flipped</h2>
+    <p class="lead">Each answer moves one or more traits: <b>↑</b> towards the trait being there, <b>↓</b> away from it, with dots for how telling it is (● a hint, ●● a clear sign, ●●● about as telling as one answer gets). Statements are answered Me, Sometimes or Not me. Flipped ones are worded so "Me" points away from a problem. "Opening sweep" questions are where every run starts; the rest are chosen one at a time, by whatever would tell Amp the most.</p>
+    ${AREAS.map((a) => {
+      const qs = questions.filter((q) => q.area === a.id)
+      return qs.length ? `<h3>${esc(a.label)} <span class="covers">${qs.length} questions</span></h3><div class="questions">${qs.map(questionCard).join('')}</div>` : ''
+    }).join('')}
+  </section>
 
   <section class="block" id="lookalikes">
     <span class="eyebrow">Lookalikes</span>

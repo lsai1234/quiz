@@ -1,4 +1,4 @@
-import { AREAS, COMPLAINTS, HABITS, PATTERNS, PATTERN_BY_ID, SIGNPOSTS, TRAITS, checkLibrary, lookalikesFor } from '..'
+import { AREAS, COMPLAINTS, HABITS, PATTERNS, PATTERN_BY_ID, QUESTIONS, QUESTION_BY_ID, SIGNPOSTS, TRAITS, checkLibrary, checkQuestions, lookalikesFor } from '..'
 
 /**
  * Amp's pattern engine, phase 1: the library holds together. These are the
@@ -48,5 +48,37 @@ describe('the pattern library', () => {
 
   it('marks new habits as needing approval', () => {
     expect(HABITS.filter((h) => h.status === 'proposed').map((h) => h.id)).toEqual(expect.arrayContaining(['steady-wake-time', 'easy-week']))
+  })
+})
+
+describe('the question bank', () => {
+  it('passes every rule: clean wording, real coverage, every tell askable, every area in the sweep', () => {
+    expect(checkQuestions()).toEqual([])
+  })
+
+  it('is big enough to narrow in, with a real mix of kinds', () => {
+    expect(QUESTIONS.length).toBeGreaterThanOrEqual(160)
+    for (const kind of ['direct', 'indirect', 'flipped'] as const) expect(QUESTIONS.filter((q) => q.kind === kind).length).toBeGreaterThanOrEqual(25)
+  })
+
+  it('answers a flipped statement the other way round', () => {
+    const q = QUESTION_BY_ID['es-wake-before-alarm']
+    expect(q.options.find((o) => o.id === 'me')!.evidence).toEqual([{ trait: 'sleep-debt', high: false, w: 2 }])
+    expect(q.options.find((o) => o.id === 'not-me')!.evidence).toEqual([{ trait: 'sleep-debt', high: true, w: 1 }])
+  })
+
+  it('asks the questions that split low sunlight from short sleep', () => {
+    const lieIn = QUESTION_BY_ID['es-two-good-nights']
+    expect(lieIn.options.map((o) => o.evidence)).toEqual([
+      [{ trait: 'fixed-by-lie-in', high: true, w: 3 }],
+      [{ trait: 'fixed-by-lie-in', high: true, w: 1 }],
+      [{ trait: 'fixed-by-lie-in', high: false, w: 3 }],
+    ])
+    expect(QUESTION_BY_ID['dl-season'].splits).toEqual(expect.arrayContaining(['tired', 'mood']))
+  })
+
+  it('gives every personal question a way not to answer, and keeps training questions to people who train', () => {
+    for (const q of QUESTIONS.filter((x) => x.sensitive && x.format === 'choice')) expect([q.id, q.options.some((o) => /rather not say/i.test(o.label))]).toEqual([q.id, true])
+    for (const q of QUESTIONS.filter((x) => x.area === 'training')) expect([q.id, q.askIf]).toEqual([q.id, 'trains'])
   })
 })

@@ -7,7 +7,8 @@
  * Returns the problems in plain words; an empty list means the library holds.
  */
 
-import { HABITS, SIGNPOSTS, SOURCES } from './sources'
+import { AREAS, HABITS, SIGNPOSTS, SOURCES } from './sources'
+import { QUESTIONS, type QuestionDef } from './questions'
 import { TRAITS, TRAIT_BY_ID } from './traits'
 import { PATTERNS, PATTERN_BY_ID } from './patterns'
 import { COMPLAINTS } from './complaints'
@@ -133,6 +134,95 @@ export function checkLibrary(): string[] {
   for (const s of SIGNPOSTS) {
     if (CLAIMY.test(s.text)) problems.push(`Signpost "${s.id}" says "${s.text.match(CLAIMY)![0]}".`)
     if (!sourceIds.has(s.source)) problems.push(`Signpost "${s.id}" cites a source that doesn't exist: ${s.source}.`)
+  }
+
+  return problems
+}
+
+/* ── The question bank (phase 2) ─────────────────────────────────────────── */
+
+
+/** Phrases that make a question sound like an app trying too hard. */
+const TRYHARD = /\b(let['’]s|picture this|imagine|journey|unlock|superpower|vibes?|game[- ]?changer|dive in|level up|crush(ing)?|hacks?|amazing|awesome|super)\b/i
+const EMOJI = /\p{Extended_Pictographic}/u
+
+/** Which way each trait can be moved by some answer in the bank. */
+export function reach(): Map<string, { up: number; down: number; questions: Set<string> }> {
+  const m = new Map<string, { up: number; down: number; questions: Set<string> }>()
+  for (const q of QUESTIONS) for (const o of q.options) for (const e of o.evidence) {
+    const r = m.get(e.trait) ?? { up: 0, down: 0, questions: new Set<string>() }
+    if (e.high) r.up++
+    else r.down++
+    r.questions.add(q.id)
+    m.set(e.trait, r)
+  }
+  return m
+}
+
+export function checkQuestions(): string[] {
+  const problems: string[] = []
+  const seen = new Set<string>()
+  for (const q of QUESTIONS as QuestionDef[]) {
+    const where = `Question "${q.id}"`
+    if (seen.has(q.id)) problems.push(`Two questions are called "${q.id}".`)
+    seen.add(q.id)
+
+    // Clean, plain and current: no shouting, no gimmicks, no claims.
+    if (q.format === 'choice' && !/[?…]$/.test(q.text)) problems.push(`${where} should end with a question mark or an ellipsis.`)
+    if (q.format === 'statement' && !/\.$/.test(q.text)) problems.push(`${where} is a statement and should end with a full stop.`)
+    if (q.text.length > 120) problems.push(`${where} is ${q.text.length} characters; keep it under 120.`)
+    for (const text of [q.text, ...q.options.map((o) => o.label)]) {
+      if (/!/.test(text)) problems.push(`${where} uses an exclamation mark: "${text}".`)
+      if (/[—–]/.test(text)) problems.push(`${where} uses a dash: "${text}".`)
+      if (EMOJI.test(text)) problems.push(`${where} uses an emoji: "${text}".`)
+      if (TRYHARD.test(text)) problems.push(`${where} says "${text.match(TRYHARD)![0]}".`)
+      if (CLAIMY.test(text)) problems.push(`${where} says "${text.match(CLAIMY)![0]}".`)
+    }
+    for (const o of q.options) if (o.label.length > 48) problems.push(`${where}: the option "${o.label}" is too long.`)
+
+    // Options that make sense as a set.
+    const labels = q.options.map((o) => o.label)
+    if (new Set(labels).size !== labels.length) problems.push(`${where} repeats an option.`)
+    if (q.format === 'statement' && labels.join('|') !== 'Me|Sometimes|Not me') problems.push(`${where} should be answered Me, Sometimes or Not me.`)
+    if (q.format === 'choice' && (q.options.length < 2 || q.options.length > 7)) problems.push(`${where} has ${q.options.length} options; 2 to 7.`)
+    if (q.options.filter((o) => o.evidence.length).length < 2) problems.push(`${where} barely moves anything: fewer than two answers carry evidence.`)
+    if (q.sensitive && q.format === 'choice' && !labels.some((l) => /rather not say/i.test(l))) problems.push(`${where} is sensitive and needs an "I’d rather not say".`)
+    if (q.area === 'training' && q.askIf !== 'trains') problems.push(`${where} is about training, so it's only for people who train.`)
+    for (const o of q.options) for (const e of o.evidence) if (!(e.trait in TRAIT_BY_ID)) problems.push(`${where} moves a trait that doesn't exist: ${e.trait}.`)
+  }
+
+  // Every asked trait builds from several answers, and can be moved both ways.
+  const r = reach()
+  for (const t of TRAITS as readonly TraitDef[]) {
+    const got = r.get(t.id)
+    if (t.source === 'asked') {
+      if (!got || got.questions.size < 2) problems.push(`The trait "${t.label}" is asked but only ${got?.questions.size ?? 0} question(s) build it; it needs 2 or more.`)
+      else if (!got.up || !got.down) problems.push(`The trait "${t.label}" can only be pushed one way; some answer should point each way.`)
+    }
+  }
+
+  // Every lookalike tell can actually be asked about.
+  for (const complaint of COMPLAINTS) for (const pair of complaint.pairs) for (const t of pair.tells) {
+    const trait = TRAIT_BY_ID[t.trait as keyof typeof TRAIT_BY_ID] as TraitDef | undefined
+    if (!trait || trait.source === 'measured') continue
+    const got = r.get(t.trait)
+    if (!got || !(t.high ? got.up : got.down)) problems.push(`The tell "${trait.label}: ${t.high ? 'yes' : 'no'}" (${pair.a} vs ${pair.b}) has no question that can show it.`)
+  }
+
+  // Every pattern's must-haves can be reached.
+  for (const p of PATTERNS as PatternDef[]) for (const c of [...p.must, ...(p.mustAny ?? [])]) {
+    const trait = TRAIT_BY_ID[c.trait as keyof typeof TRAIT_BY_ID] as TraitDef | undefined
+    if (trait && trait.source === 'asked' && !r.has(c.trait)) problems.push(`"${p.name}" needs "${trait.label}", which no question asks about.`)
+  }
+
+  // The sweep starts broad: every area at least once.
+  const swept = new Set(QUESTIONS.filter((q) => q.sweep).map((q) => q.area))
+  for (const a of AREAS) if (!swept.has(a.id)) problems.push(`The sweep never touches ${a.label}.`)
+
+  // A real mix of direct, indirect and flipped.
+  for (const kind of ['direct', 'indirect', 'flipped'] as const) {
+    const share = QUESTIONS.filter((q) => q.kind === kind).length / QUESTIONS.length
+    if (share < 0.15) problems.push(`Only ${Math.round(share * 100)}% of questions are ${kind}; aim for at least 15%.`)
   }
 
   return problems
