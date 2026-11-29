@@ -99,7 +99,7 @@ export const FOOD_LABEL: Record<Food, string> = {
   poultry: 'Chicken',
   eggs: 'Eggs',
   dairy: 'Dairy',
-  beans: 'Beans & lentils',
+  beans: 'Beans, lentils & tofu',
   greens: 'Leafy greens',
   fruit: 'Fruit',
   nuts: 'Nuts & seeds',
@@ -235,7 +235,7 @@ export function summarise(scene: SceneId, a: ConsultAnswers): string {
       return a.plate ? list(a.plate.map((f) => FOOD_LABEL[f])) : ''
     case 'protein': {
       if (!a.protein) return ''
-      if (a.protein.door === 'ask') return 'No idea, roughly'
+      if (a.protein.door === 'ask') return 'Not sure, skipped'
       const intake = proteinIntake(a.protein)
       return intake === null ? '' : `About ${intake}g of protein a day`
     }

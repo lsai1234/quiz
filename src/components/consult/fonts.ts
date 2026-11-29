@@ -11,8 +11,12 @@ import { IBM_Plex_Sans } from 'next/font/google'
  * Plex Mono for labels, was dropped: too many faces on one question.)
  *
  * Declared here rather than in the root layout so they are only preloaded on
- * the routes that render the consult. Each one sets a `--amp-face-*` variable,
- * which `consult.css` puts at the front of its font stacks.
+ * the routes that render the consult. Each one sets a `--amp-face-*` variable.
+ *
+ * Not preloaded since the consult took the quiz's faces (2026-11-29):
+ * `consult.css` now sets Space Grotesk and Inter, which the root layout already
+ * loads, so nothing on screen uses these. A browser only fetches a face it
+ * draws with, so without the preload they cost nothing.
  */
 
 const display = localFont({
@@ -22,6 +26,7 @@ const display = localFont({
   ],
   variable: '--amp-face-display',
   display: 'swap',
+  preload: false,
 })
 
 const body = IBM_Plex_Sans({
@@ -29,6 +34,7 @@ const body = IBM_Plex_Sans({
   weight: ['400', '500', '600'],
   variable: '--amp-face-body',
   display: 'swap',
+  preload: false,
 })
 
 /** Class names that define the two face variables. Put them on the consult root. */

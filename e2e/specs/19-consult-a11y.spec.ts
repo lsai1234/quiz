@@ -98,9 +98,21 @@ async function answerByKeyboard(page: Page) {
   const h = (await heading(page).textContent()) ?? ''
   // Amp's hunch invite (plan Phase 6) has nothing to answer: the way on is "Build my stack now".
   if (await page.locator('[data-scene="invite"]').count()) return
-  if (/normal day of eating/i.test(h)) {
-    // The protein check: a day, one tap (the weight is optional).
-    await pickRadio(page, /^(Not much until dinner|Three normal meals|Protein at|I honestly)/, /^Three normal meals/)
+  if (/meals usually look like/i.test(h)) {
+    // The protein check: a meal at a time, each one a radio group (the weight is optional).
+    for (const [group, pick] of [
+      [/^(Nothing yet|Something light|Something with protein|A protein shake)/, /^Something light/],
+      [/^(I skip it|Something light|A proper portion|A big portion)/, /^Something light/],
+      [/^(Something light|Some protein|A proper portion|A big portion)/, /^Some protein/],
+      [/^(Not really|A little|One protein snack|Two or more)/, /^Not really/],
+    ] as const) {
+      // Picking a meal moves focus to the next one's options; the arrows move without picking.
+      if (!group.test(await focusedName(page))) await tabTo(page, group)
+      for (let i = 0; i < 8 && !pick.test(await focusedName(page)); i++) await page.keyboard.press('ArrowDown')
+      expect(await focusedName(page)).toMatch(pick)
+      await page.keyboard.press('Space')
+      await page.waitForTimeout(150)
+    }
   } else if (/what are you after/i.test(h)) {
     await tabTo(page, /^Performance/)
     await page.keyboard.press('Space')

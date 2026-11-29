@@ -157,7 +157,6 @@ export function SceneShell({
           ref={headingRef}
           id={headingId}
           tabIndex={-1}
-          className="uppercase"
           style={{
             fontFamily: 'var(--amp-font-display)',
             fontWeight: 'var(--amp-weight-heavy)',

@@ -79,7 +79,8 @@ export function answerCurrentScene(): void {
       fireEvent.click(screen.getByRole('button', { name: /^Oily fish/ }))
       return
     case 'protein-check':
-      fireEvent.click(screen.getByRole('radio', { name: /^Three normal meals/ }))
+      // A meal at a time: each tap brings the next.
+      for (const meal of [/^Something light/, /^Something light/, /^Some protein/, /^Not really/]) fireEvent.click(screen.getByRole('radio', { name: meal }))
       return
     case 'aim-tiles':
       fireEvent.click(screen.getByRole('radio', { name: /^Build muscle/ }))

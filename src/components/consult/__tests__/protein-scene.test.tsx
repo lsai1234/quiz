@@ -5,52 +5,65 @@ import { resolveSceneDef } from '@/lib/consult/flow'
 import { trainingDays } from '@/lib/consult/training'
 import { EMPTY_ANSWERS, type ConsultAnswers } from '@/lib/consult/types'
 
-/** The protein check on screen (Phase 5 proposal 2): v2's three doors, the consult's controls. */
+/** The protein check on screen: one way to answer, a meal at a time (rebuilt 2026-11-29). */
 const START: ConsultAnswers = { ...EMPTY_ANSWERS, route: 'deep', goals: ['performance'], age: '25-34', training: trainingDays(['gym', 'rest', 'gym', 'rest', 'gym', 'rest', 'rest']) }
 
-function Harness() {
-  const [answers, setAnswers] = useState(START)
+function Harness({ from = START }: { from?: ConsultAnswers }) {
+  const [answers, setAnswers] = useState(from)
   return <ProteinScene scene={resolveSceneDef('protein', answers)} answers={answers} onAnswer={(p) => setAnswers((a) => ({ ...a, ...p }))} comfort={false} order={[]} onEdit={() => {}} />
 }
 
 const verdict = () => document.querySelector('[data-protein-verdict]')!
+const meals = (...picks: string[]) => picks.forEach((name) => fireEvent.click(screen.getByRole('radio', { name: new RegExp(`^${name}`) })))
+
+it('asks one meal at a time, by when it happens, with no second way to answer', () => {
+  render(<Harness />)
+  expect(screen.getByText('Your first meal of the day')).toBeInTheDocument()
+  expect(screen.getByText('Breakfast, or whenever you first eat.')).toBeInTheDocument()
+  expect(screen.queryByText(/instead/i)).toBeNull()
+  meals('Something light')
+  expect(screen.getByText('Lunch, or your middle meal')).toBeInTheDocument()
+  meals('Something light')
+  expect(screen.getByText('Your main meal')).toBeInTheDocument()
+  meals('Some protein')
+  expect(screen.getByText('Snacks and drinks')).toBeInTheDocument()
+})
 
 it('shows no target before the estimate, then the number against their range', () => {
   render(<Harness />)
+  expect(verdict().textContent).toBe('')
+  meals('Something with protein', 'Something light', 'Something light', 'Not really')
+  // 25 + 20 + 10 + 0; no weight yet, so no range.
+  expect(verdict()).toHaveTextContent('About 55g a day. Add your weight above and I’ll put a number on it.')
   expect(screen.getByText('You lift, which moves your number up.')).toBeInTheDocument()
-  expect(verdict().textContent).toBe('')
   fireEvent.click(screen.getByRole('button', { name: '75–90kg' }))
-  expect(verdict().textContent).toBe('')
-  fireEvent.click(screen.getByRole('radio', { name: /^Not much until dinner/ }))
   expect(verdict()).toHaveTextContent('About 55g a day · your range 130–180g')
   expect(verdict()).toHaveTextContent('About 75g under the range for your size and training.')
-})
-
-it('goes without a number when the weight is skipped', () => {
-  render(<Harness />)
-  fireEvent.click(screen.getByRole('radio', { name: /^Three normal meals/ }))
-  expect(verdict()).toHaveTextContent('About 75g a day. Add your weight above and I’ll put a number on it.')
-})
-
-it('counts a day one meal at a time, and a meal can be asked again', () => {
-  render(<Harness />)
-  fireEvent.click(screen.getByRole('button', { name: '75–90kg' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Count it instead, meal by meal' }))
-  expect(screen.getByText('What does breakfast usually look like?')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('radio', { name: 'Eggs, yoghurt or similar' }))
-  expect(screen.getByText('And lunch?')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Breakfast: Eggs, yoghurt or similar' }))
-  expect(screen.getByText('What does breakfast usually look like?')).toBeInTheDocument()
-  for (const pick of ['A shake', 'Chicken, fish or similar', 'Meat or fish, decent size', 'Nuts, cheese or yoghurt']) fireEvent.click(screen.getByRole('radio', { name: pick }))
-  expect(verdict()).toHaveTextContent('About 110g a day · your range 130–180g')
   fireEvent.click(screen.getByRole('radio', { name: 'Bigger than most' }))
-  expect(verdict()).toHaveTextContent('About 130g a day')
-  expect(verdict()).toHaveTextContent('That’s in your range.')
+  expect(verdict()).toHaveTextContent('About 65g a day')
 })
 
-it('takes "I honestly have no idea" as an answer, with nothing to compare', () => {
+it('lets a meal be asked again, and keeps the others', () => {
   render(<Harness />)
-  fireEvent.click(screen.getByRole('radio', { name: 'I honestly have no idea' }))
-  expect(screen.getByRole('radio', { name: 'I honestly have no idea' })).toHaveAttribute('aria-checked', 'true')
+  meals('Something with protein', 'A proper portion of protein')
+  fireEvent.click(screen.getByRole('button', { name: 'First meal: Something with protein' }))
+  expect(screen.getByText('Your first meal of the day')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Lunch: A proper portion of protein' })).toBeInTheDocument()
+})
+
+it('gives examples from the plate they built: tofu and lentils for a plant-based one', () => {
+  render(<Harness from={{ ...START, plate: ['beans', 'greens', 'nuts'] }} />)
+  expect(screen.getByRole('radio', { name: /Something with protein Tofu, soya yoghurt or beans/ })).toBeInTheDocument()
+  meals('Something light')
+  expect(screen.getByRole('radio', { name: /A proper portion of protein Like a block of tofu or a bowl of lentils/ })).toBeInTheDocument()
+})
+
+it('takes "I’m not sure" as an answer, with nothing to compare, and can be taken back', () => {
+  render(<Harness />)
+  fireEvent.click(screen.getByRole('button', { name: 'I’m not sure, skip this' }))
+  expect(screen.getByText('No problem. I’ll go on what you eat most weeks instead.')).toBeInTheDocument()
+  expect(screen.queryByText('Your first meal of the day')).toBeNull()
   expect(verdict().textContent).toBe('')
+  fireEvent.click(screen.getByRole('button', { name: 'Answer it after all' }))
+  expect(screen.getByText('Your first meal of the day')).toBeInTheDocument()
 })

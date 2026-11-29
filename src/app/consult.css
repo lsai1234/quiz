@@ -1,8 +1,13 @@
 /**
  * The Amp Consult token set (build S1).
  *
- * The consult is its own surface: darker, glassier and more electric than the
- * quiz it sits beside, and calmer on demand. Every colour, surface, glow,
+ * The consult wears the quiz's clothes (2026-11-29): the same near-black
+ * ground, the same cyan, the same quiet grey cards, Space Grotesk for the
+ * question and Inter for the words, sentence case, 12px corners and the white
+ * Next button. It used to be its own surface (teal glass, Big Shoulders in
+ * capitals, IBM Plex), which read as a different product from the two quizzes
+ * beside it. The values below are the quiz's (`globals.css`, `AnswerOption`),
+ * restated as roles, so every scene changed by changing this file. Every colour, surface, glow,
  * radius, space and type size its scenes use is decided here and read through
  * `var()`. Nothing under `src/components/consult` may carry a colour of its own
  * — `consult-tokens.test.ts` fails the build if one does.
@@ -31,56 +36,56 @@
      Cyan is for actions and progress. Warm colours only appear when they carry
      meaning: sun on the daylight scene, caution on sore spots and pharmacist
      notes, go on sport days and confirmations. */
-  --amp-ground: #05090b;
-  --amp-volt: #3fdcff;
-  --amp-calm: #a6f0ff;
-  --amp-ink: #e7f3f6;
+  --amp-ground: #0a0a0a;
+  --amp-volt: #00d4ff;
+  --amp-calm: #7dd3fc;
+  --amp-ink: #fafafa;
   --amp-sun: #ffc45a;
-  --amp-caution: #ffb547;
-  --amp-go: #5fd68f;
+  --amp-caution: #ffc857;
+  --amp-go: #3ddc97;
 
   /* The two quieter ink tiers. Measured against the glass composited over the
      ground — the plane the words actually sit on — not the flat ground. */
-  --amp-ink-2: #b4c6cb;
-  --amp-ink-3: #8ea3aa;
+  --amp-ink-2: #a1a1aa;
+  --amp-ink-3: #8b8b94;
   /* Text on a volt fill (the Next button, a picked tile's badge). */
-  --amp-ink-on-accent: #031419;
+  --amp-ink-on-accent: #0a0a0a;
 
   /* ══ Tints ════════════════════════════════════════════════════════════════
      Three strengths, the same three the hub system uses: a 12% fill, a 35%
      line and a 45% glow. A fourth strength is how the hubs ended up with
      sixteen. */
-  --amp-volt-fill: rgba(63, 220, 255, 0.12);
-  --amp-volt-line: rgba(63, 220, 255, 0.35);
-  --amp-volt-glow: rgba(63, 220, 255, 0.45);
-  --amp-calm-fill: rgba(166, 240, 255, 0.12);
-  --amp-calm-line: rgba(166, 240, 255, 0.35);
-  --amp-calm-glow: rgba(166, 240, 255, 0.45);
+  --amp-volt-fill: rgba(0, 212, 255, 0.12);
+  --amp-volt-line: rgba(0, 212, 255, 0.35);
+  --amp-volt-glow: rgba(0, 212, 255, 0.45);
+  --amp-calm-fill: rgba(125, 211, 252, 0.12);
+  --amp-calm-line: rgba(125, 211, 252, 0.35);
+  --amp-calm-glow: rgba(125, 211, 252, 0.45);
   --amp-sun-fill: rgba(255, 196, 90, 0.12);
   --amp-sun-line: rgba(255, 196, 90, 0.35);
   --amp-sun-glow: rgba(255, 196, 90, 0.45);
-  --amp-caution-fill: rgba(255, 181, 71, 0.12);
-  --amp-caution-line: rgba(255, 181, 71, 0.35);
-  --amp-caution-glow: rgba(255, 181, 71, 0.45);
-  --amp-go-fill: rgba(95, 214, 143, 0.12);
-  --amp-go-line: rgba(95, 214, 143, 0.35);
-  --amp-go-glow: rgba(95, 214, 143, 0.45);
+  --amp-caution-fill: rgba(255, 200, 87, 0.12);
+  --amp-caution-line: rgba(255, 200, 87, 0.35);
+  --amp-caution-glow: rgba(255, 200, 87, 0.45);
+  --amp-go-fill: rgba(61, 220, 151, 0.12);
+  --amp-go-line: rgba(61, 220, 151, 0.35);
+  --amp-go-glow: rgba(61, 220, 151, 0.45);
 
   /* ══ Surfaces ═════════════════════════════════════════════════════════════
-     Glass: a teal-black sheet at 62% with a 14px blur. Used on the scene's
-     panels and cards. The solid fallback is the same colour, opaque, for rows
-     inside anything that scrolls — thirty blurred rows is thirty backdrop
-     filters recompositing per frame. */
-  --amp-glass: rgba(18, 36, 42, 0.62);
-  --amp-glass-solid: #0d1a1e;
-  --amp-glass-raised: rgba(26, 50, 58, 0.72);
+     The quiz's cards: white at a whisper over the ground, a hairline edge, no
+     tint. The solid fallback is the same colour, opaque, for rows inside
+     anything that scrolls — thirty blurred rows is thirty backdrop filters
+     recompositing per frame. */
+  --amp-glass: rgba(255, 255, 255, 0.03);
+  --amp-glass-solid: #111111;
+  --amp-glass-raised: rgba(255, 255, 255, 0.06);
   --amp-glass-blur: 14px;
   --amp-glass-saturate: 1.4;
-  --amp-scrim: rgba(2, 5, 6, 0.72);
+  --amp-scrim: rgba(0, 0, 0, 0.72);
 
-  --amp-edge: rgba(231, 243, 246, 0.08);
-  --amp-edge-strong: rgba(231, 243, 246, 0.16);
-  --amp-edge-top: rgba(231, 243, 246, 0.14);
+  --amp-edge: rgba(255, 255, 255, 0.08);
+  --amp-edge-strong: rgba(255, 255, 255, 0.16);
+  --amp-edge-top: rgba(255, 255, 255, 0.04);
 
   /* ══ Glow ═════════════════════════════════════════════════════════════════
      Shapes only; the colour comes from `--amp-glow-tone`, set by whoever wants
@@ -89,7 +94,8 @@
   --amp-glow-soft: 0 0 18px -4px var(--amp-glow-tone);
   --amp-glow: 0 0 28px -6px var(--amp-glow-tone);
   --amp-glow-strong: 0 0 48px -4px var(--amp-glow-tone);
-  --amp-bloom-alpha: 0.16;
+  /* The quiz's question screens are flat near-black: a breath of cyan, no more. */
+  --amp-bloom-alpha: 0.05;
 
   /* ══ Amp's body ═══════════════════════════════════════════════════════════
      A lit glass orb: a deep teal core falling off to the ground, lit from
@@ -106,28 +112,29 @@
   --amp-accent-glow: var(--amp-volt-glow);
 
   /* ══ Type ═════════════════════════════════════════════════════════════════
-     Big Shoulders Display for the question, IBM Plex Sans for the words, IBM
-     Plex Mono for the data line — the pairing the share cards already use.
-     The face variables are set by `components/consult/fonts.ts`. */
-  --amp-font-display: var(--amp-face-display), 'Big Shoulders Display', 'Arial Narrow', sans-serif;
-  --amp-font-body: var(--amp-face-body), 'IBM Plex Sans', system-ui, sans-serif;
-  /* Two faces, not three: the display face for the question and the big
-     numbers, Plex Sans for everything else. Labels are Plex Sans in small
-     caps, with tabular figures so numbers still line up. */
+     The quiz's two faces, loaded by the root layout: Space Grotesk for the
+     question, the big numbers and the answers' titles, Inter for everything
+     else. Labels are Inter in small caps, with tabular figures so numbers
+     still line up. */
+  --amp-font-display: var(--font-display), 'Space Grotesk', system-ui, sans-serif;
+  --amp-font-body: var(--font-body), 'Inter', system-ui, sans-serif;
   --amp-font-label: var(--amp-font-body);
 
-  --amp-text-question: clamp(2.125rem, 9.5vw, 3rem);
-  --amp-text-hero: clamp(3rem, 16vw, 4.5rem);
+  /* The quiz's question: 1.7rem, semibold, tight. */
+  --amp-text-question: 1.7rem;
+  --amp-text-hero: clamp(2.5rem, 12vw, 3.5rem);
   --amp-text-title: 1.375rem;
   --amp-text-lead: 1.0625rem;
   --amp-text-body: 0.9375rem;
   --amp-text-meta: 0.8125rem;
   --amp-text-data: 0.6875rem;
 
-  --amp-leading-question: 0.94;
+  --amp-leading-question: 1.12;
   --amp-leading-body: 1.5;
   --amp-leading-tight: 1.2;
-  --amp-tracking-question: 0.005em;
+  --amp-tracking-question: -0.02em;
+  /* The Next button, as the quiz's Continue. */
+  --amp-tracking-button: 0.025em;
   --amp-tracking-data: 0.16em;
   /* The data line in the top bar, where it shares a 360px row with Back and
      the battery. */
@@ -136,12 +143,13 @@
   --amp-weight-regular: 400;
   --amp-weight-medium: 500;
   --amp-weight-bold: 600;
-  --amp-weight-heavy: 800;
+  /* Space Grotesk's semibold, as the quiz's question. */
+  --amp-weight-heavy: 600;
 
   /* ══ Shape & space ════════════════════════════════════════════════════════ */
   --amp-radius-chip: 10px;
-  --amp-radius-tile: 16px;
-  --amp-radius-panel: 22px;
+  --amp-radius-tile: 12px;
+  --amp-radius-panel: 16px;
   --amp-radius-pill: 999px;
 
   --amp-space-1: 4px;
@@ -176,7 +184,7 @@
   --amp-accent-fill: var(--amp-calm-fill);
   --amp-accent-line: var(--amp-calm-line);
   --amp-accent-glow: var(--amp-calm-glow);
-  --amp-bloom-alpha: 0.05;
+  --amp-bloom-alpha: 0.02;
 }
 
 /* Comfort mode (C14): bigger type, bigger targets. The scene decides what to
@@ -194,13 +202,13 @@
   .amp-consult:not([data-comfort='true']) {
     --amp-shell-gap: var(--amp-space-4);
     --amp-shell-lead: var(--amp-space-3);
-    --amp-text-question: clamp(1.875rem, 8.5vw, 2.5rem);
+    --amp-text-question: 1.55rem;
   }
 }
 
 .amp-consult[data-comfort='true'] {
   --amp-target: 64px;
-  --amp-text-question: clamp(2.375rem, 11vw, 3.25rem);
+  --amp-text-question: 2rem;
   --amp-text-body: 1.0625rem;
   --amp-text-meta: 0.9375rem;
   --amp-text-data: 0.8125rem;

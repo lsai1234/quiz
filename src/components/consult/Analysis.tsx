@@ -152,7 +152,7 @@ export function Analysis({ state, onDone, onBack, loadProducts = defaultLoad }: 
     return (
       <Frame>
         <Amp state="calm" size="md" />
-        <h1 className="uppercase" style={titleStyle}>
+        <h1 style={titleStyle}>
           Hold that charge
         </h1>
         <p style={{ color: 'var(--amp-ink-2)' }}>{error}</p>
@@ -169,7 +169,7 @@ export function Analysis({ state, onDone, onBack, loadProducts = defaultLoad }: 
       <p className="text-center uppercase" style={{ fontFamily: 'var(--amp-font-label)', fontSize: 'var(--amp-text-data)', letterSpacing: 'var(--amp-tracking-data)', color: 'var(--amp-accent)' }}>
         {full ? 'Fully charged' : 'Analysing'}
       </p>
-      <h1 className="text-center uppercase" style={titleStyle} aria-live="polite">
+      <h1 className="text-center" style={titleStyle} aria-live="polite">
         {full ? READ_COPY.heading : 'Your charge profile'}
       </h1>
 

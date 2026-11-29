@@ -222,7 +222,7 @@ export function ReadStory({ bundle, state, onDone, start = 0, offer }: { bundle:
 
 function Heading({ heading, children }: { heading: React.Ref<HTMLHeadingElement>; children: React.ReactNode }) {
   return (
-    <h1 ref={heading} tabIndex={-1} className="uppercase" style={{ fontFamily: 'var(--amp-font-display)', fontWeight: 'var(--amp-weight-heavy)', fontSize: 'var(--amp-text-question)', lineHeight: 'var(--amp-leading-question)', outline: 'none' }}>
+    <h1 ref={heading} tabIndex={-1} style={{ fontFamily: 'var(--amp-font-display)', fontWeight: 'var(--amp-weight-heavy)', fontSize: 'var(--amp-text-question)', lineHeight: 'var(--amp-leading-question)', outline: 'none' }}>
       {children}
     </h1>
   )

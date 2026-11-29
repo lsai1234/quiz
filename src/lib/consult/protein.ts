@@ -4,9 +4,23 @@
  * on one scene in the Fuel section, Deep and Pinpoint only.
  *
  * The sums are v2's (`lib/quiz-v2/protein.ts`): the target as a range from a
- * weight band, training and age; the estimate from one of three doors (just
- * ask me, pick a day, count it); the verdict against the floor of the range.
- * What is the consult's own is how it reads its answers, and its words.
+ * weight band, training and age; the estimate counted meal by meal, with the
+ * same options and grams; the verdict against the floor of the range. What is
+ * the consult's own is how it asks, and its words.
+ *
+ * ── How it asks (rebuilt 2026-11-29) ─────────────────────────────────────────
+ * It used to open on four ready-made days ("Not much until dinner", "Three
+ * normal meals"…) with "Count it instead" as a link that swapped the screen for
+ * a meal-by-meal count, and "Pick a day instead" to swap it back. Two ways to
+ * answer one question, named in words nobody uses, and four days most people
+ * didn't fit. Now there is one way: a meal at a time, four taps. Each option is
+ * an amount, not a menu ("Something light", "A proper portion of protein"),
+ * with examples, so whatever someone eats they can find themselves in it; the
+ * examples follow the plate they built a screen earlier, so a plant-based plate
+ * is shown tofu and lentils rather than chicken. The meals are named for when
+ * they happen ("Your first meal of the day"), not what they're called, so a
+ * night shift or a late breakfast still fits. "I'm not sure, skip this" is
+ * always there and costs nothing: the plate's guess stands in.
  *
  * What it feeds, as proposed:
  *   Pinpoint   a measured gap of 25g or more nudges protein-gap strongly
@@ -29,6 +43,10 @@ import { applyPortions, proteinGap, proteinTarget, proteinVerdict, type PortionS
 import { countsByType, sessionsPerWeek } from './training'
 import type { AgeBand, ConsultAnswers } from './types'
 
+/**
+ * How it was answered. 'count' is the only one asked now; 'day' (a ready-made
+ * day) is still read so a consult saved before the rebuild keeps its answer.
+ */
 export type ProteinDoor = 'ask' | 'day' | 'count'
 export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snacks'
 export const MEALS: readonly Meal[] = ['breakfast', 'lunch', 'dinner', 'snacks']
@@ -46,6 +64,8 @@ export interface ProteinOption {
   id: string
   label: string
   sub?: string
+  /** The examples for a plant-based plate, where they differ. */
+  plantSub?: string
   grams: number
   meal?: Meal
 }
@@ -54,7 +74,11 @@ export interface ProteinOption {
  * The options and their grams, as v2's bank declares them (`protein-check` in
  * `lib/quiz-v2/bank/nutrition.ts`). Copied rather than imported so the
  * consult's first scene doesn't carry v2's question bank; a test holds the two
- * to the same grams.
+ * to the same grams. The consult words them its own way: the ids and grams are
+ * v2's, the labels are not.
+ *
+ * The ready-made days are no longer asked, only read, for a consult saved
+ * before the rebuild.
  */
 export const DAY_OPTIONS: readonly ProteinOption[] = [
   { id: 'day-light', label: 'Not much until dinner', sub: 'Then a proper meal', grams: 55 },
@@ -63,24 +87,34 @@ export const DAY_OPTIONS: readonly ProteinOption[] = [
   { id: 'day-high', label: 'Protein at every meal', sub: 'And I snack on it too', grams: 145 },
 ]
 
+/**
+ * A meal at a time, each option an amount with examples (see the header).
+ * "A proper portion" is pinned to something everyone can picture, a chicken
+ * breast or a fillet of fish, so "big" has something to be double of.
+ */
 export const MEAL_OPTIONS: readonly ProteinOption[] = [
-  { id: 'b-none', meal: 'breakfast', label: 'Nothing', grams: 0 },
-  { id: 'b-carbs', meal: 'breakfast', label: 'Toast, cereal or fruit', grams: 8 },
-  { id: 'b-protein', meal: 'breakfast', label: 'Eggs, yoghurt or similar', grams: 25 },
-  { id: 'b-shake', meal: 'breakfast', label: 'A shake', grams: 25 },
-  { id: 'l-none', meal: 'lunch', label: 'I skip it', grams: 0 },
-  { id: 'l-light', meal: 'lunch', label: 'Sandwich, wrap or salad', grams: 20 },
-  { id: 'l-protein', meal: 'lunch', label: 'Chicken, fish or similar', grams: 35 },
-  { id: 'l-big', meal: 'lunch', label: 'A big portion', grams: 55 },
-  { id: 'd-light', meal: 'dinner', label: 'Light or snacky', grams: 10 },
-  { id: 'd-normal', meal: 'dinner', label: 'A normal portion', grams: 25 },
-  { id: 'd-protein', meal: 'dinner', label: 'Meat or fish, decent size', grams: 40 },
-  { id: 'd-big', meal: 'dinner', label: 'A big portion', grams: 65 },
-  { id: 's-none', meal: 'snacks', label: 'None to speak of', grams: 0 },
-  { id: 's-light', meal: 'snacks', label: 'Nuts, cheese or yoghurt', grams: 10 },
-  { id: 's-one', meal: 'snacks', label: 'A shake or a protein bar', grams: 22 },
-  { id: 's-many', meal: 'snacks', label: 'Two or more of those', grams: 50 },
+  { id: 'b-none', meal: 'breakfast', label: 'Nothing yet', sub: 'Or just a coffee', grams: 0 },
+  { id: 'b-carbs', meal: 'breakfast', label: 'Something light', sub: 'Toast, cereal, porridge or fruit', grams: 8 },
+  { id: 'b-protein', meal: 'breakfast', label: 'Something with protein', sub: 'Eggs, yoghurt or similar', plantSub: 'Tofu, soya yoghurt or beans', grams: 25 },
+  { id: 'b-shake', meal: 'breakfast', label: 'A protein shake', sub: 'Or a protein bar', grams: 25 },
+  { id: 'l-none', meal: 'lunch', label: 'I skip it', sub: 'Nothing much until later', grams: 0 },
+  { id: 'l-light', meal: 'lunch', label: 'Something light', sub: 'A sandwich, wrap, soup or salad', grams: 20 },
+  { id: 'l-protein', meal: 'lunch', label: 'A proper portion of protein', sub: 'Like a chicken breast or a fillet of fish', plantSub: 'Like a block of tofu or a bowl of lentils', grams: 35 },
+  { id: 'l-big', meal: 'lunch', label: 'A big portion of protein', sub: 'Double that, or more', grams: 55 },
+  { id: 'd-light', meal: 'dinner', label: 'Something light', sub: 'Not much protein in it', grams: 10 },
+  { id: 'd-normal', meal: 'dinner', label: 'Some protein', sub: 'But it isn’t the main thing', grams: 25 },
+  { id: 'd-protein', meal: 'dinner', label: 'A proper portion of protein', sub: 'Like a chicken breast or a fillet of fish', plantSub: 'Like a block of tofu or a bowl of lentils', grams: 40 },
+  { id: 'd-big', meal: 'dinner', label: 'A big portion of protein', sub: 'Double that, or more', grams: 65 },
+  { id: 's-none', meal: 'snacks', label: 'Not really', sub: 'Nothing with much protein in it', grams: 0 },
+  { id: 's-light', meal: 'snacks', label: 'A little', sub: 'Nuts, cheese, yoghurt or milky coffees', plantSub: 'Nuts, seeds, soya yoghurt or soya lattes', grams: 10 },
+  { id: 's-one', meal: 'snacks', label: 'One protein snack a day', sub: 'A shake, a bar or similar', grams: 22 },
+  { id: 's-many', meal: 'snacks', label: 'Two or more a day', sub: 'Shakes, bars or similar', grams: 50 },
 ]
+
+/** An option's examples, for this plate. */
+export function optionSub(o: ProteinOption, plantBased: boolean): string | undefined {
+  return plantBased && o.plantSub ? o.plantSub : o.sub
+}
 
 const OPTION_BY_ID = new Map([...DAY_OPTIONS, ...MEAL_OPTIONS].map((o) => [o.id, o]))
 
@@ -92,7 +126,7 @@ export function mealsDone(p: ProteinAnswer | null): Meal[] {
   return MEALS.filter((m) => p.picks.some((id) => OPTION_BY_ID.get(id)?.meal === m))
 }
 
-/** Enough to move on: "just ask me", a day, or all four meals. */
+/** Enough to move on: "not sure", all four meals, or a day saved before the rebuild. */
 export function proteinAnswered(p: ProteinAnswer | null): boolean {
   if (!p) return false
   if (p.door === 'ask') return true
@@ -165,21 +199,31 @@ export const PROTEIN_BASIS_LINE: Record<TargetBasis, string> = {
 }
 
 export const PROTEIN_COPY = {
-  weightAsk: 'Your weight, roughly',
-  weightWhy: 'Only to work out your number. Skip it and I’ll go without one.',
-  noIdea: 'I honestly have no idea',
-  countLink: 'Count it instead, meal by meal',
-  dayLink: 'Pick a day instead',
-  portions: 'Your portions',
+  weightAsk: 'Roughly what do you weigh?',
+  weightWhy: 'So I can size your number. Skip it if you’d rather.',
+  noIdea: 'I’m not sure, skip this',
+  skipped: 'No problem. I’ll go on what you eat most weeks instead.',
+  unskip: 'Answer it after all',
+  portions: 'Your portions, compared with most people',
   noWeight: 'Add your weight above and I’ll put a number on it.',
 } as const
 
+/** Each meal named for when it happens, so a late start or a night shift still fits. */
 export const MEAL_PROMPT: Record<Meal, string> = {
-  breakfast: 'What does breakfast usually look like?',
-  lunch: 'And lunch?',
-  dinner: 'Dinner?',
-  snacks: 'Anything in between: snacks or drinks?',
+  breakfast: 'Your first meal of the day',
+  lunch: 'Lunch, or your middle meal',
+  dinner: 'Your main meal',
+  snacks: 'Snacks and drinks',
 }
+
+/** A line under the prompt, where the name needs one. */
+export const MEAL_HELP: Partial<Record<Meal, string>> = {
+  breakfast: 'Breakfast, or whenever you first eat.',
+  snacks: 'Milky coffees and protein drinks count here.',
+}
+
+/** The short name on a meal already answered. */
+export const MEAL_NAME: Record<Meal, string> = { breakfast: 'First meal', lunch: 'Lunch', dinner: 'Main meal', snacks: 'Snacks' }
 
 /**
  * The verdict, on the same screen. A number and where it sits against the

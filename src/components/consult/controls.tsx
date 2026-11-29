@@ -106,8 +106,9 @@ export function Tile({
       <Glyph name={icon} size={layout === 'compact' ? 18 : 22} />
     </span>
   )
+  // The quiz's answer title: Space Grotesk, medium, at body size.
   const title = (
-    <span style={{ fontWeight: 'var(--amp-weight-bold)', fontSize: 'var(--amp-text-body)', lineHeight: 'var(--amp-leading-tight)' }}>
+    <span style={{ fontFamily: 'var(--amp-font-display)', fontWeight: 'var(--amp-weight-medium)', fontSize: 'var(--amp-text-body)', lineHeight: 'var(--amp-leading-tight)' }}>
       {label}
     </span>
   )
@@ -401,9 +402,11 @@ export function NextButton({ children = 'Next', ready = true, nudge, resetKey, d
           color: dim ? 'var(--amp-ink-3)' : 'var(--amp-ink-on-accent)',
           boxShadow: dim ? 'none' : 'var(--amp-glow-soft)',
           border: `var(--amp-hairline) solid ${dim ? 'var(--amp-edge)' : 'transparent'}`,
-          fontFamily: 'var(--amp-font-body)',
+          // The quiz's Continue: Space Grotesk, semibold, a little tracked.
+          fontFamily: 'var(--amp-font-display)',
           fontWeight: 'var(--amp-weight-bold)',
-          fontSize: 'var(--amp-text-lead)',
+          fontSize: 'var(--amp-text-body)',
+          letterSpacing: 'var(--amp-tracking-button)',
           cursor: disabled ? 'not-allowed' : 'pointer',
           ...style,
         }}

@@ -689,7 +689,6 @@ function StopScreen({
       <h1
         ref={headingRef}
         tabIndex={-1}
-        className="uppercase"
         style={{ fontFamily: 'var(--amp-font-display)', fontWeight: 'var(--amp-weight-heavy)', fontSize: 'var(--amp-text-question)', lineHeight: 'var(--amp-leading-question)', outline: 'none' }}
       >
         {copy.title}
@@ -786,7 +785,6 @@ function InviteScreen({
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="uppercase"
           style={{ fontFamily: 'var(--amp-font-display)', fontWeight: 'var(--amp-weight-heavy)', fontSize: 'var(--amp-text-question)', lineHeight: 'var(--amp-leading-question)', outline: 'none' }}
         >
           {line.heading}
@@ -812,7 +810,7 @@ function ResumePrompt({ saved, onResume, onFresh }: { saved: FlowState; onResume
       style={{ maxWidth: 'var(--amp-column)', minHeight: 'calc(var(--app-height, 100dvh) - var(--amp-chrome-top, 0px))', padding: 'var(--amp-space-8) var(--amp-gutter)', gap: 'var(--amp-space-4)' }}
     >
       <Amp state="idle" size="md" />
-      <h1 className="uppercase" style={{ fontFamily: 'var(--amp-font-display)', fontWeight: 'var(--amp-weight-heavy)', fontSize: 'var(--amp-text-question)', lineHeight: 'var(--amp-leading-question)' }}>
+      <h1 style={{ fontFamily: 'var(--amp-font-display)', fontWeight: 'var(--amp-weight-heavy)', fontSize: 'var(--amp-text-question)', lineHeight: 'var(--amp-leading-question)' }}>
         Pick up where you left off?
       </h1>
       <p style={{ color: 'var(--amp-ink-2)' }}>

@@ -303,7 +303,7 @@ export const NUDGES: Record<SceneId, string> = {
   daylight: 'Move the sun to how often you get outside.',
   caffeine: 'Add your drinks, or tap None.',
   food: 'Tap at least one food.',
-  protein: 'Pick the day that fits, count it, or tap I honestly have no idea.',
+  protein: 'Answer each meal, or tap I’m not sure, skip this.',
   body: '',
   changes: '',
   shelf: 'Pick what you take, or Nothing yet.',

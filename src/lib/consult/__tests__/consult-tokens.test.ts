@@ -61,16 +61,20 @@ const PLANES: [string, RGB][] = [
 ]
 
 describe('the consult palette', () => {
-  it('matches the build plan swatches', () => {
-    expect(decl('amp-ground')).toBe('#05090b')
-    expect(decl('amp-volt')).toBe('#3fdcff')
-    expect(decl('amp-calm')).toBe('#a6f0ff')
-    expect(decl('amp-ink')).toBe('#e7f3f6')
+  // The quiz's own colours (2026-11-29): the consult wears the same clothes as
+  // the two quizzes beside it — `globals.css` and `AnswerOption`.
+  it('matches the quiz it sits beside', () => {
+    expect(decl('amp-ground')).toBe('#0a0a0a')
+    expect(decl('amp-volt')).toBe('#00d4ff')
+    expect(decl('amp-calm')).toBe('#7dd3fc')
+    expect(decl('amp-ink')).toBe('#fafafa')
     expect(decl('amp-sun')).toBe('#ffc45a')
-    expect(decl('amp-caution')).toBe('#ffb547')
-    expect(decl('amp-go')).toBe('#5fd68f')
-    expect(rgba('amp-glass')[1]).toBeCloseTo(0.62)
-    expect(decl('amp-glass-blur')).toBe('14px')
+    expect(decl('amp-caution')).toBe('#ffc857')
+    expect(decl('amp-go')).toBe('#3ddc97')
+    expect(rgba('amp-glass')).toEqual([[255, 255, 255], 0.03])
+    expect(decl('amp-font-display')).toMatch(/^var\(--font-display\)/)
+    expect(decl('amp-font-body')).toMatch(/^var\(--font-body\)/)
+    expect(decl('amp-radius-tile')).toBe('12px')
   })
 
   describe.each(PLANES)('on %s', (_plane, surface) => {

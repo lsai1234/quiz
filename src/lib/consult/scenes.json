@@ -909,13 +909,13 @@
       "interaction": "protein-check",
       "speedRun": false,
       "copy": {
-        "question": "What does a normal day of eating look like?",
-        "hint": "Pick the closest. Roughly is fine."
+        "question": "What do your meals usually look like?",
+        "hint": "One tap per meal, whatever’s closest. If it changes day to day, go with a typical one."
       },
       "placeholder": {
         "options": [
           {
-            "label": "I honestly have no idea",
+            "label": "I’m not sure, skip this",
             "set": {
               "protein": {
                 "weight": null,
@@ -926,13 +926,16 @@
             }
           },
           {
-            "label": "Three normal meals",
+            "label": "A typical day",
             "set": {
               "protein": {
                 "weight": "75-90",
-                "door": "day",
+                "door": "count",
                 "picks": [
-                  "day-normal"
+                  "b-carbs",
+                  "l-light",
+                  "d-protein",
+                  "s-light"
                 ],
                 "portions": "average"
               }
