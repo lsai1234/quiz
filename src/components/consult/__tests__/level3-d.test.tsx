@@ -12,6 +12,7 @@ import { resetQuizArm, setQuizArm } from '@/lib/experiments/client'
 import { useQuizStore } from '@/lib/store'
 import { Act1Hero } from '@/components/scroll/Act1Hero'
 import { ConsultNote } from '@/components/stack-review/ConsultNote'
+import { WEIGHT_MEDS_NOTES } from '@/lib/consult/pharmacist-note'
 import { AmpConsult } from '../AmpConsult'
 import { chooseRoute, heading, pickFirstOptionAndNext, pressNext } from './drive'
 
@@ -41,6 +42,14 @@ describe('H9 exclusions carry into extras', () => {
   it('keeps the pharmacist note on the results page', () => {
     render(<ConsultNote exclusions={{ ...bloodThinners, excluded: [...bloodThinners.excluded] }} />)
     expect(screen.getByRole('note')).toHaveTextContent(/pharmacist/)
+    // Only weight-loss medication brings its own two lines.
+    for (const line of WEIGHT_MEDS_NOTES) expect(screen.queryByText(line)).toBeNull()
+  })
+
+  it('puts the weight-loss medication lines under the note, as Start here does', () => {
+    render(<ConsultNote exclusions={{ consultId: 'c_x00002', excluded: ['fat-burner', 'stimulant'], pharmacistNote: true }} />)
+    const note = screen.getByRole('note')
+    for (const line of WEIGHT_MEDS_NOTES) expect(note).toHaveTextContent(line)
   })
 
   it('carries the exclusions from the consult into the store the results page reads', async () => {

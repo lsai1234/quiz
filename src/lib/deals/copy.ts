@@ -86,7 +86,7 @@ export const HUB_PREVIEW_COPY = {
   dealsMonthly: 'On a monthly plan your products come at your monthly price as they run out; member prices are for anything you add on top.',
   guideTitle: 'Your stack guide and reminders',
   guideBody: 'When to take each product on your day, as a page, an image and calendar reminders.',
-  /* The membership card at the top of the box: the hub, before anything else. */
+  /* The membership card in the box, straight after the products: the hub every order comes with. */
   cardEyebrow: 'Included with every order',
   cardTitle: 'Your member hub',
   cardDays: '90 days',

@@ -6,7 +6,7 @@ import { completeQuiz } from '../support/quiz'
 
 /**
  * Ask your trainer, end to end: a founder names the trainer and switches it
- * on; the results page leads with the member hub and the trainer; after the
+ * on; the results page's box shows the member hub, trainer first; after the
  * order, the member asks from their hub; the founders answer in the Founders
  * Hub with a video; the member reads it. Set TRAINING_SHOTS to keep screenshots.
  */
@@ -48,7 +48,7 @@ test('a member asks the trainer; the founders answer with a video', async ({ pag
   expect(set.status()).toBe(200)
   expect((await page.request.post('/api/portal/offer', { data: { services: { training: true } } })).status()).toBe(200)
 
-  // The results page: the member hub first, the trainer at its head, and in what the box comes with.
+  // The results page: the member hub card after the products, the trainer at its head, and in what the box comes with.
   const who = await signUpViaApi(page)
   await completeQuiz(page)
   const box = page.locator('[data-box]')

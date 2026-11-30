@@ -102,18 +102,51 @@ test.describe('the pattern-led consult (phase 4)', () => {
     if (shots) await page.screenshot({ path: path.join(shots, 'review.png'), fullPage: true })
     await page.getByRole('button', { name: 'Looks right', exact: true }).click()
 
-    // The round was the read: after the charge-up, the story goes straight to the start.
-    const story = page.getByRole('region', { name: 'Your read' })
-    await expect(story).toBeVisible({ timeout: 20_000 })
-    await expect(story).toHaveAttribute('data-story', 'start')
-    await audit(page, 'the story')
-    if (shots) await page.screenshot({ path: path.join(shots, 'story.png'), fullPage: true })
-    await page.getByRole('button', { name: 'See my stack', exact: true }).click()
-
+    // The round was the read: once fully charged, straight to the results page, no story between.
+    await expect(page.getByRole('region', { name: 'Your read' })).toHaveCount(0)
     // The results page reads back what Amp's questions found.
     await expect(page).not.toHaveURL(/\/quizv2/, { timeout: 20_000 })
     await expect(page.locator('[data-read]')).toContainText(/Amp’s questions/)
     if (shots) await page.screenshot({ path: path.join(shots, 'results.png'), fullPage: true })
+  })
+
+  test('on a weight-loss jab: the safety check has it ticked, and its lines are on the results page', async ({ page }) => {
+    await page.getByRole('button', { name: /^Weight loss/ }).click()
+    await page.getByRole('switch', { name: /weight-loss injections or tablets/ }).click()
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
+    await page.getByRole('radio', { name: /^35–44/ }).click()
+    await page.getByRole('radio', { name: /^Female/ }).click()
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
+    // The round, cut short as soon as it offers results.
+    for (let i = 0; i < 40; i++) {
+      if (await page.getByRole('button', { name: 'What helps' }).count()) break
+      const stop = page.getByRole('button', { name: 'See my results' })
+      if (await stop.count()) {
+        await stop.click()
+        continue
+      }
+      const turn = page.getByRole('button', { name: 'Work it out' })
+      if (await turn.count()) {
+        await turn.click()
+        continue
+      }
+      await page.getByRole('radiogroup').getByRole('radio').first().click()
+    }
+    await page.getByRole('button', { name: 'What helps' }).click()
+    await page.getByRole('button', { name: 'Carry on' }).click()
+    await page.getByRole('button', { name: /^Nothing yet/ }).click()
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
+    // The jab from the first screen arrives ticked once they consent.
+    await page.getByRole('checkbox', { name: /^Use my answers here/ }).click()
+    await expect(page.getByRole('checkbox', { name: /^Weight-loss medication/ })).toHaveAttribute('aria-checked', 'true')
+    await page.getByRole('button', { name: 'Continue', exact: true }).click()
+    await page.getByRole('button', { name: 'Looks right', exact: true }).click()
+    // Straight to the results page: the pharmacist note, and the jab's own two lines.
+    await expect(page).not.toHaveURL(/\/quizv2/, { timeout: 20_000 })
+    const note = page.getByRole('note').filter({ hasText: 'Check with a pharmacist first' })
+    await expect(note).toBeVisible()
+    await expect(note).toContainText('Tell whoever prescribes your weight-loss medication about any supplements you start.')
+    await expect(note).toContainText('If yours are tablets, take them exactly as your prescriber says, apart from supplements.')
   })
 
   test('the round’s screens, for review', async ({ page }) => {

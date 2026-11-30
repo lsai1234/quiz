@@ -31,3 +31,17 @@ export const PHARMACIST_HANDOFF_NOTE: Record<PharmacistNoteKind, string> = {
   'weight-meds': 'Pharmacist note travels with the stack: check before starting, as you use weight-loss medication.',
   both: 'Pharmacist note travels with the stack: check before starting, as you take prescription medicine, including weight-loss medication.',
 }
+
+/**
+ * For weight-loss medication, under the note (plan v4, A4: both need
+ * pharmacist sign-off before launch). In the consult's own notes (Start
+ * here), and on the results page with the pharmacist note, so they're there
+ * whichever way someone reaches their stack.
+ */
+export const WEIGHT_MEDS_NOTES = [
+  'Tell whoever prescribes your weight-loss medication about any supplements you start.',
+  'If yours are tablets, take them exactly as your prescriber says, apart from supplements.',
+] as const
+
+/** Whether the weight-loss medication lines go with this note. */
+export const hasWeightMedsLines = (kind: PharmacistNoteKind): boolean => kind === 'weight-meds' || kind === 'both'

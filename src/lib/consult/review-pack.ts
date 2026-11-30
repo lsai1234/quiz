@@ -21,7 +21,7 @@ import { CIRCUIT_COPY, CIRCUIT_GROUPS, CIRCUIT_SHORT } from './circuit-copy'
 import { STOP_COPY, circuitOutcome, type StopReason } from './circuit'
 import { GLOSSARY } from './glossary'
 import { PATTERNS } from './pinpoint/library'
-import { PHARMACIST_HANDOFF_NOTE, PHARMACIST_NOTE, PHARMACIST_NOTE_TITLE } from './pharmacist-note'
+import { PHARMACIST_HANDOFF_NOTE, PHARMACIST_NOTE, PHARMACIST_NOTE_TITLE, WEIGHT_MEDS_NOTES } from './pharmacist-note'
 import { CIRCUIT_LABEL, SYMPTOM_LABEL } from './summary'
 import type { CircuitFlag, WeightSymptom } from './types'
 import { parseRosterCsv, type RosterRow } from '@/lib/supplier/roster-csv'
@@ -117,6 +117,12 @@ function pharmacistRows(): Row[] {
     ['Pharmacist note', 'Fully charged notes: prescription medicine (engine.ts)', PHARMACIST_HANDOFF_NOTE.prescription],
     ['Pharmacist note', 'Fully charged notes: weight-loss medication (engine.ts)', PHARMACIST_HANDOFF_NOTE['weight-meds'], 'New in Phase 1'],
     ['Pharmacist note', 'Fully charged notes: both (engine.ts)', PHARMACIST_HANDOFF_NOTE.both, 'New in Phase 1'],
+    ...WEIGHT_MEDS_NOTES.map((line): Row => [
+      'Pharmacist note',
+      'Weight-loss medication: Start here, and the results page under the pharmacist note (pharmacist-note.ts WEIGHT_MEDS_NOTES)',
+      line,
+      'Plan v4, A4: needs pharmacist sign-off before launch',
+    ]),
   ]
 }
 

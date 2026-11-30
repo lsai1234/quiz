@@ -48,10 +48,7 @@ const ShareSheet = dynamic(() => import('@/components/share-card/ShareSheet').th
 
 export type StoryCard = 'day' | 'spotted' | 'dots' | 'try' | 'start' | 'share' | 'profile'
 
-export function storyCards(bundle: ResultsBundle, patternLed = false): StoryCard[] {
-  // The pattern-led consult's round has already been its read (the reveal and
-  // "What helps"), and it skips the day and profile scenes: straight to the start.
-  if (patternLed) return ['start']
+export function storyCards(bundle: ResultsBundle): StoryCard[] {
   if (!bundle.read.patterns.length) return ['day', 'profile', 'start']
   return ['day', 'spotted', 'dots', ...(approvedHabits(bundle.read.habits).length ? (['try'] as const) : []), 'start', 'share']
 }
@@ -89,7 +86,7 @@ const SWIPE = 48
 
 export function ReadStory({ bundle, state, onDone, start = 0, offer }: { bundle: ResultsBundle; state: FlowState; onDone: () => void; /** The card to open on (the workshop). */ start?: number; /** The workshop's own offer settings, in place of the shop's. */ offer?: OfferSettings }) {
   const reduced = useReducedMotion()
-  const cards = storyCards(bundle, state.answers.engine === 'patterns')
+  const cards = storyCards(bundle)
   const [at, setAt] = useState(Math.min(start, cards.length - 1))
   const card = cards[at]
   const heading = useRef<HTMLHeadingElement>(null)

@@ -117,13 +117,6 @@ export function BoxBuilder({
       {/* On a phone one column, in reading order (each part's `order`); on a wide screen the
           box and what comes with it on the left, and the plan, the rewards and
           the button on the right, staying in view. */}
-      {/* The member hub, before anything else: every order comes with it. */}
-      {hub && (
-        <div style={{ order: 0 }} className="lg:col-span-2">
-          <HubCard input={hub} />
-        </div>
-      )}
-
       <div className="contents lg:block">
         <div style={{ order: 1 }}>
           <div className="flex items-end justify-between gap-3">
@@ -193,6 +186,9 @@ export function BoxBuilder({
               </li>
             ))}
           </ul>
+
+          {/* The member hub, straight after the products: every order comes with it. */}
+          {hub && <HubCard input={hub} />}
         </div>
         <div style={{ order: 3 }}>
           {/* Their day: what's switched on, and when to take it. */}

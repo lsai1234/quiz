@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { pharmacistNoteFor, type ConsultExclusions } from '@/lib/consult/exclusions'
-import { PHARMACIST_NOTE_TITLE, pharmacistNoteText } from '@/lib/consult/pharmacist-note'
+import { PHARMACIST_NOTE_TITLE, WEIGHT_MEDS_NOTES, hasWeightMedsLines, pharmacistNoteText } from '@/lib/consult/pharmacist-note'
 import { CHANGE_ANSWERS_HASH } from '@/lib/consult/results-tab'
 import { useQuizArmState } from '@/lib/experiments/client'
 
@@ -10,7 +10,8 @@ import { useQuizArmState } from '@/lib/experiments/client'
  * What a stack from the Amp Consult brings onto this page (builds H9, H10).
  *
  *   - The pharmacist note, when the circuit check involved a medicine. It
- *     travels with the stack rather than staying behind on the consult.
+ *     travels with the stack rather than staying behind on the consult. With
+ *     weight-loss medication, its two lines (`WEIGHT_MEDS_NOTES`) go with it.
  *   - "Change my answers", which reopens the consult's review with everything
  *     filled in and hands back an updated stack.
  *
@@ -33,6 +34,13 @@ export function ConsultNote({ exclusions }: { exclusions: ConsultExclusions }) {
           <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--color-muted)' }}>
             {pharmacistNoteText(pharmacistNoteFor(exclusions.excluded))}
           </p>
+          {/* Weight-loss medication's own lines, here too: the pattern-led consult goes straight to this page. */}
+          {hasWeightMedsLines(pharmacistNoteFor(exclusions.excluded)) &&
+            WEIGHT_MEDS_NOTES.map((line) => (
+              <p key={line} className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--color-muted)' }} data-weight-meds-note>
+                {line}
+              </p>
+            ))}
         </div>
       )}
       {/*

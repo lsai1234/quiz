@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadCatalogue } from '@/lib/catalogue/load'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
 import { DURATION, chargeTransition, haptic, stateTransition } from '@/lib/consult/motion'
@@ -136,15 +136,29 @@ export function Analysis({ state, onDone, onBack, loadProducts = defaultLoad }: 
 
   // The read's story: fetched as the charge-up starts, never on the first scene's path.
   const [story, setStory] = useState<typeof import('./story/ReadStory') | null>(null)
+  const patternLed = state.answers.engine === 'patterns'
   useEffect(() => {
+    // The pattern-led consult has no story: nothing to fetch.
+    if (patternLed) return
     let live = true
     void import('./story/ReadStory').then((m) => live && setStory(m))
     return () => {
       live = false
     }
-  }, [])
+  }, [patternLed])
 
-  if (full && bundle && story) {
+  // The pattern-led consult: Amp's round was its read (the reveal and "What
+  // helps"), so once fully charged it goes straight to the results page, with
+  // no story between. Its safety notes are on that page too (`ConsultNote`).
+  const straight = patternLed
+  const handedOn = useRef(false)
+  useEffect(() => {
+    if (!straight || !full || !bundle || handedOn.current) return
+    handedOn.current = true
+    onDone(bundle)
+  }, [straight, full, bundle, onDone])
+
+  if (full && bundle && story && !straight) {
     return <story.ReadStory bundle={bundle} state={state} onDone={() => onDone(bundle)} />
   }
 
@@ -262,7 +276,7 @@ export function Analysis({ state, onDone, onBack, loadProducts = defaultLoad }: 
         )}
       </div>
 
-      {full && bundle && <Handoff bundle={bundle} state={state} onOpen={() => onDone(bundle)} />}
+      {full && bundle && !straight && <Handoff bundle={bundle} state={state} onOpen={() => onDone(bundle)} />}
     </Frame>
   )
 }

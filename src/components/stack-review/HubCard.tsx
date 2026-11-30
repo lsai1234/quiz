@@ -7,7 +7,7 @@ import type { HubPreviewInput } from './HubPreview'
 import { YOU_PALETTE as P } from './you-palette'
 
 /**
- * The member hub, before anything else in the box: a membership card that
+ * The member hub, straight after the products in the box: a membership card that
  * says every order comes with it, for 90 days, and what's inside. The trainer
  * leads when there is one: a real person to ask is the thing nobody else in
  * the box can promise. Only what the founders have switched on is listed;
@@ -30,7 +30,7 @@ export function HubCard({ input }: { input: HubPreviewInput }) {
   return (
     <section
       aria-label={C.cardTitle}
-      className="relative mb-6 overflow-hidden rounded-[28px] p-5 lg:p-6"
+      className="relative mt-5 overflow-hidden rounded-[28px] p-5 lg:p-6"
       style={{
         background: [
           'radial-gradient(90% 70% at 100% 0%, rgba(0,212,255,0.28), rgba(0,212,255,0) 60%)',
@@ -124,7 +124,7 @@ export function HubCard({ input }: { input: HubPreviewInput }) {
         </div>
       )}
 
-      <ul className="relative mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label={C.cardTitle}>
+      <ul className="relative mt-3 grid grid-cols-2 gap-2" aria-label={C.cardTitle}>
         {perks.map((p) => (
           <li key={p.id} className="rounded-2xl p-3" style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }} data-hub-card-perk={p.id}>
             <span aria-hidden className="inline-flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: 'rgba(0,212,255,0.14)', color: P.accent }}>

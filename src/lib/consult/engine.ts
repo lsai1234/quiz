@@ -37,7 +37,7 @@ import { GOAL_TO_QUIZ } from './adapter'
 import { getPricingConfig } from '@/lib/stack-blueprint/pricing'
 import { circuitOutcome, type Ingredient } from './circuit'
 import { pharmacistNoteFor } from './exclusions'
-import { PHARMACIST_HANDOFF_NOTE } from './pharmacist-note'
+import { PHARMACIST_HANDOFF_NOTE, WEIGHT_MEDS_NOTES } from './pharmacist-note'
 import {
   GOAL_NEEDS,
   GOAL_WEIGHT,
@@ -594,9 +594,8 @@ export function runStackEngine(a: ConsultAnswers, catalogue: CatalogueProduct[])
     notes.push(PHARMACIST_HANDOFF_NOTE[pharmacistNoteFor(outcome.exclude)])
   }
   if (a.circuit?.flags.includes('weight-meds')) {
-    // Plan v4, A4: both need pharmacist sign-off before launch.
-    notes.push('Tell whoever prescribes your weight-loss medication about any supplements you start.')
-    notes.push('If yours are tablets, take them exactly as your prescriber says, apart from supplements.')
+    // Plan v4, A4: both need pharmacist sign-off before launch (`pharmacist-note.ts`).
+    notes.push(...WEIGHT_MEDS_NOTES)
   }
 
   const unmetGoals = a.goals.filter((goal) => {
