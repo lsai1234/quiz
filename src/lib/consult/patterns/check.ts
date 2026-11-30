@@ -7,7 +7,7 @@
  * Returns the problems in plain words; an empty list means the library holds.
  */
 
-import { AREAS, HABITS, SIGNPOSTS, SOURCES } from './sources'
+import { HABITS, SIGNPOSTS, SOURCES } from './sources'
 import { QUESTIONS, type QuestionDef } from './questions'
 import { TRAITS, TRAIT_BY_ID } from './traits'
 import { PATTERNS, PATTERN_BY_ID } from './patterns'
@@ -214,10 +214,6 @@ export function checkQuestions(): string[] {
     const trait = TRAIT_BY_ID[c.trait as keyof typeof TRAIT_BY_ID] as TraitDef | undefined
     if (trait && trait.source === 'asked' && !r.has(c.trait)) problems.push(`"${p.name}" needs "${trait.label}", which no question asks about.`)
   }
-
-  // The sweep starts broad: every area at least once.
-  const swept = new Set(QUESTIONS.filter((q) => q.sweep).map((q) => q.area))
-  for (const a of AREAS) if (!swept.has(a.id)) problems.push(`The sweep never touches ${a.label}.`)
 
   // A real mix of direct, indirect and flipped.
   for (const kind of ['direct', 'indirect', 'flipped'] as const) {

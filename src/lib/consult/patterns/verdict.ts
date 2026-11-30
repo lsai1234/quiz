@@ -23,7 +23,7 @@ import { TRAIT_BY_ID, type TraitId } from './traits'
 import type { NeedId } from '../knowledge'
 import type { Ingredient } from '../circuit'
 import type { ComplaintId, PatternDef, TraitDef } from './types'
-import { KNOWN, LEANS, MIXED, mixedSignals, settleQuestions, step, type Clue, type EngineInput, type Missing, type PatternReading, type Step, type Support } from './engine'
+import { CAREFUL, KNOWN, LEANS, answerFit, settleQuestions, step, type Clue, type EngineInput, type Missing, type PatternReading, type Step, type Support } from './engine'
 
 /** A clue as a person reads it: "A lie-in doesn’t fix it", and the answers behind it. */
 export interface Reason {
@@ -88,10 +88,10 @@ export interface Verdict {
   /** Nothing to act on: said plainly, never padded. */
   nothingFound: boolean
   /**
-   * How many must-haves the answers pointed both ways on, and whether that
-   * raised the bar for calling anything (so the results can say so plainly).
+   * Whether the answers hung together well enough to call anything: when they
+   * didn't, the results say so plainly, and offer what's worth settling.
    */
-  pulledBothWays: { count: number; barRaised: boolean }
+  hungTogether: boolean
 }
 
 const def = (id: string) => (PATTERN_BY_ID as Record<string, PatternDef>)[id]
@@ -156,7 +156,8 @@ function unsurePairs(step: Step): Unsure[] {
     if (!open(pair.a) || !open(pair.b)) continue
     const a = byId.get(pair.a as PatternId)!
     const b = byId.get(pair.b as PatternId)!
-    if (Math.abs(a.score - b.score) > 1.5) continue
+    // Within about three times as likely as each other.
+    if (Math.abs(a.score - b.score) > 1.1) continue
     const settled = pair.tells.some((t) => Math.abs(step.traits[t.trait as TraitId].value) >= KNOWN)
     if (settled) continue
     if (out.some((u) => (u.a === pair.a && u.b === pair.b) || (u.a === pair.b && u.b === pair.a))) continue
@@ -168,7 +169,7 @@ function unsurePairs(step: Step): Unsure[] {
 
 export function verdict(input: EngineInput): Verdict {
   const s = step(input)
-  const mixed = mixedSignals(s.traits)
+  const fit = answerFit(s.traits)
   const likely = s.patterns.filter((r) => r.state === 'likely').sort((a, b) => b.score - a.score)
 
   const findings: Finding[] = likely.map((r) => {
@@ -194,7 +195,7 @@ export function verdict(input: EngineInput): Verdict {
   })
 
   const possible: Possible[] = s.patterns
-    .filter((r) => r.state === 'possible' && r.score >= 1.5)
+    .filter((r) => r.state === 'possible')
     .sort((a, b) => b.score - a.score)
     .slice(0, 4)
     .map((r) => {
@@ -231,6 +232,6 @@ export function verdict(input: EngineInput): Verdict {
     needs,
     keepOut: [...keepOut],
     nothingFound: !findings.some((f) => f.kind !== 'reassurance'),
-    pulledBothWays: { count: mixed, barRaised: mixed > MIXED.allowed },
+    hungTogether: fit.answers < CAREFUL.from || fit.perAnswer >= CAREFUL.block,
   }
 }

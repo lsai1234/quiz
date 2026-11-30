@@ -53,8 +53,6 @@ export interface QuestionDef {
   /** A short line under the question, where it needs one. */
   hint?: string
   options: OptionDef[]
-  /** One of the broad first questions every run starts from. */
-  sweep?: boolean
   /** Asked gently, with a way not to answer. */
   sensitive?: boolean
   askIf?: AskIf
@@ -66,7 +64,7 @@ const up = (trait: TraitId, w: Evidence['w'] = 2): Evidence => ({ trait, high: t
 const dn = (trait: TraitId, w: Evidence['w'] = 2): Evidence => ({ trait, high: false, w })
 
 type Opt = [label: string, ...evidence: Evidence[]]
-interface Extra { sweep?: boolean; sensitive?: boolean; askIf?: AskIf; splits?: ComplaintId[]; hint?: string }
+interface Extra { sensitive?: boolean; askIf?: AskIf; splits?: ComplaintId[]; hint?: string }
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32)
 
@@ -106,7 +104,7 @@ export const QUESTIONS: QuestionDef[] = [
     ['One or two', dn('tired-most-days')],
     ['Three or four', up('tired-most-days', 1)],
     ['Most days', up('tired-most-days', 3)],
-  ], { sweep: true }),
+  ]),
   ask('es-rested-last', 'energy-sleep', 'indirect', 'When did you last wake up feeling properly rested?', [
     ['This week', dn('tired-most-days'), dn('sleep-debt', 1)],
     ['Sometime this month', dn('tired-most-days', 1)],
@@ -118,7 +116,7 @@ export const QUESTIONS: QuestionDef[] = [
     ['I get up straight away', dn('sleep-debt', 1)],
     ['I snooze once', up('sleep-debt', 1)],
     ['I snooze more than once', up('sleep-debt'), up('morning-low', 1)],
-  ], { sweep: true }),
+  ]),
   ask('es-weekend', 'energy-sleep', 'indirect', 'On a free weekend morning, how much longer do you sleep than on a workday?', [
     ['About the same', dn('sleep-debt')],
     ['Up to an hour longer', dn('sleep-debt', 1)],
@@ -154,7 +152,7 @@ export const QUESTIONS: QuestionDef[] = [
     ['Tired but wired, and slow to drop off', up('evening-wired'), up('slow-to-drop-off')],
     ['On my phone in bed, later than I meant', up('screens-late'), up('body-clock-late', 1)],
     ['Nodding off on the sofa', up('nod-off'), up('sleep-debt', 1)],
-  ], { sweep: true, splits: ['sleep'] }),
+  ], { splits: ['sleep'] }),
   ask('es-drop-off', 'energy-sleep', 'direct', 'How long does it usually take you to fall asleep?', [
     ['Under 15 minutes', dn('slow-to-drop-off')],
     ['15 to 30 minutes', dn('slow-to-drop-off', 1)],
@@ -208,7 +206,7 @@ export const QUESTIONS: QuestionDef[] = [
     ['Early afternoon', up('afternoon-dip')],
     ['It comes and goes with meals', up('meal-dependent')],
     ['All day long', up('tired-most-days'), up('nod-off', 1)],
-  ], { sweep: true, splits: ['tired'] }),
+  ], { splits: ['tired'] }),
   ask('es-afternoon', 'energy-sleep', 'direct', 'How’s your energy between 2pm and 4pm on a workday?', [
     ['Steady', dn('afternoon-dip')],
     ['A small dip', up('afternoon-dip', 1)],
@@ -230,21 +228,21 @@ export const QUESTIONS: QuestionDef[] = [
     ['An easier week of training', up('fixed-by-rest-week')],
     ['A glass of water', up('fixed-by-water')],
     ['Nothing seems to', up('fixed-by-nothing', 3)],
-  ], { sweep: true, splits: ['tired', 'mood', 'focus'] }),
+  ], { splits: ['tired', 'mood', 'focus'] }),
   ask('es-last-tired-day', 'energy-sleep', 'indirect', 'Think of your last really tired day. Looking back, what was behind it?', [
     ['A short night', up('sleep-debt', 1), up('fixed-by-lie-in', 1)],
     ['Hardly eating', up('meal-gaps')],
     ['A stressful day', up('mental-load')],
     ['A hard session the day before', up('recovery-slow')],
     ['No idea', up('fixed-by-nothing', 1)],
-  ], { sweep: true, splits: ['tired'] }),
+  ], { splits: ['tired'] }),
 
   /* ── Mood & stress ──────────────────────────────────────────────────── */
   ask('ms-tabs', 'mood-stress', 'indirect', 'How many tabs are open in your head right now?', [
     ['One or two', dn('mental-load')],
     ['A handful', up('mental-load', 1)],
     ['Too many to count', up('mental-load', 3)],
-  ], { sweep: true }),
+  ]),
   ask('ms-load', 'mood-stress', 'direct', 'How much is on your plate at the moment, at work and at home?', [
     ['Less than usual', dn('mental-load')],
     ['About normal', dn('mental-load', 1)],
@@ -270,7 +268,7 @@ export const QUESTIONS: QuestionDef[] = [
     ['Tomorrow’s to-do list', up('mental-load')],
     ['Something from today, on repeat', up('switch-off-hard'), up('slow-to-drop-off', 1)],
     ['I’m asleep before I notice', dn('slow-to-drop-off')],
-  ], { sweep: true, splits: ['sleep'] }),
+  ], { splits: ['sleep'] }),
   ask('ms-breaks', 'mood-stress', 'indirect', 'How often do you take a proper break during the workday?', [
     ['Every day', dn('switch-off-hard', 1), dn('eats-fast', 1)],
     ['Now and then'],
@@ -337,7 +335,7 @@ export const QUESTIONS: QuestionDef[] = [
     ['One or two', dn('ill-often', 1)],
     ['Three or four', up('ill-often')],
     ['Five or more', up('ill-often', 3)],
-  ], { sweep: true }),
+  ]),
   say('gi-passes-by', 'getting-ill', 'flipped', 'When a cold goes round, it usually passes you by.', [dn('ill-often')]),
   ask('gi-run-down', 'getting-ill', 'direct', 'How often do you feel run down, as if you’re about to get ill?', [
     ['Rarely', dn('ill-often', 1)],
@@ -357,7 +355,7 @@ export const QUESTIONS: QuestionDef[] = [
     ['After hard training or an event', up('ill-after-training', 3)],
     ['There’s no real pattern'],
     ['I rarely get ill', dn('ill-often')],
-  ], { sweep: true, splits: ['ill'] }),
+  ], { splits: ['ill'] }),
   ask('gi-last-winter', 'getting-ill', 'direct', 'Last winter, how long did you spend feeling under the weather?', [
     ['Hardly any time', dn('ill-winter', 1), dn('ill-often', 1)],
     ['A week or two'],
@@ -374,12 +372,12 @@ export const QUESTIONS: QuestionDef[] = [
     ['Smaller or fewer meals than I used to', up('eating-less')],
     ['Skipping meals when I’m busy', up('meal-gaps')],
     ['Grazing through the evening', up('evening-graze')],
-  ], { sweep: true }),
+  ]),
   ask('fd-late-meal', 'food', 'indirect', 'A meal is an hour later than usual. How are you?', [
     ['Fine', dn('meal-dependent')],
     ['Peckish'],
     ['Shaky, snappy or struggling to focus', up('meal-dependent', 3)],
-  ], { sweep: true, splits: ['tired', 'mood', 'focus'] }),
+  ], { splits: ['tired', 'mood', 'focus'] }),
   say('fd-miss-lunch', 'food', 'flipped', 'You could miss lunch and not really notice.', [dn('meal-dependent')]),
   say('fd-steady', 'food', 'flipped', 'Your energy stays steady whether you eat at noon or at 2pm.', [dn('meal-dependent')]),
   say('fd-hangry', 'food', 'indirect', 'People have told you you’re grumpy when you’re hungry.', [up('meal-dependent'), up('short-fuse', 1)]),
@@ -435,7 +433,7 @@ export const QUESTIONS: QuestionDef[] = [
     ['10 to 20', up('plants-few', 1)],
     ['20 to 30', dn('plants-few', 1)],
     ['Over 30', dn('plants-few', 3)],
-  ], { sweep: true, hint: 'Fruit, veg, beans, nuts, seeds and grains all count.' }),
+  ], { hint: 'Fruit, veg, beans, nuts, seeds and grains all count.' }),
   ask('fd-veg', 'food', 'indirect', 'How many of your meals include veg or salad?', [
     ['Most of them', dn('plants-few')],
     ['About half'],
@@ -467,7 +465,7 @@ export const QUESTIONS: QuestionDef[] = [
     ['One to two litres', dn('fluids-low', 1)],
     ['Over two litres', dn('fluids-low', 3)],
     ['I’ve no idea', up('fluids-low', 1)],
-  ], { sweep: true }),
+  ]),
   say('dr-forget', 'drinks', 'indirect', 'You get to the end of the day and realise you’ve hardly drunk anything.', [up('fluids-low', 3)]),
   say('dr-bottle', 'drinks', 'flipped', 'You keep a water bottle with you and get through it most days.', [dn('fluids-low')]),
   ask('dr-colour', 'drinks', 'indirect', 'By mid-afternoon, what colour is your pee usually?', [
@@ -518,13 +516,13 @@ export const QUESTIONS: QuestionDef[] = [
     ['Easier than they should', dn('recovery-slow')],
     ['About right', dn('recovery-slow', 1)],
     ['Harder than they should', up('recovery-slow', 3)],
-  ], { sweep: true, askIf: 'trains' }),
+  ], { askIf: 'trains' }),
   ask('tr-in-the-way', 'training', 'indirect', 'What gets in the way of your training most often?', [
     ['Still feeling the last session', up('recovery-slow')],
     ['Running out of steam partway through', up('trains-fasted', 1), up('meal-dependent', 1)],
     ['Cramp, or feeling drained after a sweaty one', up('sweat-heavy'), up('cramps', 1)],
     ['Not much, it’s going well', dn('recovery-slow', 1)],
-  ], { sweep: true, askIf: 'trains' }),
+  ], { askIf: 'trains' }),
   ask('tr-stairs-after', 'training', 'indirect', 'Two days after a hard leg session, the stairs are…', [
     ['No problem', dn('recovery-slow')],
     ['A bit stiff'],
@@ -585,7 +583,7 @@ export const QUESTIONS: QuestionDef[] = [
     ['Fine', dn('stiff-mornings')],
     ['A bit stiff for a few minutes', up('stiff-mornings', 1)],
     ['Stiff for half an hour or more', up('stiff-mornings', 3)],
-  ], { sweep: true }),
+  ]),
   say('jt-moving-easily', 'joints', 'flipped', 'You’re up and moving easily first thing.', [dn('stiff-mornings')]),
   ask('jt-sofa', 'joints', 'indirect', 'Getting up after an hour on the sofa, you…', [
     ['Just get up', dn('stiff-mornings', 1), dn('joint-aches', 1)],
@@ -597,7 +595,7 @@ export const QUESTIONS: QuestionDef[] = [
     ['Under 4', dn('sitting-long')],
     ['4 to 8', up('sitting-long', 1)],
     ['Over 8', up('sitting-long', 3)],
-  ], { sweep: true }),
+  ]),
   ask('jt-steps', 'joints', 'direct', 'How many steps do you average a day, if you know?', [
     ['Under 5,000', up('sitting-long')],
     ['5,000 to 10,000'],
@@ -617,7 +615,7 @@ export const QUESTIONS: QuestionDef[] = [
     ['Rarely', dn('gut-uncomfortable')],
     ['Sometimes', up('gut-uncomfortable', 1)],
     ['Most days', up('gut-uncomfortable', 3)],
-  ], { sweep: true }),
+  ]),
   say('dg-settled', 'digestion', 'flipped', 'Your stomach feels settled after most meals.', [dn('gut-uncomfortable')], { splits: ['digestion'] }),
   say('dg-too-full', 'digestion', 'indirect', 'After a normal-sized meal, you often feel uncomfortably full.', [up('gut-uncomfortable')], { splits: ['digestion'] }),
   say('dg-stress', 'digestion', 'indirect', 'Your stomach is the first thing to play up when you’re stressed.', [up('gut-uncomfortable', 1), up('switch-off-hard', 1)], { splits: ['digestion'] }),
@@ -648,12 +646,12 @@ export const QUESTIONS: QuestionDef[] = [
     ['Nails splitting or hair breaking', up('nails-weak')],
     ['Both', up('skin-dry'), up('nails-weak')],
     ['Neither', dn('skin-dry', 1), dn('nails-weak', 1)],
-  ], { sweep: true, splits: ['skin'] }),
+  ], { splits: ['skin'] }),
   ask('sk-skin', 'skin', 'indirect', 'By the end of the day, your skin and lips feel…', [
     ['Comfortable', dn('skin-dry')],
     ['A bit dry', up('skin-dry', 1)],
     ['Tight and dry', up('skin-dry', 3)],
-  ], { sweep: true }),
+  ]),
   say('sk-winter', 'skin', 'indirect', 'Your skin gets noticeably drier in winter.', [up('skin-dry', 1), up('winter-worse', 1)]),
   say('sk-no-cream', 'skin', 'flipped', 'Your skin feels comfortable without much moisturiser.', [dn('skin-dry')]),
   ask('sk-nails', 'skin', 'direct', 'Lately, have your nails been splitting or your hair breaking more than usual?', [
@@ -668,13 +666,13 @@ export const QUESTIONS: QuestionDef[] = [
     ['Rarely', dn('focus-low')],
     ['Sometimes', up('focus-low', 1)],
     ['All the time', up('focus-low', 3)],
-  ], { sweep: true }),
+  ]),
   ask('fo-when-it-goes', 'focus', 'indirect', 'When your focus goes, what is it usually like?', [
     ['My mind wanders off', up('focus-low')],
     ['Foggy and slow', up('foggy')],
     ['Words and names slip away', up('foggy', 1)],
     ['It rarely goes', dn('focus-low', 1), dn('foggy', 1)],
-  ], { sweep: true, splits: ['focus'] }),
+  ], { splits: ['focus'] }),
   say('fo-hour', 'focus', 'flipped', 'You can usually focus on one thing for an hour without drifting.', [dn('focus-low')]),
   ask('fo-hardest', 'focus', 'indirect', 'When is it hardest to concentrate?', [
     ['First thing', up('morning-low')],
@@ -715,7 +713,7 @@ export const QUESTIONS: QuestionDef[] = [
     ['Indoors, by a window', dn('sun-skin-low', 1)],
     ['Indoors, away from windows', up('sun-skin-low')],
     ['It varies'],
-  ], { sweep: true }),
+  ]),
   ask('dl-winter-sun', 'daylight', 'indirect', 'On a winter weekday, how often does sunlight reach your skin?', [
     ['Most days', dn('sun-skin-low')],
     ['Only at weekends', up('sun-skin-low')],
@@ -737,7 +735,7 @@ export const QUESTIONS: QuestionDef[] = [
     ['Much the same', dn('winter-worse', 3)],
     ['A bit lower', up('winter-worse', 1)],
     ['Noticeably worse', up('winter-worse', 3)],
-  ], { sweep: true, splits: ['tired', 'mood'] }),
+  ], { splits: ['tired', 'mood'] }),
   say('dl-clocks', 'daylight', 'indirect', 'You notice a dip in energy when the clocks go back.', [up('winter-worse')], { splits: ['tired'] }),
   say('dl-winter-same', 'daylight', 'flipped', 'Winter doesn’t change how you feel much.', [dn('winter-worse')]),
   ask('dl-last-summer', 'daylight', 'indirect', 'Think back to last summer. Compared with now, were you…', [
@@ -759,7 +757,7 @@ export const QUESTIONS: QuestionDef[] = [
     ['Now and then', up('shift-work', 1)],
     ['Yes, including nights', up('shift-work', 3)],
     ['Yes, changing earlies and lates', up('shift-work', 3)],
-  ], { sweep: true }),
+  ]),
   say('ls-hours-change', 'life-stage', 'direct', 'Your working hours change from one week to the next.', [up('shift-work')]),
   say('ls-sleep-varies', 'life-stage', 'indirect', 'Your sleep times change a lot from one week to the next.', [up('shift-work', 1), up('sleep-debt', 1)]),
   ask('ls-stairs', 'life-stage', 'direct', 'Two flights of stairs at a normal pace leave you…', [

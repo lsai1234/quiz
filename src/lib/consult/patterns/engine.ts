@@ -1,47 +1,54 @@
 /**
- * Amp's pattern engine, phase 3: scoring, narrowing in, and knowing when to stop.
+ * Amp's pattern engine: weighing up the answers, choosing the next question,
+ * and knowing when to stop.
+ *
+ * It works like a good "guess what I'm thinking" game: every question is the
+ * one expected to narrow things down the most. But it's built for health, not
+ * trivia, so two things differ:
+ *
+ *   - Nobody has exactly one answer. Each pattern has its own chance of being
+ *     there, from almost none to near certain, and "nothing stands out" is a
+ *     proper ending.
+ *   - Answers aren't facts. Each is read as "this is more likely from someone
+ *     with that going on than from someone without", with room for a stray
+ *     tap, so no single answer rules anything in or out.
  *
  * ── Traits ───────────────────────────────────────────────────────────────────
- * Every answer adds evidence to one or more traits: +w towards the trait being
- * there, −w away from it. A trait's score is the sum; its value is that score
- * squashed into −1…1 (tanh(score / 3)): one clear answer (w 2) reads 0.58, two
- * agreeing ones 0.87, two that disagree cancel out. Answers the consult already
- * has (sleep hours, the plate, the training week…) come in as measured
- * evidence the same way.
- *
- * Each trait also keeps its evidence beyond chance ("lift"): what each answer
- * said, minus what a random pick of that question's options would have said.
- * It's what stops a run of lucky taps from adding up to a finding.
+ * Each option leans towards or away from traits (see questions.ts). For each
+ * trait a question touches, Amp works out how likely each option is from
+ * someone with the trait and from someone without it. An answer's weight is
+ * the ratio of the two, allowing 1 answer in 7 to be a stray tap. Chance is
+ * built in: on a question where most options lean one way, picking one of
+ * them says less. Answers the consult already has (sleep hours, the plate,
+ * the training week…) come in as measured evidence, worth more.
  *
  * ── Patterns ─────────────────────────────────────────────────────────────────
- * A pattern is read from its signature: must-haves, "one of" must-haves,
- * backing clues and rule-outs. It is
+ * A pattern's chance starts from how common it is and moves with its
+ * signature: its must-haves have to be there (so one clearly absent all but
+ * rules it out), one of its "one of"s has to be, its backing clues are there
+ * for most people who have it, and a rule-out makes it unlikely. It is
  *
- *   ruled out  a must-have firmly against, every "one of" firmly against, or a
- *              rule-out firmly there
- *   likely     nothing missing (see `Missing`): each must-have clearly there,
- *              on separate answers (or one measured) and not contradicted;
- *              enough of the wider signature showing; enough evidence beyond
- *              chance in all (a higher bar when the person's answers have
- *              pulled both ways); and for a cause, two areas of life or two
- *              kinds of question
- *   possible   a must-have or "one of" leaning its way
+ *   likely     at least 85% and nothing missing (see `Missing`): each
+ *              must-have on separate answers and not contradicted, and for a
+ *              cause, two areas or two angles
+ *
+ * …as long as the answers hang together: answers no more predictable than
+ * tapping at random don't make findings at all (see `answerFit`).
+ *   possible   at least 25%
+ *   ruled out  under 2%, with something clearly against it
  *   unknown    otherwise
  *
  * A likely pattern is confirmed once its answers come from two different
  * angles (direct, indirect, flipped or measured).
  *
  * ── Choosing the next question ───────────────────────────────────────────────
- * Sweep: broad openers, one per area (two for the busiest), varied per
- * consult, plus the mood check every consult gets. Then focus: the strongest
- * open lead, asking whatever best settles it against its lookalikes, until it
- * is likely, set aside, or nothing more would move it; then the next lead.
- * With nothing open it looks around a little for anything not yet screened,
- * then stops. Never more than 35 questions.
+ * Whichever is expected to take the most uncertainty out of the patterns
+ * (information gain, in bits), over the answers this person is likely to
+ * give. Lookalikes get told apart because the questions that split them are
+ * the ones that settle both. Gentle questions first, then the mood check every
+ * consult gets; it stops when no question is worth asking, never past 35.
  *
- * Checked against simulated people in `__tests__/engine.test.ts`: honest people
- * with planted patterns, people with nothing going on, people who agree with
- * everything, and people tapping at random.
+ * Checked against simulated people in `__tests__/engine.test.ts`.
  *
  * Deterministic: the same answers and seed always give the same questions.
  * Pure: no React, no storage.
@@ -51,8 +58,7 @@ import { QUESTIONS, QUESTION_BY_ID, type Evidence, type QuestionDef, type Questi
 import { TRAITS, TRAIT_BY_ID, type TraitId } from './traits'
 import { PATTERNS, type PatternId } from './patterns'
 import { COMPLAINTS } from './complaints'
-import { AREAS } from './sources'
-import type { AreaId, Cue, PatternDef, TraitDef } from './types'
+import type { AreaId, Cue, PatternDef, PatternKind, TraitDef } from './types'
 import type { AgeBand } from '../types'
 
 export const LIMITS = {
@@ -60,26 +66,47 @@ export const LIMITS = {
   maxAnswers: 35,
   /** "See my results" from here. */
   resultsFrom: 8,
-  /** With a lead still open: below this expected movement, another question isn't worth asking. */
-  stopGain: 0.35,
-  /** With nothing open: only a question that could turn something up is worth asking. */
-  exploreGain: 1.2,
-  /** With nothing open, looking around stops here; an open lead can still go on to the most. */
-  lookAroundUntil: 24,
-  /** At least this many after the sweep before stopping early. */
-  minAfterSweep: 4,
+  /**
+   * Gentle questions only before this many answers; then the mood check, so
+   * anyone who stops at "See my results" has had it.
+   */
+  gentleFirst: 7,
+  /** Never stop before this many. */
+  minAnswers: 12,
+  /** Stop once no question is expected to narrow things by this much, in bits. */
+  stopBits: 0.06,
 } as const
 
-/** How sure a trait has to be to count, and to lean. */
+/** How clearly a trait's answers point one way to count (`TraitReading.value`), and to lean. */
 export const KNOWN = 0.5
 export const LEANS = 0.3
+
+/** The chances that make a pattern likely, possible, or set aside. */
+export const CHANCE = { likely: 0.85, possible: 0.25, ruledOut: 0.02 } as const
+
+/** How answers are read. */
+const MODEL = {
+  /** How strongly people pick the options that fit them. */
+  fit: 0.8,
+  /** Room for a stray tap: a share of answers picked as if at random. */
+  stray: 0.15,
+  /** What a measured answer at full weight (w 3) is worth, as a ratio. */
+  measured: 20,
+}
+/** How common each trait is before any answers. */
+const traitPrior = (t: TraitDef) => (t.fixes ? 0.3 : 0.2)
 /**
- * A must-have needs more than "known": about one clear answer and another that
- * agrees (a score of 3, which reads 0.76). Two faint hints don't get there.
+ * How sure Amp is of a pattern when its must-haves are certainly there and
+ * nothing else is known: more likely than not, but the backing clues decide.
+ * Each pattern's starting chance is set from this (see `PATTERN_PRIOR`).
  */
-export const FIRM = 0.7
-/** And more than chance would give: see `TraitReading.lift`. */
-export const LIFT = 2
+const GIVEN_MUSTS: Record<PatternKind, number> = { cause: 0.6, signpost: 0.6, reassurance: 0.8 }
+/** How often a backing clue fits someone who has the pattern: a "yes" clue is there, a "no" clue isn't. */
+const BACKED = { yes: 0.7, no: 0.95 }
+/** How often a rule-out is there in someone who has the pattern anyway. */
+const RULE_OUT = 0.05
+/** How much it matters to settle each kind: signposts point to proper help, so a little more. */
+const WEIGHT: Record<PatternKind, number> = { cause: 1, signpost: 1.3, reassurance: 0.5 }
 
 export interface Answer {
   /** Question id. */
@@ -104,7 +131,7 @@ export interface EngineInput {
   measured: Measured[]
   answers: Answer[]
   who: Who
-  /** Shuffles the sweep; the consult id, so a refresh doesn't reshuffle. */
+  /** Varies close calls between questions; the consult id, so a refresh doesn't change them. */
   seed: string
 }
 
@@ -126,37 +153,99 @@ export interface Support {
 
 export interface TraitReading {
   id: TraitId
-  score: number
+  /** What the answers say, as a log ratio: how much likelier they are if the trait is there than if not. */
+  weight: number
+  /** The same, squashed into −1…1: 0 is no idea, ±0.5 clearly one way. */
   value: number
   support: Support[]
-  /**
-   * The evidence beyond chance, towards the trait being there: for each answered
-   * question that could have said something about it, what the answer said
-   * minus what a random pick of its options says on average. Tapping at random,
-   * or picking the busiest-sounding option every time, adds up to about nothing.
-   */
-  lift: number
   /** How many answered questions could have said something about it. */
   asked: number
 }
 
 export type Traits = Record<TraitId, TraitReading>
 
-/* ── Traits ─────────────────────────────────────────────────────────────── */
-
-const squash = (score: number) => Math.tanh(score / 3)
-
+const traitDef = (id: TraitId) => TRAIT_BY_ID[id] as TraitDef
+const PRIOR = new Map((TRAITS as readonly TraitDef[]).map((t) => [t.id as TraitId, traitPrior(t)]))
+const logit = (p: number) => Math.log(p / (1 - p))
+const sigmoid = (x: number) => 1 / (1 + Math.exp(-x))
+/** log(e^a + e^b), without overflow. */
+const lse = (a: number, b: number) => (a === -Infinity ? b : b === -Infinity ? a : Math.max(a, b) + Math.log1p(Math.exp(-Math.abs(a - b))))
+const entropy = (p: number) => (p <= 0 || p >= 1 ? 0 : -(p * Math.log2(p) + (1 - p) * Math.log2(1 - p)))
 const signed = (e: Evidence) => (e.high ? e.w : -e.w)
 
-/** For each question, what a random pick of its (answerable) options says about each trait it touches. */
-const CHANCE = new Map<string, Map<TraitId, number>>(
+/* ── Reading answers ────────────────────────────────────────────────────── */
+
+/** For one trait on one question: how likely each option is, with and without the trait (null: says nothing). */
+interface OptionOdds {
+  present: (number | null)[]
+  absent: (number | null)[]
+}
+
+/**
+ * How a person answers a question, given which of its traits they have: each
+ * option fits them by how its leans match (a "yes" trait they have, a "no"
+ * trait they don't), and they pick the better fits more often, with room for
+ * a stray tap. Worked out once for every combination of the question's traits
+ * (`table[state][option]`, a state's bit k set when trait k is there).
+ */
+interface AnswerModel {
+  traits: TraitId[]
+  table: number[][]
+}
+const MODELS = new Map<string, AnswerModel>(
   QUESTIONS.map((q) => {
-    const answerable = q.options.filter((o) => o.evidence.length > 0)
-    const mean = new Map<TraitId, number>()
-    for (const o of answerable) for (const e of o.evidence) mean.set(e.trait, (mean.get(e.trait) ?? 0) + signed(e) / answerable.length)
-    return [q.id, mean]
+    const answerable = q.options.map((o) => o.evidence.length > 0)
+    const n = answerable.filter(Boolean).length
+    const traits = [...new Set(q.options.flatMap((o) => o.evidence.map((e) => e.trait)))] as TraitId[]
+    const lean = q.options.map((o) => traits.map((t) => o.evidence.filter((e) => e.trait === t).reduce((s, e) => s + signed(e), 0)))
+    const table: number[][] = []
+    for (let state = 0; state < 1 << traits.length; state++) {
+      const raw = lean.map((ls, i) => (answerable[i] ? Math.exp(MODEL.fit * ls.reduce((acc, l, k) => acc + (state & (1 << k) ? l : -l), 0)) : 0))
+      const total = raw.reduce((a, b) => a + b, 0)
+      table.push(raw.map((r, i) => (answerable[i] ? (1 - MODEL.stray) * (r / total) + MODEL.stray / n : 0)))
+    }
+    return [q.id, { traits, table }]
   }),
 )
+
+/** How likely each option is, given each trait's chance of being there (by the question's own trait order). */
+function answerChances(model: AnswerModel, chances: number[]): number[] {
+  const out = new Array(model.table[0].length).fill(0)
+  model.table.forEach((row, state) => {
+    let w = 1
+    for (let k = 0; k < chances.length; k++) w *= state & (1 << k) ? chances[k] : 1 - chances[k]
+    if (w === 0) return
+    for (let i = 0; i < row.length; i++) out[i] += w * row[i]
+  })
+  return out
+}
+
+/**
+ * Per trait, how likely each option is with and without it, taking the
+ * question's other traits at how common they are: so on "You often wake in
+ * the small hours" (mostly broken sleep, a little a busy mind), "Not me" from
+ * someone with a busy mind but good sleep reads as only a faint "no" to a
+ * busy mind.
+ */
+const ODDS = new Map<string, Map<TraitId, OptionOdds>>(
+  QUESTIONS.map((q) => {
+    const model = MODELS.get(q.id)!
+    const priors = model.traits.map((t) => PRIOR.get(t) ?? 0.2)
+    const byTrait = new Map<TraitId, OptionOdds>()
+    model.traits.forEach((t, k) => {
+      const given = (there: boolean) => {
+        const chances = priors.map((p, j) => (j === k ? (there ? 1 : 0) : p))
+        const out = answerChances(model, chances)
+        return out.map((x, i) => (q.options[i].evidence.length ? x : null))
+      }
+      byTrait.set(t, { present: given(true), absent: given(false) })
+    })
+    return [q.id, byTrait]
+  }),
+)
+
+/** For tests: a question's per-trait answer odds. */
+export const ODDS_FOR_TESTS = (questionId: string) => ODDS.get(questionId)!
 
 /**
  * Saying "Me" to nearly every statement says more about answering than about
@@ -167,37 +256,87 @@ const AGREEING = { statements: 4, share: 0.8 }
 const acquiescent = new WeakMap<Traits, true>()
 
 export function readTraits(input: Pick<EngineInput, 'measured' | 'answers'>): Traits {
-  const out = Object.fromEntries(TRAITS.map((t) => [t.id, { id: t.id, score: 0, value: 0, support: [] as Support[], lift: 0, asked: 0 }])) as Traits
-  const add = (s: Support) => {
-    const r = out[s.trait]
-    if (!r) return
-    r.score += s.high ? s.w : -s.w
-    r.support.push(s)
-  }
+  const out = Object.fromEntries(TRAITS.map((t) => [t.id, { id: t.id, weight: 0, value: 0, support: [] as Support[], asked: 0 }])) as Traits
   for (const m of input.measured) {
-    add({ trait: m.trait, high: m.high, w: m.w, angle: 'measured', from: m.from })
-    if (out[m.trait]) out[m.trait].lift += signed(m)
+    const r = out[m.trait]
+    if (!r) continue
+    r.weight += (m.high ? 1 : -1) * Math.log(MODEL.measured) * (m.w / 3)
+    r.support.push({ trait: m.trait, high: m.high, w: m.w, angle: 'measured', from: m.from })
   }
   const statements = input.answers.filter((a) => QUESTION_BY_ID[a.q]?.format === 'statement')
   const agreeing = statements.length >= AGREEING.statements && statements.filter((a) => a.o === 'me').length >= AGREEING.share * statements.length
+  let fit = 0
+  let fitted = 0
   for (const a of input.answers) {
     const q = QUESTION_BY_ID[a.q]
-    const o = q?.options.find((x) => x.id === a.o)
-    if (!q || !o) continue
+    const i = q?.options.findIndex((x) => x.id === a.o) ?? -1
+    if (!q || i < 0) continue
+    const o = q.options[i]
+    if (o.evidence.length) {
+      const chances = predict(q, (t) => traitChance(t, out[t]?.weight ?? 0))
+      fit += Math.log((chances.get(i) ?? 0) * chances.size)
+      fitted++
+    }
     const discounted = agreeing && q.format === 'statement' && q.kind !== 'flipped' && o.id === 'me'
-    for (const e of o.evidence) add({ trait: e.trait, high: e.high, w: e.w, angle: q.kind, questionId: q.id, optionId: o.id, ...(discounted ? { discounted } : {}) })
-    // "Rather not say" tells nothing, so it moves nothing, chance included.
+    for (const e of o.evidence) {
+      out[e.trait]?.support.push({ trait: e.trait, high: e.high, w: e.w, angle: q.kind, questionId: q.id, optionId: o.id, ...(discounted ? { discounted } : {}) })
+    }
+    // "Rather not say" tells nothing, and nor does agreeing with everything.
     if (!o.evidence.length || discounted) continue
-    for (const [trait, mean] of CHANCE.get(q.id) ?? []) {
-      const said = o.evidence.filter((e) => e.trait === trait).reduce((n, e) => n + signed(e), 0)
-      if (!out[trait]) continue
-      out[trait].lift += said - mean
-      out[trait].asked++
+    for (const [t, odds] of ODDS.get(q.id) ?? []) {
+      const r = out[t]
+      if (!r) continue
+      r.weight += Math.log(odds.present[i]! / odds.absent[i]!)
+      r.asked++
     }
   }
-  for (const r of Object.values(out)) r.value = squash(r.score)
+  for (const r of Object.values(out)) r.value = Math.tanh(r.weight / 2)
   if (agreeing) acquiescent.set(out, true)
+  FIT.set(out, { perAnswer: fitted ? fit / fitted : 0, answers: fitted })
   return out
+}
+
+/** The chance a trait is there, from how common it is and what the answers say. */
+const traitChance = (id: TraitId, weight: number) => sigmoid(logit(PRIOR.get(id) ?? 0.2) + weight)
+
+/** How likely each answerable option of a question is, from what's known about the traits it touches. */
+function predict(q: QuestionDef, chanceOf: (t: TraitId) => number): Map<number, number> {
+  const model = MODELS.get(q.id)!
+  const chances = answerChances(model, model.traits.map(chanceOf))
+  const out = new Map<number, number>()
+  q.options.forEach((o, i) => {
+    if (o.evidence.length) out.set(i, chances[i])
+  })
+  return out
+}
+
+/**
+ * How well the answers hang together: each answer's chance given everything
+ * said before it, against the chance of picking it at random, averaged per
+ * answer (a log ratio). Honest answers become predictable as a picture forms,
+ * even with several things going on; answers tapped at random, or "Me" to
+ * everything, stay no more predictable than chance. A person-fit check, as
+ * questionnaires use.
+ */
+export interface AnswerFit {
+  /** Average log ratio per answer: above 0 hangs together, below 0 no better than chance. */
+  perAnswer: number
+  answers: number
+}
+const FIT = new WeakMap<Traits, AnswerFit>()
+export const answerFit = (traits: Traits): AnswerFit => FIT.get(traits) ?? { perAnswer: 0, answers: 0 }
+
+/**
+ * From this many answers, how well they hang together sets the bar: at `full`
+ * or better, the usual bar; below `block`, nothing is called; in between, the
+ * bar rises. Honest runs in the simulation stay above `block` 99 times in 100;
+ * tapping at random sits well below it.
+ */
+export const CAREFUL = { from: 8, block: -0.1, full: 0.05 } as const
+/** Answers that, so far, are no more predictable than tapping at random. */
+export const careless = (traits: Traits) => {
+  const f = answerFit(traits)
+  return f.answers >= CAREFUL.from && f.perAnswer < CAREFUL.block
 }
 
 /* ── Patterns ───────────────────────────────────────────────────────────── */
@@ -213,10 +352,23 @@ export interface Clue {
   support: Support[]
 }
 
+/**
+ * What a pattern still needs, in the order a person would fix it:
+ *   unasked       a must-have nobody has asked about yet
+ *   faint         a must-have leaning its way, but not clearly
+ *   one-answer    a must-have resting on one answer (or on plain agreeing)
+ *   contradicted  a must-have the answers point both ways on
+ *   evidence      not sure enough yet, all told
+ *   one-angle     a cause seen from one area of life and one kind of question only
+ */
+export type Missing = 'unasked' | 'faint' | 'one-answer' | 'contradicted' | 'evidence' | 'one-angle'
+
 export interface PatternReading {
   id: PatternId
   state: PatternState
-  /** A rough strength, for ranking and for the head-to-head. */
+  /** The chance it's there, 0–1. */
+  chance: number
+  /** The same as log odds: for ranking, and for how close two lookalikes are. */
   score: number
   confirmed: boolean
   /** Signature cues the answers point towards. */
@@ -231,21 +383,124 @@ export interface PatternReading {
   missing: Missing[]
 }
 
-/**
- * What a pattern still needs, in the order a person would fix it:
- *   unasked       a must-have nobody has asked about yet
- *   faint         a must-have leaning its way, but not clearly
- *   one-answer    a must-have resting on one answer (or on plain agreeing)
- *   contradicted  a must-have the answers point both ways on
- *   backing       too little of the wider signature showing, or too much of it absent
- *   evidence      not enough beyond chance in all, for this person's answers
- *   one-angle     a cause seen from one area of life and one kind of question only
- */
-export type Missing = 'unasked' | 'faint' | 'one-answer' | 'contradicted' | 'backing' | 'evidence' | 'one-angle'
-
 const PATTERN_DEF = new Map((PATTERNS as PatternDef[]).map((p) => [p.id as PatternId, p]))
 
+/**
+ * Each pattern's starting log odds: whatever makes it `GIVEN_MUSTS` once its
+ * must-haves are certainly there. So a pattern built on common traits starts
+ * likelier than one that needs two rarer ones together.
+ */
+const PATTERN_PRIOR = new Map(
+  (PATTERNS as PatternDef[]).map((p) => {
+    const fits = (c: Cue) => {
+      const prior = PRIOR.get(c.trait as TraitId) ?? 0.2
+      return c.high ? prior : 1 - prior
+    }
+    let odds = logit(GIVEN_MUSTS[p.kind])
+    for (const c of p.must) odds += Math.log(fits(c))
+    if (p.mustAny?.length) odds -= Math.log(p.mustAny.reduce((n, c) => n + 1 / fits(c), 0) / p.mustAny.length)
+    return [p.id as PatternId, odds]
+  }),
+)
+const signatureOf = (p: PatternDef) => [...p.must, ...(p.mustAny ?? []), ...p.backedBy]
+
+/** Which patterns each trait could move: so a question only re-reads the patterns it touches. */
+const PATTERNS_BY_TRAIT = new Map<TraitId, PatternDef[]>()
+for (const p of PATTERNS as PatternDef[]) {
+  for (const c of [...signatureOf(p), ...p.ruledOutBy]) {
+    const list = PATTERNS_BY_TRAIT.get(c.trait as TraitId) ?? []
+    if (!list.includes(p)) list.push(p)
+    PATTERNS_BY_TRAIT.set(c.trait as TraitId, list)
+  }
+}
+
+/** How clearly the answers fit a cue (the trait's value, flipped for a "no" cue). */
 const align = (c: Cue, traits: Traits) => (c.high ? 1 : -1) * (traits[c.trait as TraitId]?.value ?? 0)
+
+/**
+ * A pattern's log odds, from its signature and what the answers say about
+ * each trait in it (`weightOf`, as in `TraitReading.weight`).
+ */
+// For a cue, l is what the answers say about it fitting; a is how often it fits anyone.
+// A must-have fits for sure if the pattern's there; a backing clue or rule-out, a share q of the time.
+const sure = (c: CompiledCue, weight: number) => -Math.log(c.a + (1 - c.a) * Math.exp(-c.sign * weight))
+const share = (c: CompiledCue, weight: number) => {
+  const l = c.sign * weight
+  return lse(c.lq + l, c.l1q) - lse(c.la + l, c.l1a)
+}
+const oneOf = (cues: CompiledCue[], weightOf: (t: TraitId) => number) => {
+  let acc = -Infinity
+  for (const c of cues) acc = lse(acc, sure(c, weightOf(c.t)))
+  return acc - Math.log(cues.length)
+}
+
+export function patternOdds(p: PatternDef, weightOf: (t: TraitId) => number): number {
+  const k = COMPILED.get(p.id as PatternId)!
+  let odds = k.prior
+  for (const c of k.must) odds += sure(c, weightOf(c.t))
+  if (k.any.length) odds += oneOf(k.any, weightOf)
+  for (const c of k.share) odds += share(c, weightOf(c.t))
+  return odds
+}
+
+/** A pattern's log odds after an answer that shifts a few traits: only the cues it touches are worked out again. */
+function oddsAfter(p: PatternDef, odds: number, weightOf: (t: TraitId) => number, shift: Map<TraitId, number>): number {
+  const k = COMPILED.get(p.id as PatternId)!
+  const after = (t: TraitId) => weightOf(t) + (shift.get(t) ?? 0)
+  for (const c of k.must) if (shift.has(c.t)) odds += sure(c, after(c.t)) - sure(c, weightOf(c.t))
+  if (k.any.some((c) => shift.has(c.t))) odds += oneOf(k.any, after) - oneOf(k.any, weightOf)
+  for (const c of k.share) if (shift.has(c.t)) odds += share(c, after(c.t)) - share(c, weightOf(c.t))
+  return odds
+}
+
+interface CompiledCue {
+  t: TraitId
+  sign: 1 | -1
+  /** How often the cue fits anyone, and its logs. */
+  a: number
+  la: number
+  l1a: number
+  /** Logs of how often it fits someone with the pattern (backing clues and rule-outs). */
+  lq: number
+  l1q: number
+}
+/** Each pattern's signature with its numbers worked out once. */
+const COMPILED = new Map(
+  (PATTERNS as PatternDef[]).map((p) => {
+    const cue = (c: Cue, q = 1): CompiledCue => {
+      const prior = PRIOR.get(c.trait as TraitId) ?? 0.2
+      const a = c.high ? prior : 1 - prior
+      return { t: c.trait as TraitId, sign: c.high ? 1 : -1, a, la: Math.log(a), l1a: Math.log(1 - a), lq: Math.log(q), l1q: Math.log(1 - q) }
+    }
+    return [
+      p.id as PatternId,
+      {
+        prior: PATTERN_PRIOR.get(p.id as PatternId)!,
+        must: p.must.map((c) => cue(c)),
+        any: (p.mustAny ?? []).map((c) => cue(c)),
+        share: [...p.backedBy.map((c) => cue(c, c.high ? BACKED.yes : BACKED.no)), ...p.ruledOutBy.map((c) => cue(c, RULE_OUT))],
+      },
+    ]
+  }),
+)
+
+function clueOf(c: Cue, traits: Traits, strength: number): Clue {
+  const t = traits[c.trait as TraitId]
+  // Only the answers that point the way the clue reads.
+  const pointing = (s: Support) => (c.high ? s.high : !s.high) === (strength >= 0)
+  return { trait: c.trait as TraitId, high: c.high, strength: Math.abs(strength), support: t.support.filter(pointing) }
+}
+
+/* ── The bar for a finding ─────────────────────────────────────────────── */
+
+/** The chance a finding needs: higher as the answers hang together less well, out of reach when they don't (see `answerFit`). */
+export function likelyBar(traits: Traits): number {
+  const f = answerFit(traits)
+  if (f.answers < CAREFUL.from || f.perAnswer >= CAREFUL.full) return CHANCE.likely
+  if (f.perAnswer < CAREFUL.block) return Infinity
+  const shaky = (CAREFUL.full - f.perAnswer) / (CAREFUL.full - CAREFUL.block)
+  return CHANCE.likely + shaky * (0.99 - CHANCE.likely)
+}
 
 /** "Me" to a plain statement: the one answer an agree-with-everything run gives every time. */
 function plainAgreement(s: Support): boolean {
@@ -255,121 +510,46 @@ function plainAgreement(s: Support): boolean {
 }
 
 /**
- * A must-have has to stand on its own feet: a measured answer, or two
- * separate answers pointing its way with little pointing the other, at least
- * one of them more than a plain "Me" (a choice, or a flipped statement answered
- * the telling way). One answer, however strong, isn't a finding, and nor is a
- * run of agreeing.
+ * Where a must-have stands, or null when it stands: clearly there, on two or
+ * more separate answers (or one measured), not all of them plain "Me"s, and
+ * not contradicted (or, with three or more answers for it, contradicted once
+ * and well outvoted: everyone mis-taps).
  */
-export function solid(c: Cue, traits: Traits): boolean {
+function standing(c: Cue, traits: Traits): Missing | null {
   const t = traits[c.trait as TraitId]
-  const toward = t.support.filter((s) => s.high === c.high && !s.discounted)
-  if (toward.some((s) => s.angle === 'measured')) return true
-  if ((c.high ? t.lift : -t.lift) < LIFT) return false
-  const answers = new Set(toward.map((s) => s.questionId)).size
-  const forW = toward.reduce((n, s) => n + s.w, 0)
-  const againstW = t.support.filter((s) => s.high !== c.high).reduce((n, s) => n + s.w, 0)
-  return answers >= 2 && forW >= 3 && toward.some((s) => s.w >= 2) && forW >= 3 * againstW && toward.some((s) => !plainAgreement(s))
-}
-
-/**
- * A backing clue that counts: clearly there, and more than chance would say
- * (or measured). Two of these, from the pattern's wider signature, are what
- * make a finding more than its must-haves.
- */
-function backs(c: Cue, traits: Traits): boolean {
-  const t = traits[c.trait as TraitId]
-  if (align(c, traits) < KNOWN) return false
-  if (t.support.some((s) => s.angle === 'measured' && s.high === c.high)) return true
-  return (c.high ? t.lift : -t.lift) >= 1
-}
-const BACKING = 2
-/**
- * All the evidence beyond chance across the signature, for and against: a real
- * pattern keeps adding up as Amp asks around it; a run of lucky answers doesn't.
- */
-export const NET = 10
-const liftFor = (c: Cue, traits: Traits) => (c.high ? 1 : -1) * traits[c.trait as TraitId].lift
-export function netLift(p: PatternDef, traits: Traits): number {
-  let n = 0
-  for (const c of p.must) n += liftFor(c, traits)
-  if (p.mustAny?.length) n += Math.max(...p.mustAny.map((c) => liftFor(c, traits)))
-  // Not every backing clue is there for everyone: one that isn't costs a little, not a lot.
-  for (const c of p.backedBy) n += Math.max(-1, liftFor(c, traits))
-  return n
-}
-function backingOf(p: PatternDef, traits: Traits) {
-  const yes = p.backedBy.filter((c) => backs(c, traits)).length
-  const no = p.backedBy.filter((c) => align(c, traits) <= -KNOWN).length
-  // A signpost's must-haves already say "see someone"; one backing clue will do.
-  const need = p.backedBy.length >= 4 && p.kind !== 'signpost' ? BACKING : 1
-  const enough = yes >= need && no <= yes + 1
-  return { yes, no, enough, ok: enough && netLift(p, traits) >= netNeeded(traits) }
-}
-
-/* ── Answers that pull both ways ────────────────────────────────────────── */
-
-const MUST_TRAITS = [...new Set((PATTERNS as PatternDef[]).flatMap((p) => [...p.must, ...(p.mustAny ?? [])].map((c) => c.trait as TraitId)))]
-
-/**
- * How many must-haves the person's own answers point both ways on. Everyone
- * has a few (a "sometimes" here, a change of mind there); honest runs
- * almost never pass three, while tapping at random passes it most of the
- * time. Like a questionnaire's consistency check, it doesn't accuse anyone of
- * anything: it just raises the bar for calling a pattern.
- */
-export function mixedSignals(traits: Traits): number {
-  let n = 0
-  for (const id of MUST_TRAITS) {
-    const answered = traits[id].support.filter((s) => s.questionId && !s.discounted)
-    const forW = answered.filter((s) => s.high).reduce((x, s) => x + s.w, 0)
-    const againstW = answered.filter((s) => !s.high).reduce((x, s) => x + s.w, 0)
-    if (forW >= 1 && againstW >= 1) n++
+  const counted = t.support.filter((s) => !s.discounted)
+  if (!counted.length) return 'unasked'
+  if (align(c, traits) < KNOWN) return 'faint'
+  const toward = counted.filter((s) => s.high === c.high)
+  const away = counted.filter((s) => s.high !== c.high)
+  const measured = toward.some((s) => s.angle === 'measured')
+  const separate = new Set(toward.map((s) => s.questionId)).size
+  if (!measured && (separate < 2 || toward.every(plainAgreement))) return 'one-answer'
+  if (away.length) {
+    const forW = toward.reduce((n, s) => n + s.w, 0)
+    const againstW = away.reduce((n, s) => n + s.w, 0)
+    const outvoted = new Set(away.map((s) => s.questionId)).size === 1 && separate >= 3 && forW >= 4 * againstW
+    if (!outvoted) return 'contradicted'
   }
-  return n
-}
-export const MIXED = { allowed: 2, perExtra: 2, stopAt: 5 }
-const netCache = new WeakMap<Traits, number>()
-/** The evidence a finding needs, raised when answers have pulled both ways. */
-export function netNeeded(traits: Traits): number {
-  let n = netCache.get(traits)
-  if (n === undefined) {
-    n = NET + MIXED.perExtra * Math.max(0, mixedSignals(traits) - MIXED.allowed)
-    netCache.set(traits, n)
-  }
-  return n
+  return null
 }
 
-function clueOf(c: Cue, traits: Traits, strength: number): Clue {
-  const t = traits[c.trait as TraitId]
-  // Only the answers that point the way the clue reads.
-  const pointing = (s: Support) => (c.high ? s.high : !s.high) === (strength >= 0)
-  return { trait: c.trait as TraitId, high: c.high, strength: Math.abs(strength), support: t.support.filter(pointing) }
+const ORDER: Missing[] = ['unasked', 'faint', 'one-answer', 'contradicted', 'evidence', 'one-angle']
+/** Of a "one of" list, the one nearest to standing. */
+const closest = (list: Missing[]): Missing => list.reduce((a, b) => (ORDER.indexOf(b) > ORDER.indexOf(a) ? b : a))
+
+function gapsOf(p: PatternDef, traits: Traits): Missing[] {
+  const gaps = p.must.map((c) => standing(c, traits)).filter((x): x is Missing => x !== null)
+  const any = (p.mustAny ?? []).map((c) => standing(c, traits))
+  if (any.length && !any.includes(null)) gaps.push(closest(any as Missing[]))
+  return [...new Set(gaps)]
 }
 
-/** The score alone: cheap, for weighing questions. */
-export function patternScore(p: PatternDef, traits: Traits): number {
-  let score = 0
-  for (const c of p.must) score += 2 * align(c, traits)
-  if (p.mustAny?.length) score += 2 * Math.max(...p.mustAny.map((c) => align(c, traits)))
-  for (const c of p.backedBy) score += 0.75 * align(c, traits)
-  for (const c of p.ruledOutBy) if (align(c, traits) >= KNOWN) score -= 4
-  return score
-}
-
-/** Clearly so: one strong answer (≥ 0.75), or a known lean that stands on its own feet. */
-function firm(c: Cue, traits: Traits): boolean {
-  const a = align(c, traits)
-  return a >= 0.75 || (a >= KNOWN && solid(c, traits))
-}
-const flip = (c: Cue): Cue => ({ ...c, high: !c.high })
-
-export function readPattern(p: PatternDef, traits: Traits): PatternReading {
-  const must = p.must.map((c) => align(c, traits))
-  const any = (p.mustAny ?? []).map((c) => align(c, traits))
-  // Ruling out takes the same care as finding: no single stray answer does it.
-  const ruledBy = p.ruledOutBy.filter((c) => firm(c, traits))
-  const signature = [...p.must, ...(p.mustAny ?? []), ...p.backedBy]
+export function readPattern(p: PatternDef, traits: Traits, bar = likelyBar(traits)): PatternReading {
+  const score = patternOdds(p, (t) => traits[t].weight)
+  const chance = sigmoid(score)
+  const signature = signatureOf(p)
+  const ruledBy = p.ruledOutBy.filter((c) => align(c, traits) >= KNOWN)
   const clues = signature.filter((c) => align(c, traits) >= LEANS).map((c) => clueOf(c, traits, align(c, traits)))
   const against = [
     ...signature.filter((c) => align(c, traits) <= -LEANS).map((c) => clueOf(c, traits, align(c, traits))),
@@ -378,28 +558,27 @@ export function readPattern(p: PatternDef, traits: Traits): PatternReading {
   const support = clues.flatMap((c) => c.support)
   const answers = new Set(support.map((s) => s.questionId ?? `measured:${s.trait}`)).size
   const angles = [...new Set(support.map((s) => s.angle))]
-  const areas = [...new Set(clues.map((c) => (TRAIT_BY_ID[c.trait] as TraitDef).area))]
+  const areas = [...new Set(clues.map((c) => traitDef(c.trait).area))]
 
-  const ruled =
-    p.must.some((c) => firm(flip(c), traits)) ||
-    (any.length > 0 && (p.mustAny ?? []).every((c) => firm(flip(c), traits))) ||
-    ruledBy.length > 0
-  const gaps: Missing[] = []
-  const worst = p.must.map((c) => standing(c, traits)).filter((x): x is Missing => x !== null)
-  const anyStanding = (p.mustAny ?? []).map((c) => standing(c, traits))
-  if (anyStanding.length && !anyStanding.includes(null)) worst.push(closest(anyStanding as Missing[]))
-  gaps.push(...new Set(worst))
-  const backing = backingOf(p, traits)
-  if (!backing.enough) gaps.push('backing')
-  if (netLift(p, traits) < netNeeded(traits) || answers < 3) gaps.push('evidence')
+  const gaps = gapsOf(p, traits)
+  if (chance < bar) gaps.push('evidence')
   if (p.kind === 'cause' && areas.length < 2 && angles.length < 2) gaps.push('one-angle')
+  // Clearly against, on two separate answers or a measured one: no single stray answer sets a pattern aside.
+  const firmly = (c: Cue) => {
+    if (align(c, traits) > -KNOWN) return false
+    const away = traits[c.trait as TraitId].support.filter((s) => s.high !== c.high && !s.discounted)
+    return away.some((s) => s.angle === 'measured') || new Set(away.map((s) => s.questionId)).size >= 2
+  }
+  const clearlyAgainst =
+    p.must.some(firmly) || (!!p.mustAny?.length && p.mustAny.every(firmly)) || p.ruledOutBy.some((c) => firmly({ ...c, high: !c.high }))
+  const ruled = chance < CHANCE.ruledOut && clearlyAgainst
   const likely = !ruled && gaps.length === 0
-  const leaning = [...must, ...any].some((a) => a >= LEANS)
-  const state: PatternState = ruled ? 'ruled-out' : likely ? 'likely' : leaning ? 'possible' : 'unknown'
+  const state: PatternState = ruled ? 'ruled-out' : likely ? 'likely' : chance >= CHANCE.possible ? 'possible' : 'unknown'
   return {
     id: p.id as PatternId,
     state,
-    score: patternScore(p, traits),
+    chance,
+    score,
     confirmed: likely && angles.length >= 2,
     clues: clues.sort((a, b) => b.strength - a.strength),
     against,
@@ -410,34 +589,9 @@ export function readPattern(p: PatternDef, traits: Traits): PatternReading {
   }
 }
 
-const ORDER: Missing[] = ['unasked', 'faint', 'one-answer', 'contradicted', 'backing', 'evidence', 'one-angle']
-/** Of a "one of" list, the one nearest to standing. */
-const closest = (list: Missing[]): Missing => list.reduce((a, b) => (ORDER.indexOf(b) > ORDER.indexOf(a) ? b : a))
-
-/**
- * Where a must-have stands, or null when it stands: clearly there (≥ 0.7), on
- * its own feet (see `solid`), and not contradicted (or, with three or more
- * answers for it, contradicted once and well outvoted: everyone mis-taps).
- */
-function standing(c: Cue, traits: Traits): Missing | null {
-  const t = traits[c.trait as TraitId]
-  const counted = t.support.filter((s) => !s.discounted)
-  if (!counted.length) return 'unasked'
-  if (align(c, traits) < FIRM) return 'faint'
-  if (!solid(c, traits)) return 'one-answer'
-  const toward = counted.filter((s) => s.high === c.high)
-  const away = counted.filter((s) => s.high !== c.high)
-  if (away.length) {
-    const forW = toward.reduce((n, s) => n + s.w, 0)
-    const againstW = away.reduce((n, s) => n + s.w, 0)
-    const outvoted = new Set(away.map((s) => s.questionId)).size === 1 && new Set(toward.map((s) => s.questionId)).size >= 3 && forW >= 4 * againstW
-    if (!outvoted) return 'contradicted'
-  }
-  return null
-}
-
 export function readPatterns(traits: Traits): PatternReading[] {
-  return (PATTERNS as PatternDef[]).map((p) => readPattern(p, traits))
+  const bar = likelyBar(traits)
+  return (PATTERNS as PatternDef[]).map((p) => readPattern(p, traits, bar))
 }
 
 /* ── Who a question is for ──────────────────────────────────────────────── */
@@ -457,9 +611,23 @@ export function eligible(q: QuestionDef, who: Who): boolean {
   }
 }
 
-/* ── The sweep ──────────────────────────────────────────────────────────── */
+/**
+ * Asked in every consult, as soon as the gentle opening is done: low mood is
+ * the one thing Amp always checks, so it can always point to proper help.
+ */
+export const ALWAYS_ASK = ['ms-flat'] as const
 
-/** A small seeded generator, so a consult always sees the same order. */
+/* ── Weighing a question ────────────────────────────────────────────────── */
+
+export interface Weighed {
+  question: QuestionDef
+  /** Expected uncertainty taken out of the patterns, in bits. */
+  gain: number
+  /** What it's mostly for: splitting lookalikes, checking a likely pattern, or general narrowing. */
+  reason: 'split' | 'confirm' | 'narrow'
+}
+
+/** A small seeded generator, so a consult always sees the same questions. */
 function seeded(seed: string) {
   let h = 2166136261
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619)
@@ -472,222 +640,6 @@ function seeded(seed: string) {
   }
 }
 
-function shuffle<T>(list: T[], rand: () => number): T[] {
-  const out = [...list]
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1))
-    ;[out[i], out[j]] = [out[j], out[i]]
-  }
-  return out
-}
-
-/** The areas with the most patterns in them get more than one opener. */
-const SWEEP_DEPTH: Partial<Record<AreaId, number>> = { 'energy-sleep': 2, 'mood-stress': 2 }
-/**
- * Asked in every consult: low mood is the one thing Amp always checks, so it can
- * always point to proper help. Counts as one of its area's openers.
- */
-export const ALWAYS_ASK = ['ms-flat'] as const
-
-/** How many patterns an opener screens (touches a must-have of): a broad opener screens more at once. */
-const REACH = new Map<string, number>(
-  QUESTIONS.map((q) => {
-    const touched = new Set(q.options.flatMap((o) => o.evidence.map((e) => e.trait as string)))
-    const reached = (PATTERNS as PatternDef[]).filter((p) => [...p.must, ...(p.mustAny ?? [])].some((c) => touched.has(c.trait)))
-    return [q.id, reached.length]
-  }),
-)
-
-/**
- * The opening questions: one per area this person can be asked about (two for
- * the busiest), chosen from the area's openers that reach the most patterns,
- * varied per consult and in a shuffled order.
- */
-export function sweepFor(who: Who, seed: string): QuestionDef[] {
-  const rand = seeded(`sweep:${seed}`)
-  const picks: QuestionDef[] = []
-  for (const area of AREAS) {
-    const always = QUESTIONS.filter((q) => (ALWAYS_ASK as readonly string[]).includes(q.id) && q.area === area.id && eligible(q, who))
-    picks.push(...always)
-    let options = QUESTIONS.filter((q) => q.sweep && q.area === area.id && eligible(q, who) && !always.includes(q))
-    for (let i = always.length; i < (SWEEP_DEPTH[area.id] ?? 1) && options.length; i++) {
-      const top = Math.max(...options.map((q) => REACH.get(q.id) ?? 0))
-      const broad = options.filter((q) => (REACH.get(q.id) ?? 0) >= 0.6 * top)
-      const pick = broad[Math.floor(rand() * broad.length)]
-      picks.push(pick)
-      options = options.filter((q) => q !== pick)
-    }
-  }
-  // Gentle first: anything sensitive comes after the rest of the openers.
-  return [...shuffle(picks.filter((q) => !q.sensitive), rand), ...picks.filter((q) => q.sensitive)]
-}
-
-/* ── Weighing a question ────────────────────────────────────────────────── */
-
-/** In play: a lead, or likely but not yet checked from another angle. */
-const live = (r: PatternReading | undefined) => r !== undefined && (r.state === 'possible' || (r.state === 'likely' && !r.confirmed))
-
-function leansAway(p: PatternDef, traits: Traits): boolean {
-  const against = (c: Cue) => align(c, traits) <= -LEANS
-  return p.must.some(against) || (!!p.mustAny?.length && p.mustAny.every(against))
-}
-
-/** Not in play, but not set aside either: worth checking when a lookalike is in play. */
-function checkable(r: PatternReading | undefined, traits: Traits): boolean {
-  return r !== undefined && r.state === 'unknown' && !leansAway(PATTERN_DEF.get(r.id)!, traits)
-}
-
-/**
- * How much each pattern's movement matters right now. A pattern nobody has
- * asked about yet still matters: that's what keeps Amp looking beyond the
- * first thing it noticed.
- */
-function leadWeight(r: PatternReading, traits: Traits, byId: Map<PatternId, PatternReading>): number {
-  if (r.state === 'ruled-out') return 0
-  const p = PATTERN_DEF.get(r.id)!
-  if (r.state === 'likely') return r.confirmed ? 0.15 : 1
-  if (r.state === 'possible') return stuck(p, traits) ? 0.15 : 1
-  // Unexplored, or not clearly against yet: still worth a look, but a lead comes first.
-  // More so when its wider signature is already showing, or when a lookalike is in
-  // play: "this, not that" means checking that too.
-  if (leansAway(p, traits)) return 0.05
-  const showing = p.backedBy.filter((c) => backs(c, traits)).length
-  const rivalInPlay = lookalikesOf(r.id).some((id) => live(byId.get(id)))
-  // Never screened: nothing has asked about what it must have.
-  const unscreened = [...p.must, ...(p.mustAny ?? [])].every((c) => traits[c.trait as TraitId].support.length === 0)
-  return Math.min(1, (unscreened ? 0.45 : 0.25) + 0.35 * showing + (rivalInPlay ? 0.35 : 0))
-}
-
-/** Not asked about directly yet, but its wider signature is clearly showing: worth asking. */
-function suspected(p: PatternDef, traits: Traits): boolean {
-  return !leansAway(p, traits) && p.backedBy.filter((c) => backs(c, traits)).length >= 2
-}
-
-/** Asked about enough times without settling: stop chasing it, or chance will eventually agree. */
-const TRIES = 3
-function stuck(p: PatternDef, traits: Traits): boolean {
-  const unsettled = (c: Cue) => {
-    const t = traits[c.trait as TraitId]
-    if (t.asked < TRIES || solid(c, traits)) return false
-    // Agreeing (bar a stray answer), just not enough yet: a couple more tries.
-    const forW = t.support.filter((s) => s.high === c.high).reduce((n, s) => n + s.w, 0)
-    const againstW = t.support.filter((s) => s.high !== c.high).reduce((n, s) => n + s.w, 0)
-    const mixed = againstW > 0 && againstW * 2 >= forW
-    // Pulling both ways: one tie-breaker, then let it go.
-    return (mixed && t.asked >= TRIES + 1) || t.asked >= TRIES + 2
-  }
-  if (p.must.some(unsettled)) return true
-  return !!p.mustAny?.length && p.mustAny.every(unsettled)
-}
-
-/** The pairs of lookalikes that are both in play, and the traits that split them. */
-function liveTells(readings: Map<PatternId, PatternReading>, traits: Traits): Set<TraitId> {
-  const get = (id: string) => readings.get(id as PatternId)
-  const inPlay = (id: string) => live(get(id)) || checkable(get(id), traits)
-  const out = new Set<TraitId>()
-  for (const c of COMPLAINTS) for (const pair of c.pairs) {
-    if (!(live(get(pair.a)) || live(get(pair.b))) || !inPlay(pair.a) || !inPlay(pair.b)) continue
-    for (const t of pair.tells) out.add(t.trait as TraitId)
-  }
-  return out
-}
-
-function withEvidence(traits: Traits, evidence: Evidence[]): Traits {
-  if (!evidence.length) return traits
-  const out = { ...traits }
-  for (const e of evidence) {
-    const r = out[e.trait]
-    const score = r.score + (e.high ? e.w : -e.w)
-    out[e.trait] = { ...r, score, value: squash(score) }
-  }
-  return out
-}
-
-/** How likely each answer is, given what the traits already say: agreeing answers a bit likelier. */
-function optionOdds(q: QuestionDef, traits: Traits): number[] {
-  const lean = q.options.map((o) => o.evidence.reduce((s, e) => s + e.w * (e.high ? 1 : -1) * traits[e.trait].value, 0))
-  const raw = lean.map((l) => Math.exp(0.5 * l))
-  const total = raw.reduce((a, b) => a + b, 0)
-  return raw.map((r) => r / total)
-}
-
-export interface Weighed {
-  question: QuestionDef
-  gain: number
-  /** What it's mostly for: splitting lookalikes, checking a likely pattern, or general narrowing. */
-  reason: 'split' | 'confirm' | 'narrow'
-}
-
-/**
- * Expected movement in the patterns that matter, over this question's
- * answers. `focus` narrows it to one pattern and its lookalikes (Settle it).
- */
-export function weigh(q: QuestionDef, traits: Traits, readings: PatternReading[], focus?: PatternId): Weighed {
-  const byId = new Map(readings.map((r) => [r.id, r]))
-  const rivals = focus ? new Set<PatternId>([focus, ...lookalikesOf(focus)]) : null
-  const weights = readings.map((r) => (rivals ? (rivals.has(r.id) ? (r.id === focus ? 1 : 0.5) : 0) : leadWeight(r, traits, byId)))
-  const defs = readings.map((r) => PATTERN_DEF.get(r.id)!)
-  const now = defs.map((p, j) => (weights[j] > 0 ? patternScore(p, traits) : 0))
-  const odds = optionOdds(q, traits)
-  let gain = 0
-  q.options.forEach((o, i) => {
-    if (!o.evidence.length) return
-    const after = withEvidence(traits, o.evidence)
-    let move = 0
-    defs.forEach((p, j) => {
-      if (weights[j] > 0) move += weights[j] * Math.abs(patternScore(p, after) - now[j])
-    })
-    gain += odds[i] * move
-  })
-  const touched = new Set(q.options.flatMap((o) => o.evidence.map((e) => e.trait)))
-  // A must-have leaning the right way but resting on one answer: a second,
-  // separate answer is what turns a lead into a finding (or drops it).
-  readings.forEach((r, j) => {
-    if (weights[j] < 1) return
-    const p = defs[j]
-    // A plain "Me" can only do that once something more telling is already in.
-    const plain = q.format === 'statement' && q.kind !== 'flipped'
-    if (plain && acquiescent.has(traits)) return
-    for (const c of [...p.must, ...(p.mustAny ?? [])]) {
-      if (!touched.has(c.trait as TraitId) || align(c, traits) < LEANS || solid(c, traits)) continue
-      if (plain && !traits[c.trait as TraitId].support.some((s) => s.high === c.high && !plainAgreement(s))) continue
-      gain += 1.2 * weights[j]
-    }
-    // No "one of" showing yet: go and look for one.
-    const any = p.mustAny ?? []
-    if (any.length && !any.some((c) => align(c, traits) >= LEANS)) {
-      if (any.some((c) => touched.has(c.trait as TraitId) && align(c, traits) > -KNOWN)) gain += 0.8 * weights[j]
-    }
-    // Must-haves standing, the rest short: ask around the pattern's wider
-    // signature until it adds up (or doesn't). Fresh ground first, then more on
-    // what's already showing, each time a little less.
-    const mustIn = r.missing.length > 0 && r.missing.every((m) => m === 'backing' || m === 'evidence' || m === 'one-angle')
-    if (mustIn) {
-      for (const c of [...p.must, ...(p.mustAny ?? []), ...p.backedBy]) {
-        const t = traits[c.trait as TraitId]
-        if (!touched.has(c.trait as TraitId) || align(c, traits) <= -KNOWN) continue
-        gain += ((backs(c, traits) ? 0.5 : 0.8) / (1 + t.asked / 2)) * weights[j]
-      }
-    }
-    // Seen from one angle only: a different kind of question about it.
-    if (r.missing.includes('one-angle') && !r.angles.includes(q.kind)) {
-      const sig = [...p.must, ...(p.mustAny ?? []), ...p.backedBy]
-      if (sig.some((c) => touched.has(c.trait as TraitId) && align(c, traits) > -KNOWN)) gain += 1 * weights[j]
-    }
-  })
-  const tells = liveTells(byId, traits)
-  const splits = [...touched].some((t) => tells.has(t))
-  const confirms = readings.some((r) => {
-    if (r.state !== 'likely' || r.confirmed) return false
-    const p = PATTERN_DEF.get(r.id)!
-    const sig = [...p.must, ...(p.mustAny ?? []), ...p.backedBy].map((c) => c.trait as TraitId)
-    return !r.angles.includes(q.kind) && sig.some((t) => touched.has(t))
-  })
-  if (splits) gain *= 1.6
-  if (confirms) gain *= 1.5
-  return { question: q, gain, reason: splits ? 'split' : confirms ? 'confirm' : 'narrow' }
-}
-
 export function lookalikesOf(id: PatternId): PatternId[] {
   const out = new Set<PatternId>()
   for (const c of COMPLAINTS) for (const pair of c.pairs) {
@@ -697,18 +649,224 @@ export function lookalikesOf(id: PatternId): PatternId[] {
   return [...out]
 }
 
+/** Where things stand, for weighing questions. */
+interface Now {
+  traits: Traits
+  patterns: PatternReading[]
+  byId: Map<PatternId, PatternReading>
+  /** How much settling each pattern matters (0 to leave it out). */
+  weights: Map<PatternId, number>
+  /** The chance a finding needs, for this person's answers. */
+  bar: number
+  /**
+   * Each trait's chance, from its own answers and the patterns it belongs to:
+   * a pattern that's very likely makes its must-haves very likely too.
+   */
+  traitChance: Map<TraitId, number>
+  /** Patterns nearly there but held back by a hurdle a question could clear. */
+  hurdles: { weight: number; stuckOn: Set<TraitId>; needsAngle: boolean; angles: Angle[]; signature: Set<TraitId> }[]
+  /** Likely patterns not yet seen from a second angle. */
+  unconfirmed: { angles: Angle[]; signature: Set<TraitId> }[]
+  /** For each lookalike pair worth telling apart, its tells not yet settled. */
+  splitting: Set<TraitId>[]
+  /** Patterns none of whose must-haves has been answered clearly, and the must-haves that would screen them. */
+  unscreened: Map<PatternId, Set<TraitId>>
+  /** Whether this person says "Me" to nearly everything. */
+  agreeing: boolean
+}
+
+/** What clearing a nearly-there pattern's last hurdle (a second answer, another angle) is worth, in bits. */
+const SETTLE_BITS = 0.3
+/**
+ * What deciding an undecided lead is worth, in bits: an answer that would take
+ * it over the bar for a finding, or below the line for being worth a mention.
+ * Uncertainty alone undervalues the last push: 83% to 90% is few bits, but it's
+ * the difference between "possible" and "found".
+ */
+const DECIDE_BITS = 0.5
+/**
+ * What telling two lookalikes apart is worth, in bits, when one is in play and
+ * the other hasn't been set aside: "this, not that" is the point of the
+ * consult, and the chances alone don't see it (each pattern is weighed on its
+ * own, so evidence they share lifts both).
+ */
+const SPLIT_BITS = 0.2
+/**
+ * What a first look at a pattern nobody has asked about is worth, in bits: a
+ * pattern built on rarer traits starts unlikely, and would otherwise never get
+ * a question unless something hinted at it.
+ */
+const SCREEN_BITS = 0.08
+
+/**
+ * The expected uncertainty a question takes out of the patterns, over the
+ * answers this person is likely to give, in bits: the "guess what I'm
+ * thinking" rule, with each pattern weighed by how much settling it matters.
+ */
+/** Per question, worked out once: the traits it touches, the patterns it could move, and each answer's shift. */
+interface QuestionInfo {
+  traits: TraitId[]
+  affected: PatternDef[]
+  /** Options that say something, by index. */
+  options: number[]
+  /** For each of those options, the shift it makes to each touched trait. */
+  shifts: Map<TraitId, number>[]
+}
+const QUESTION_INFO = new Map<string, QuestionInfo>(
+  QUESTIONS.map((q) => {
+    const odds = ODDS.get(q.id)!
+    const traits = [...odds.keys()]
+    const affected = [...new Set(traits.flatMap((t) => PATTERNS_BY_TRAIT.get(t) ?? []))]
+    const options = q.options.map((_, i) => i).filter((i) => q.options[i].evidence.length > 0)
+    const shifts = options.map((i) => new Map(traits.map((t) => [t, Math.log(odds.get(t)!.present[i]! / odds.get(t)!.absent[i]!)])))
+    return [q.id, { traits, affected, options, shifts }]
+  }),
+)
+
+function gainOf(q: QuestionDef, now: Now): Weighed {
+  const info = QUESTION_INFO.get(q.id)!
+  const affected = info.affected.filter((p) => (now.weights.get(p.id as PatternId) ?? 0) > 0)
+
+  // How likely each answer is, from what's known about each trait it touches
+  // (including what the patterns it belongs to say about it).
+  const model = MODELS.get(q.id)!
+  const all = answerChances(model, model.traits.map((t) => now.traitChance.get(t)!))
+  const likelihood = info.options.map((i) => all[i])
+  const total = likelihood.reduce((a, b) => a + b, 0)
+
+  let gain = 0
+  if (affected.length && total > 0) {
+    const readings = affected.map((p) => now.byId.get(p.id as PatternId)!)
+    const chances = readings.map((r) => r.chance)
+    const undecided = chances.map((c) => c >= CHANCE.possible && c < now.bar)
+    const weightOf = (t: TraitId) => now.traits[t].weight
+    info.shifts.forEach((shift, k) => {
+      const share = likelihood[k] / total
+      affected.forEach((p, j) => {
+        const w = now.weights.get(p.id as PatternId)!
+        const after = sigmoid(oddsAfter(p, readings[j].score, weightOf, shift))
+        gain += share * w * (entropy(chances[j]) - entropy(after))
+        if (undecided[j] && (after >= now.bar || after < CHANCE.possible)) gain += share * w * DECIDE_BITS
+      })
+    })
+    // An exact reckoning never expects to know less after an answer; the shortcuts here
+    // occasionally do, which shouldn't count against a question.
+    gain = Math.max(0, gain)
+  }
+
+  // A pattern that's nearly there but can't yet be called: the question that
+  // clears its last hurdle (a second answer for a must-have, a fresh angle).
+  const touches = (set: Set<TraitId>) => info.traits.some((t) => set.has(t))
+  const plain = q.format === 'statement' && q.kind !== 'flipped'
+  let confirms = false
+  for (const h of now.hurdles) {
+    const clears = (touches(h.stuckOn) && !(plain && now.agreeing)) || (h.needsAngle && !h.angles.includes(q.kind) && touches(h.signature))
+    if (clears) {
+      gain += SETTLE_BITS * h.weight
+      confirms = true
+    }
+  }
+  if (now.unconfirmed.some((u) => !u.angles.includes(q.kind) && touches(u.signature))) confirms = true
+
+  // Telling lookalikes apart: one in play, the other not set aside.
+  let splits = false
+  for (const tells of now.splitting) {
+    if (!touches(tells)) continue
+    gain += SPLIT_BITS
+    splits = true
+  }
+
+  // A first look at patterns nobody has asked about.
+  for (const p of affected) {
+    const screen = now.unscreened.get(p.id as PatternId)
+    if (screen && touches(screen)) gain += SCREEN_BITS * now.weights.get(p.id as PatternId)!
+  }
+  return { question: q, gain, reason: splits ? 'split' : confirms ? 'confirm' : 'narrow' }
+}
+
+function nowFrom(traits: Traits, patterns: PatternReading[], focus?: PatternId): Now {
+  const byId = new Map(patterns.map((r) => [r.id, r]))
+  const rivals = focus ? new Set<PatternId>([focus, ...lookalikesOf(focus)]) : null
+  const weights = new Map<PatternId, number>(
+    patterns.map((r) => {
+      if (rivals) return [r.id, rivals.has(r.id) ? (r.id === focus ? 1 : 0.5) : 0]
+      // Set aside still counts: if later answers point back its way, that's worth knowing.
+      return [r.id, WEIGHT[PATTERN_DEF.get(r.id)!.kind]]
+    }),
+  )
+  const chance = new Map<TraitId, number>()
+  for (const t of TRAITS as readonly TraitDef[]) {
+    const id = t.id as TraitId
+    let absent = 1 - traitChance(id, traits[id].weight)
+    for (const p of PATTERNS_BY_TRAIT.get(id) ?? []) {
+      const pc = byId.get(p.id as PatternId)?.chance ?? 0
+      const must = p.must.find((c) => c.trait === id)
+      const any = p.mustAny?.find((c) => c.trait === id)
+      const back = p.backedBy.find((c) => c.trait === id)
+      // How likely the trait is there, given the pattern is.
+      const given = must ? (must.high ? 1 : 0) : any ? (any.high ? 1 / p.mustAny!.length : 0) : back ? (back.high ? BACKED.yes : 1 - BACKED.no) : null
+      if (given !== null && given > 0) absent *= 1 - pc * given
+    }
+    chance.set(id, 1 - absent)
+  }
+  const traitSet = (cues: Cue[]) => new Set(cues.map((c) => c.trait as TraitId))
+  const hurdles: Now['hurdles'] = []
+  const unconfirmed: Now['unconfirmed'] = []
+  for (const r of patterns) {
+    const w = weights.get(r.id) ?? 0
+    const p = PATTERN_DEF.get(r.id)!
+    if (r.state === 'likely' && !r.confirmed) unconfirmed.push({ angles: r.angles, signature: traitSet(signatureOf(p)) })
+    if (!w || r.state === 'likely' || r.chance < 0.5) continue
+    const held = r.missing.filter((m) => m !== 'evidence')
+    if (!held.length) continue
+    const stuckOn = traitSet([...p.must, ...(p.mustAny ?? [])].filter((c) => standing(c, traits) !== null))
+    hurdles.push({ weight: w, stuckOn, needsAngle: held.includes('one-angle'), angles: r.angles, signature: traitSet(signatureOf(p)) })
+  }
+  const inPlay = (id: string) => {
+    const r = byId.get(id as PatternId)
+    return !!r && r.chance >= CHANCE.possible && !(r.state === 'likely' && r.confirmed)
+  }
+  const open = (id: string) => {
+    const r = byId.get(id as PatternId)
+    return !!r && r.state !== 'ruled-out' && (weights.get(r.id) ?? 0) > 0
+  }
+  const splitting: Set<TraitId>[] = []
+  for (const c of COMPLAINTS) for (const pair of c.pairs) {
+    if (!(inPlay(pair.a) || inPlay(pair.b)) || !open(pair.a) || !open(pair.b)) continue
+    const tells = new Set(pair.tells.map((t) => t.trait as TraitId).filter((t) => Math.abs(traits[t].value) < KNOWN))
+    if (tells.size) splitting.push(tells)
+  }
+  // Screened once a must-have has been answered clearly either way: a faint touch doesn't count.
+  const unscreened = new Map<PatternId, Set<TraitId>>()
+  for (const p of PATTERNS as PatternDef[]) {
+    const musts = [...p.must, ...(p.mustAny ?? [])]
+    if (!musts.some((c) => Math.abs(traits[c.trait as TraitId].value) >= LEANS)) unscreened.set(p.id as PatternId, traitSet(musts))
+  }
+  return { traits, patterns, byId, weights, bar: likelyBar(traits), traitChance: chance, hurdles, unconfirmed, splitting, unscreened, agreeing: acquiescent.has(traits) }
+}
+
+/** Expected uncertainty a question would take out, overall or (with `focus`) for one pattern and its lookalikes. */
+export function weigh(q: QuestionDef, traits: Traits, patterns: PatternReading[], focus?: PatternId): Weighed {
+  return gainOf(q, nowFrom(traits, patterns, focus))
+}
+
 /* ── The run ────────────────────────────────────────────────────────────── */
 
-export type Stage = 'sweep' | 'focus' | 'confirm' | 'done'
+export type Stage = 'opening' | 'focus' | 'confirm' | 'done'
 export type Depth = 'early' | 'quick' | 'good' | 'full'
 
 export interface Step {
   stage: Stage
   /** The next question, or null when done. */
   next: QuestionDef | null
-  reason: Weighed['reason'] | 'sweep' | null
-  /** How much the next question is expected to move things (0 in the sweep and when done). */
+  reason: Weighed['reason'] | 'opening' | 'mood' | null
+  /** How much the next question is expected to settle, in bits (0 when done). */
   gain: number
+  /**
+   * How far along, 0–1, for a bar that fills as Amp gets surer: never goes
+   * backwards, and full when done.
+   */
+  progress: number
   traits: Traits
   patterns: PatternReading[]
   /** Patterns in play, strongest first: likely, then possible. */
@@ -725,6 +883,40 @@ function depthOf(answered: number, done: boolean): Depth {
   return 'early'
 }
 
+/**
+ * How far along: the larger of how much of this person's starting uncertainty
+ * has gone and how many of the most questions have been asked, at its highest
+ * so far, so the bar never goes backwards. One pass over the answers.
+ */
+function progressOf(input: EngineInput): number {
+  const weight = new Map<TraitId, number>()
+  for (const m of input.measured) weight.set(m.trait, (weight.get(m.trait) ?? 0) + (m.high ? 1 : -1) * Math.log(MODEL.measured) * (m.w / 3))
+  const weightOf = (t: TraitId) => weight.get(t) ?? 0
+  const odds = new Map((PATTERNS as PatternDef[]).map((p) => [p, patternOdds(p, weightOf)]))
+  const bits = (p: PatternDef) => WEIGHT[p.kind] * entropy(sigmoid(odds.get(p)!))
+  const start = [...odds.keys()].reduce((n, p) => n + bits(p), 0)
+  let left = start
+  let best = 0
+  input.answers.forEach((a, k) => {
+    const q = QUESTION_BY_ID[a.q]
+    const i = q?.options.findIndex((x) => x.id === a.o) ?? -1
+    if (q && i >= 0 && q.options[i].evidence.length) {
+      const info = QUESTION_INFO.get(q.id)!
+      const shift = info.shifts[info.options.indexOf(i)]
+      // Only the patterns this answer touches change.
+      for (const p of info.affected) {
+        left -= bits(p)
+        odds.set(p, oddsAfter(p, odds.get(p)!, weightOf, shift))
+        left += bits(p)
+      }
+      for (const [t, d] of shift) weight.set(t, weightOf(t) + d)
+    }
+    const settled = start > 0 ? Math.max(0, Math.min(0.95, 1 - left / start)) : 0
+    best = Math.max(best, settled, (k + 1) / LIMITS.maxAnswers)
+  })
+  return Math.min(best, 0.99)
+}
+
 export function step(input: EngineInput): Step {
   const traits = readTraits(input)
   const patterns = readPatterns(traits)
@@ -734,71 +926,47 @@ export function step(input: EngineInput): Step {
   const asked = new Set(input.answers.map((a) => a.q))
   const answered = input.answers.length
   const base = { traits, patterns, leads, answered, canShowResults: answered >= LIMITS.resultsFrom }
-  const finish = (): Step => ({ ...base, stage: 'done', next: null, reason: null, gain: 0, depth: depthOf(answered, true) })
+  const finish = (): Step => ({ ...base, stage: 'done', next: null, reason: null, gain: 0, progress: 1, depth: depthOf(answered, true) })
+  const ask = (next: QuestionDef, stage: Stage, reason: Step['reason'], gain: number): Step => ({
+    ...base,
+    stage,
+    next,
+    reason,
+    gain,
+    progress: progressOf(input),
+    depth: depthOf(answered, false),
+  })
 
   if (answered >= LIMITS.maxAnswers) return finish()
 
-  const sweep = sweepFor(input.who, input.seed).filter((q) => !asked.has(q.id))
-  if (sweep.length) return { ...base, stage: 'sweep', next: sweep[0], reason: 'sweep', gain: 0, depth: depthOf(answered, false) }
+  // Answers that don't hang together won't be settled by more questions: stop,
+  // and let the results offer what's worth settling.
+  if (answered >= LIMITS.minAnswers && careless(traits)) return finish()
 
-  const sweepSize = sweepFor(input.who, input.seed).length
-  const afterSweep = answered - sweepSize
-
-  // Answers pulling both ways on this many must-haves won't be settled by more
-  // questions: stop, and let the results offer what's worth settling.
-  if (afterSweep >= LIMITS.minAfterSweep && mixedSignals(traits) >= MIXED.stopAt) return finish()
+  // The mood check, once the gentle opening is done.
+  if (answered >= LIMITS.gentleFirst) {
+    const mood = ALWAYS_ASK.map((id) => QUESTION_BY_ID[id]).find((q) => q && !asked.has(q.id) && eligible(q, input.who))
+    if (mood) return ask(mood, 'focus', 'mood', 0)
+  }
 
   // Three in a row from one area reads like a form: prefer a change.
   const recent = input.answers.slice(-2).map((a) => QUESTION_BY_ID[a.q]?.area)
   const sameArea = recent.length === 2 && recent[0] === recent[1] ? recent[0] : null
-
-  const candidates = QUESTIONS.filter((q) => !asked.has(q.id) && eligible(q, input.who))
-  const bestFor = (focus?: PatternId): Weighed | null => {
-    let best: Weighed | null = null
-    for (const q of candidates) {
-      const w = weigh(q, traits, patterns, focus)
-      if (q.area === sameArea) w.gain *= 0.8
-      if (!best || w.gain > best.gain + 1e-9) best = w
-    }
-    return best
-  }
-
-  // Focus: one lead at a time, strongest first (a likely one waiting for its
-  // check from another angle before anything else), asking whatever best
-  // settles it against its lookalikes. A lead nothing more would move is left
-  // for the next.
-  const rank: Record<PatternState, number> = { likely: 0, possible: 1, unknown: 2, 'ruled-out': 3 }
-  const open = patterns
-    .filter(
-      (r) =>
-        (r.state === 'likely' && !r.confirmed) ||
-        (r.state === 'possible' && r.score >= 1 && !stuck(PATTERN_DEF.get(r.id)!, traits)) ||
-        (r.state === 'unknown' && r.score >= 1 && suspected(PATTERN_DEF.get(r.id)!, traits)),
-    )
-    .sort((a, b) => (a.state === b.state ? b.score - a.score : rank[a.state] - rank[b.state]))
+  const gentle = answered < LIMITS.gentleFirst
+  const now = nowFrom(traits, patterns)
   let best: Weighed | null = null
-  for (const lead of open) {
-    const w = bestFor(lead.id)
-    if (w && w.gain >= LIMITS.stopGain) {
-      best = w
-      break
-    }
+  for (const q of QUESTIONS) {
+    if (asked.has(q.id) || !eligible(q, input.who) || (gentle && q.sensitive)) continue
+    const w = gainOf(q, now)
+    // Close calls go a different way per consult, so nobody gets quite the same run.
+    w.gain *= (q.area === sameArea ? 0.85 : 1) * (1 + 0.06 * (seeded(`${input.seed}:${q.id}`)() - 0.5))
+    if (!best || w.gain > best.gain + 1e-12) best = w
   }
-  // Nothing open worth a question: look around, while a question could turn
-  // something up, and not for ever.
-  if (!best) {
-    if (answered >= LIMITS.lookAroundUntil) return finish()
-    best = bestFor()
-    if (!best || (afterSweep >= LIMITS.minAfterSweep && best.gain < LIMITS.exploreGain)) return finish()
-  }
-  return {
-    ...base,
-    stage: best.reason === 'confirm' ? 'confirm' : 'focus',
-    next: best.question,
-    reason: best.reason,
-    gain: best.gain,
-    depth: depthOf(answered, false),
-  }
+
+  if (!best) return finish()
+  if (answered >= LIMITS.minAnswers && best.gain < LIMITS.stopBits) return finish()
+  const stage: Stage = gentle ? 'opening' : best.reason === 'confirm' ? 'confirm' : 'focus'
+  return ask(best.question, stage, gentle ? 'opening' : best.reason, best.gain)
 }
 
 /** Up to `n` questions that would best settle one pattern: "Settle it in 3". */
@@ -806,9 +974,10 @@ export function settleQuestions(input: EngineInput, id: PatternId, n = 3): Quest
   const traits = readTraits(input)
   const patterns = readPatterns(traits)
   const asked = new Set(input.answers.map((a) => a.q))
+  const now = nowFrom(traits, patterns, id)
   return QUESTIONS.filter((q) => !asked.has(q.id) && eligible(q, input.who))
-    .map((q) => weigh(q, traits, patterns, id))
-    .filter((w) => w.gain > 0)
+    .map((q) => gainOf(q, now))
+    .filter((w) => w.gain > 0.01)
     .sort((a, b) => b.gain - a.gain)
     .slice(0, n)
     .map((w) => w.question)

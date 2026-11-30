@@ -16,7 +16,7 @@ import { COMPLAINTS } from './complaints'
 import { checkLibrary, checkQuestions } from './check'
 import { QUESTIONS, type Evidence, type QuestionDef } from './questions'
 import type { Cue, PatternDef, PatternKind, TraitDef } from './types'
-import { ALWAYS_ASK, LIMITS, MIXED, NET } from './engine'
+import { ALWAYS_ASK, CAREFUL, CHANCE, LIMITS } from './engine'
 import type { Scorecard } from './simulate'
 
 /** The stack's needs, as a founder would say them. */
@@ -71,7 +71,6 @@ function moves(e: Evidence): string {
 function questionCard(q: QuestionDef): string {
   const flags = [
     `<span class="tag q-${q.kind}">${q.kind === 'direct' ? 'Direct' : q.kind === 'indirect' ? 'Indirect' : 'Flipped'}</span>`,
-    q.sweep ? '<span class="tag fix">Opening sweep</span>' : '',
     (ALWAYS_ASK as readonly string[]).includes(q.id) ? '<span class="tag fix">Every consult</span>' : '',
     q.sensitive ? '<span class="tag sens">Asked gently</span>' : '',
     q.askIf ? `<span class="tag">${esc(ASK_IF[q.askIf] ?? q.askIf)}</span>` : '',
@@ -125,25 +124,32 @@ function engineSection(card: Scorecard | undefined): string {
       <div class="stat"><b>${pct(card.random.anyFinding)}</b><span>taps at random: anything found</span></div>
       <div class="stat"><b>${card.planted.medianQuestions}</b><span>questions, typically</span></div>
     </div>
-    <p class="lead">From ${card.people.perPattern} simulated people per pattern and ${card.people.others} of each other kind. Each answers honestly, except 1 answer in 10 picked at random; a planted pattern has its must-haves and about 7 in 10 of its backing. "Flagged" means it's shown as worth checking, with up to three questions to settle it. Real people also bring their goals, which phase 4 uses to point the opening questions.</p>
+    <p class="lead">From ${card.people.perPattern} simulated people per pattern and ${card.people.others} of each other kind. Each answers honestly, except 1 answer in 10 picked at random; a planted pattern has its must-haves and about 7 in 10 of its backing. "Flagged" means it's shown as worth checking, with up to three questions to settle it. Real people also bring their goals, which phase 4 uses to point the first questions.</p>
+    <h3>If they stop early</h3>
+    <p class="lead">"See my results" is there from question ${LIMITS.resultsFrom}. What someone with a planted pattern would have been shown by then:</p>
+    <div class="tw"><table><thead><tr><th>Stopping at</th><th>Found</th><th>Found or flagged</th></tr></thead><tbody>${card.stoppingAt
+      .map((e) => `<tr><td>${e.answers} questions</td><td><span class="bar"><span style="width:${Math.round(e.found * 100)}%"></span></span> ${pct(e.found)}</td><td>${pct(e.seen)}</td></tr>`)
+      .join('')}<tr><td>The full consult (typically ${card.planted.medianQuestions})</td><td><span class="bar"><span style="width:${Math.round(card.planted.found * 100)}%"></span></span> ${pct(card.planted.found)}</td><td>${pct(card.planted.seen)}</td></tr></tbody></table></div>
+    <h3>Pattern by pattern</h3>
     <div class="tw"><table><thead><tr><th>Pattern</th><th>Found</th><th>Flagged</th><th>Questions</th></tr></thead><tbody>${card.perPattern
       .map((r) => `<tr><td><a href="#p-${r.id}">${esc(r.name)}</a></td><td><span class="bar"><span style="width:${Math.round(r.found * 100)}%"></span></span> ${pct(r.found)}</td><td>${pct(r.flagged)}</td><td>${r.avgQuestions.toFixed(0)}</td></tr>`)
       .join('')}</tbody></table></div>`
     : ''
   return `<section class="block" id="engine">
     <span class="eyebrow">How Amp decides</span>
-    <h2>From answers to “this, not that, because…”</h2>
+    <h2>Like “guess what I'm thinking”, built for health</h2>
+    <p class="lead">Every question is the one expected to narrow things down the most for this person, the way a good guessing game works. Two things differ: nobody has exactly one answer (each pattern has its own chance, and "nothing stands out" is a proper ending), and answers aren't facts, so no single answer rules anything in or out.</p>
     <ol class="steps">
-      <li><b>Opens broadly.</b> One opener per area of life (two for energy and sleep, and for mood and stress), each picked from the ones that screen the most patterns, plus a gentle mood check in every consult, after the rest.</li>
-      <li><b>Follows the strongest lead.</b> One lead at a time, it asks whatever best settles it against its lookalikes: a second answer for each must-have, then the wider signature, then a different kind of question.</li>
-      <li><b>Calls a pattern only when it stands up.</b> Every must-have clearly there, on separate answers and not contradicted; enough of the wider signature showing; at least ${NET} points of evidence beyond what random answers would give; and for a cause, two areas of life or two kinds of question.</li>
-      <li><b>Stops when more wouldn't change the picture.</b> Leads settled, or nothing left worth asking. Results from question ${LIMITS.resultsFrom}, never more than ${LIMITS.maxAnswers}.</li>
+      <li><b>Starts gently.</b> ${LIMITS.gentleFirst} easy questions, each chosen by what it would tell Amp, then a mood check that every consult gets, so it's in before "See my results".</li>
+      <li><b>Follows the answers.</b> Each pattern's chance moves with every answer. The next question is whichever would narrow things most: settling a pattern that's nearly there, telling two lookalikes apart, or taking a first look at a pattern nobody has asked about.</li>
+      <li><b>Calls a pattern only when it stands up.</b> A chance of at least ${Math.round(CHANCE.likely * 100)}%, every must-have clearly there on separate answers and not contradicted, and for a cause, two areas of life or two kinds of question. Anything worth checking but not there yet is shown as such, with up to three questions to settle it.</li>
+      <li><b>Stops when more wouldn't change the picture.</b> Never before ${LIMITS.minAnswers} questions or after ${LIMITS.maxAnswers}. The progress bar fills as Amp gets surer and never goes backwards.</li>
     </ol>
-    <h3>Three guards against answers that don't mean much</h3>
+    <h3>Guards against answers that don't mean much</h3>
     <ul class="guards">
-      <li><b>Beyond chance.</b> An answer counts for what it says over a random pick of its options, so tapping the busiest-sounding option every time adds up to nothing.</li>
+      <li><b>Chance is built in.</b> On a question where most options lean one way, picking one of them says less. Tapping the busiest-sounding option every time adds up to little.</li>
       <li><b>Agreeing with everything.</b> Someone who says “Me” to nearly every statement has those plain “Me”s shown but not relied on.</li>
-      <li><b>Pulling both ways.</b> Everyone contradicts themselves once or twice. Past ${MIXED.allowed} must-haves answered both ways, the bar goes up; at ${MIXED.stopAt}, Amp stops and offers what's worth settling.</li>
+      <li><b>Answers that don't hang together.</b> As a picture forms, an honest person's next answer gets easier to predict, even with several things going on. The less someone's answers hang together, the higher the bar; if after ${CAREFUL.from} answers they're no more predictable than tapping at random, Amp calls nothing, says so plainly, and wraps up.</li>
     </ul>
     ${tiles}
   </section>`
@@ -261,7 +267,7 @@ ol.problems { color:var(--bad); }
   <section class="block" id="questions">
     <span class="eyebrow">Questions</span>
     <h2>${questions.length} questions: ${kindCount('direct')} direct, ${kindCount('indirect')} indirect, ${kindCount('flipped')} flipped</h2>
-    <p class="lead">Each answer moves one or more traits: <b>↑</b> towards the trait being there, <b>↓</b> away from it, with dots for how telling it is (● a hint, ●● a clear sign, ●●● about as telling as one answer gets). Statements are answered Me, Sometimes or Not me. Flipped ones are worded so "Me" points away from a problem. "Opening sweep" questions are where every run starts (plus ${ALWAYS_ASK.length === 1 ? 'the mood check' : 'the checks'} every consult gets); the rest are chosen one at a time, by whatever would tell Amp the most.</p>
+    <p class="lead">Each answer moves one or more traits: <b>↑</b> towards the trait being there, <b>↓</b> away from it, with dots for how telling it is (● a hint, ●● a clear sign, ●●● about as telling as one answer gets). Statements are answered Me, Sometimes or Not me. Flipped ones are worded so "Me" points away from a problem. Apart from ${ALWAYS_ASK.length === 1 ? 'the mood check' : 'the checks'} every consult gets, each question is chosen one at a time, by whatever would narrow things down the most for that person.</p>
     ${AREAS.map((a) => {
       const qs = questions.filter((q) => q.area === a.id)
       return qs.length ? `<h3>${esc(a.label)} <span class="covers">${qs.length} questions</span></h3><div class="questions">${qs.map(questionCard).join('')}</div>` : ''

@@ -4,25 +4,29 @@
  * Every run is seeded, so these numbers are exact, not samples that wobble:
  * a change that moves them is a real change. The bars sit a little under what
  * the engine does today, so they catch a regression without pinning every
- * detail. The targets the engine was tuned to:
+ * detail. What the engine does with these people:
  *
- *   a planted pattern is found           most of the time (about 3 in 4, with
- *                                        1 answer in 10 picked at random), and
- *                                        nearly always at least flagged
+ *   a planted pattern is found           about 4 times in 5 (with 1 answer in
+ *                                        10 picked at random), and 9 in 10 at
+ *                                        least flagged to settle
  *   nothing going on                     no findings
- *   agree with everything / tap at random  a finding under 1 time in 10
+ *   agree with everything / tap at random  no findings, and a short consult
  *   lookalikes                           low sunlight and short sleep never
  *                                        mistaken for each other, and the
  *                                        finding says why it's not the other
- *   length                               about 20–28 questions, never over 35
+ *   length                               about 25 questions, never over 35
  */
 
 import { ALWAYS_ASK, LIMITS, PATTERNS, QUESTION_BY_ID, readTraits, step, verdict, type EngineInput, type PatternId } from '..'
+import { ODDS_FOR_TESTS } from '../engine'
 import type { PatternDef } from '../types'
 import { healthy, honest, measuredFrom, plant, randomTapper, rng, run, whoFor, wrong, yesSayer, type Run } from '../simulate'
 
 const PER_PATTERN = 8
 const OTHERS = 40
+/** What it does today with these people, less a little. */
+const FOUND = 0.74
+const SEEN = 0.88
 
 interface Planted {
   id: PatternId
@@ -75,8 +79,8 @@ describe('simulated people', () => {
   it('finds a planted pattern most of the time, and nearly always at least flags it', () => {
     const found = planted.filter((p) => p.found).length
     const seen = planted.filter((p) => p.found || p.flagged).length
-    expect(share(found, planted.length)).toBeGreaterThanOrEqual(0.72)
-    expect(share(seen, planted.length)).toBeGreaterThanOrEqual(0.85)
+    expect(share(found, planted.length)).toBeGreaterThanOrEqual(FOUND)
+    expect(share(seen, planted.length)).toBeGreaterThanOrEqual(SEEN)
   })
 
   it('can find every pattern in the library', () => {
@@ -94,18 +98,20 @@ describe('simulated people', () => {
     expect(healthyRuns.filter(anyFinding)).toHaveLength(0)
   })
 
-  it('isn’t fooled by agreeing with everything', () => {
-    expect(share(yesRuns.filter(anyFinding).length, OTHERS)).toBeLessThan(0.1)
+  it('isn’t fooled by agreeing with everything, and doesn’t drag it out', () => {
+    expect(share(yesRuns.filter(anyFinding).length, OTHERS)).toBeLessThanOrEqual(0.05)
+    expect(yesRuns.reduce((n, r) => n + r.asked.length, 0) / OTHERS).toBeLessThanOrEqual(LIMITS.minAnswers + 4)
   })
 
-  it('isn’t fooled by tapping at random', () => {
-    expect(share(randomRuns.filter(anyFinding).length, OTHERS)).toBeLessThan(0.1)
+  it('isn’t fooled by tapping at random, and doesn’t drag it out', () => {
+    expect(share(randomRuns.filter(anyFinding).length, OTHERS)).toBeLessThanOrEqual(0.05)
+    expect(randomRuns.reduce((n, r) => n + r.asked.length, 0) / OTHERS).toBeLessThanOrEqual(LIMITS.minAnswers + 4)
   })
 
   it('keeps the consult a sensible length, and never over the most', () => {
     const lengths = planted.map((p) => p.run.asked.length).sort((a, b) => a - b)
     const median = lengths[Math.floor(lengths.length / 2)]
-    expect(median).toBeGreaterThanOrEqual(18)
+    expect(median).toBeGreaterThanOrEqual(16)
     expect(median).toBeLessThanOrEqual(28)
     const healthyAverage = healthyRuns.reduce((n, r) => n + r.asked.length, 0) / OTHERS
     expect(healthyAverage).toBeLessThanOrEqual(24)
@@ -145,12 +151,36 @@ describe('the run', () => {
     expect(b.verdict.possible).toEqual(a.verdict.possible)
   })
 
-  it('always asks the mood check, after the gentler openers', () => {
-    for (const r of [...healthyRuns.slice(0, 10), ...randomRuns.slice(0, 10)]) {
-      for (const id of ALWAYS_ASK) expect(r.asked).toContain(id)
-      const first = r.asked.findIndex((id) => QUESTION_BY_ID[id].sensitive)
-      expect(first).toBeGreaterThanOrEqual(8)
+  it('always asks the mood check, straight after the gentle opening, so it’s in by “See my results”', () => {
+    for (const r of [...healthyRuns.slice(0, 10), ...randomRuns.slice(0, 10), ...planted.slice(0, 20).map((p) => p.run)]) {
+      expect(r.asked[LIMITS.gentleFirst]).toBe(ALWAYS_ASK[0])
+      expect(LIMITS.gentleFirst).toBeLessThan(LIMITS.resultsFrom)
+      const firstSensitive = r.asked.findIndex((id) => QUESTION_BY_ID[id].sensitive)
+      expect(firstSensitive).toBeGreaterThanOrEqual(LIMITS.gentleFirst)
     }
+  })
+
+  it('fills the progress bar as it goes: never backwards, and full when done', () => {
+    const r = planted[3].run
+    const input: EngineInput = { measured: measuredFrom(plant([planted[3].id], rng(4 * 7))), answers: [], who: whoFor(plant([planted[3].id], rng(4 * 7))), seed: 'person-4' }
+    let last = -1
+    for (const a of r.answers) {
+      const s = step(input)
+      expect(s.progress).toBeGreaterThanOrEqual(last)
+      expect(s.progress).toBeLessThan(1)
+      last = s.progress
+      input.answers = [...input.answers, a]
+    }
+    const done = step(input)
+    if (!done.next) expect(done.progress).toBe(1)
+  })
+
+  it('reads a multi-trait answer fairly: “Not me” to waking in the small hours is mostly about sleep', () => {
+    const odds = ODDS_FOR_TESTS('es-small-hours')
+    const q = QUESTION_BY_ID['es-small-hours']
+    const notMe = q.options.findIndex((o) => o.id === 'not-me')
+    const ratio = (t: string) => Math.abs(Math.log(odds.get(t as never)!.present[notMe]! / odds.get(t as never)!.absent[notMe]!))
+    expect(ratio('mental-load')).toBeLessThan(ratio('sleep-broken') / 2)
   })
 
   it('offers results from the eighth answer', () => {
@@ -164,7 +194,8 @@ describe('the run', () => {
   })
 
   it('doesn’t lean on plain “Me” from someone who says it to everything', () => {
-    const traits = readTraits({ measured: [], answers: yesRuns[0].answers })
+    const long = yesRuns.find((r) => r.answers.filter((a) => QUESTION_BY_ID[a.q].format === 'statement').length >= 4)!
+    const traits = readTraits({ measured: [], answers: long.answers })
     const plain = Object.values(traits).flatMap((t) => t.support).filter((s) => s.optionId === 'me' && s.questionId && QUESTION_BY_ID[s.questionId].kind !== 'flipped')
     expect(plain.length).toBeGreaterThan(0)
     expect(plain.every((s) => s.discounted)).toBe(true)
@@ -197,11 +228,11 @@ describe('the verdict', () => {
     }
   })
 
-  it('reports when answers pulled both ways and the bar went up', () => {
-    const raised = randomRuns.filter((r) => r.verdict.pulledBothWays.barRaised).length
-    const honestRaised = planted.filter((p) => p.run.verdict.pulledBothWays.barRaised).length
-    expect(share(raised, OTHERS)).toBeGreaterThan(0.5)
-    expect(share(honestRaised, planted.length)).toBeLessThan(0.4)
+  it('says when answers didn’t hang together: nearly always for tapping at random, hardly ever for honest answers', () => {
+    expect(share(randomRuns.filter((r) => !r.verdict.hungTogether).length, OTHERS)).toBeGreaterThan(0.75)
+    expect(share(yesRuns.filter((r) => !r.verdict.hungTogether).length, OTHERS)).toBeGreaterThan(0.75)
+    expect(share(planted.filter((p) => !p.run.verdict.hungTogether).length, planted.length)).toBeLessThanOrEqual(0.01)
+    expect(healthyRuns.every((r) => r.verdict.hungTogether)).toBe(true)
   })
 
   it('only builds a stack from causes', () => {

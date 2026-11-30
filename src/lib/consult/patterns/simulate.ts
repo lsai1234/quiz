@@ -127,15 +127,20 @@ export interface Scorecard {
   /** Shares are 0–1. */
   perPattern: { id: PatternId; name: string; found: number; flagged: number; wrong: number; avgQuestions: number }[]
   planted: { found: number; seen: number; wrong: number; medianQuestions: number }
+  /** If people stop early at "See my results": what they'd have been shown by then. */
+  stoppingAt: { answers: number; found: number; seen: number }[]
   healthy: { anyFinding: number; avgQuestions: number }
   yesSayer: { anyFinding: number; avgQuestions: number }
   random: { anyFinding: number; avgQuestions: number }
 }
 
 /** How the engine does with simulated people: deterministic, so the same every time for the same library. */
+export const STOP_POINTS = [8, 12, 18] as const
+
 export function scorecard(perPattern = 20, others = 60): Scorecard {
   const rows: Scorecard['perPattern'] = []
   const lengths: number[] = []
+  const early = STOP_POINTS.map((answers) => ({ answers, found: 0, seen: 0 }))
   let found = 0
   let seen = 0
   let wrongs = 0
@@ -146,7 +151,14 @@ export function scorecard(perPattern = 20, others = 60): Scorecard {
     let q = 0
     for (let s = 1; s <= perPattern; s++) {
       const truth = plant([p.id as PatternId], rng(s * 7))
-      const r = run(honest(truth), { seed: s, measured: measuredFrom(truth), who: whoFor(truth) })
+      const measured = measuredFrom(truth)
+      const who = whoFor(truth)
+      const r = run(honest(truth), { seed: s, measured, who })
+      for (const e of early) {
+        const v = r.answers.length > e.answers ? verdict({ measured, answers: r.answers.slice(0, e.answers), who, seed: `person-${s}` }) : r.verdict
+        if (v.findings.some((x) => x.id === p.id)) e.found++
+        else if (v.possible.some((x) => x.id === p.id)) e.seen++
+      }
       const isFound = r.verdict.findings.some((x) => x.id === p.id)
       if (isFound) f++
       else if (r.verdict.possible.some((x) => x.id === p.id)) fl++
@@ -175,6 +187,7 @@ export function scorecard(perPattern = 20, others = 60): Scorecard {
     people: { perPattern, others },
     perPattern: rows,
     planted: { found: found / total, seen: seen / total, wrong: wrongs / total, medianQuestions: lengths[Math.floor(lengths.length / 2)] },
+    stoppingAt: early.map((e) => ({ answers: e.answers, found: e.found / total, seen: (e.found + e.seen) / total })),
     healthy: group((s) => {
       const truth = healthy()
       return run(honest(truth), { seed: s, measured: measuredFrom(truth) })
