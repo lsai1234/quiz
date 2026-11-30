@@ -1,8 +1,9 @@
 /**
- * The pattern library as a page to review: every lookalike pair and what
- * splits it, every pattern's signature, every trait, habit, signpost and
- * source. Built from the library itself, so what's reviewed is exactly what
- * the engine will use. `scripts/consult-pattern-review.ts` writes it out.
+ * The pattern library as a page to review: how the engine decides and how it
+ * does with simulated people, every lookalike pair and what splits it, every
+ * pattern's signature, every trait, habit, signpost and source. Built from the
+ * library itself, so what's reviewed is exactly what the engine will use.
+ * `scripts/consult-pattern-review.ts` writes it out.
  *
  * Pure: returns HTML.
  */
@@ -15,6 +16,8 @@ import { COMPLAINTS } from './complaints'
 import { checkLibrary, checkQuestions } from './check'
 import { QUESTIONS, type Evidence, type QuestionDef } from './questions'
 import type { Cue, PatternDef, PatternKind, TraitDef } from './types'
+import { ALWAYS_ASK, LIMITS, MIXED, NET } from './engine'
+import type { Scorecard } from './simulate'
 
 /** The stack's needs, as a founder would say them. */
 const NEED_LABEL: Record<NeedId, string> = {
@@ -69,6 +72,7 @@ function questionCard(q: QuestionDef): string {
   const flags = [
     `<span class="tag q-${q.kind}">${q.kind === 'direct' ? 'Direct' : q.kind === 'indirect' ? 'Indirect' : 'Flipped'}</span>`,
     q.sweep ? '<span class="tag fix">Opening sweep</span>' : '',
+    (ALWAYS_ASK as readonly string[]).includes(q.id) ? '<span class="tag fix">Every consult</span>' : '',
     q.sensitive ? '<span class="tag sens">Asked gently</span>' : '',
     q.askIf ? `<span class="tag">${esc(ASK_IF[q.askIf] ?? q.askIf)}</span>` : '',
     q.splits?.length ? `<span class="tag new">Splits lookalikes</span>` : '',
@@ -109,7 +113,43 @@ function patternCard(p: PatternDef): string {
   </article>`
 }
 
-export function buildPatternReview(): string {
+const pct = (n: number) => `${Math.round(n * 100)}%`
+
+function engineSection(card: Scorecard | undefined): string {
+  const tiles = card
+    ? `<div class="stats">
+      <div class="stat"><b>${pct(card.planted.found)}</b><span>planted patterns found</span></div>
+      <div class="stat"><b>${pct(card.planted.seen)}</b><span>found or flagged to settle</span></div>
+      <div class="stat"><b>${pct(card.healthy.anyFinding)}</b><span>nothing going on: anything found</span></div>
+      <div class="stat"><b>${pct(card.yesSayer.anyFinding)}</b><span>agrees with everything: anything found</span></div>
+      <div class="stat"><b>${pct(card.random.anyFinding)}</b><span>taps at random: anything found</span></div>
+      <div class="stat"><b>${card.planted.medianQuestions}</b><span>questions, typically</span></div>
+    </div>
+    <p class="lead">From ${card.people.perPattern} simulated people per pattern and ${card.people.others} of each other kind. Each answers honestly, except 1 answer in 10 picked at random; a planted pattern has its must-haves and about 7 in 10 of its backing. "Flagged" means it's shown as worth checking, with up to three questions to settle it. Real people also bring their goals, which phase 4 uses to point the opening questions.</p>
+    <div class="tw"><table><thead><tr><th>Pattern</th><th>Found</th><th>Flagged</th><th>Questions</th></tr></thead><tbody>${card.perPattern
+      .map((r) => `<tr><td><a href="#p-${r.id}">${esc(r.name)}</a></td><td><span class="bar"><span style="width:${Math.round(r.found * 100)}%"></span></span> ${pct(r.found)}</td><td>${pct(r.flagged)}</td><td>${r.avgQuestions.toFixed(0)}</td></tr>`)
+      .join('')}</tbody></table></div>`
+    : ''
+  return `<section class="block" id="engine">
+    <span class="eyebrow">How Amp decides</span>
+    <h2>From answers to “this, not that, because…”</h2>
+    <ol class="steps">
+      <li><b>Opens broadly.</b> One opener per area of life (two for energy and sleep, and for mood and stress), each picked from the ones that screen the most patterns, plus a gentle mood check in every consult, after the rest.</li>
+      <li><b>Follows the strongest lead.</b> One lead at a time, it asks whatever best settles it against its lookalikes: a second answer for each must-have, then the wider signature, then a different kind of question.</li>
+      <li><b>Calls a pattern only when it stands up.</b> Every must-have clearly there, on separate answers and not contradicted; enough of the wider signature showing; at least ${NET} points of evidence beyond what random answers would give; and for a cause, two areas of life or two kinds of question.</li>
+      <li><b>Stops when more wouldn't change the picture.</b> Leads settled, or nothing left worth asking. Results from question ${LIMITS.resultsFrom}, never more than ${LIMITS.maxAnswers}.</li>
+    </ol>
+    <h3>Three guards against answers that don't mean much</h3>
+    <ul class="guards">
+      <li><b>Beyond chance.</b> An answer counts for what it says over a random pick of its options, so tapping the busiest-sounding option every time adds up to nothing.</li>
+      <li><b>Agreeing with everything.</b> Someone who says “Me” to nearly every statement has those plain “Me”s shown but not relied on.</li>
+      <li><b>Pulling both ways.</b> Everyone contradicts themselves once or twice. Past ${MIXED.allowed} must-haves answered both ways, the bar goes up; at ${MIXED.stopAt}, Amp stops and offers what's worth settling.</li>
+    </ul>
+    ${tiles}
+  </section>`
+}
+
+export function buildPatternReview(card?: Scorecard): string {
   const problems = [...checkLibrary(), ...checkQuestions()]
   const questions = QUESTIONS as QuestionDef[]
   const kindCount = (k: QuestionDef['kind']) => questions.filter((q) => q.kind === k).length
@@ -195,12 +235,14 @@ dl { display:grid; grid-template-columns:6.5rem 1fr; gap:.4rem .6rem; margin:0; 
 .covers { font-family:var(--body); font-weight:400; font-size:.85rem; color:var(--ink-3); letter-spacing:0; }
 .list { display:grid; gap:.5rem; } .item { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:.65rem .85rem; display:grid; gap:.2rem; font-size:.9rem; } .item small { color:var(--ink-3); }
 ol.problems { color:var(--bad); }
+.steps, .guards { margin:0; padding-left:1.2rem; display:grid; gap:.5rem; max-width:48rem; color:var(--ink-2); } .steps b, .guards b { color:var(--ink); }
+.bar { display:inline-block; width:5rem; height:.45rem; border-radius:999px; background:var(--line); vertical-align:middle; margin-right:.4rem; overflow:hidden; } .bar span { display:block; height:100%; background:var(--accent); }
 </style>
 <div class="wrap">
   <header class="intro">
-    <span class="eyebrow">Amp's pattern engine · phases 1 and 2 · for your review</span>
+    <span class="eyebrow">Amp's pattern engine · phases 1 to 3 · for your review</span>
     <h1>Amp's pattern library</h1>
-    <p>Everything the new engine will reason with: the questions, the traits they measure, the patterns those form, the lookalikes and exactly what tells each pair apart, plus the habits, signposts and sources behind them. This page is built from the code itself, so it's exactly what the engine will use. Comment on anything you'd change, and I'll update the library and republish.</p>
+    <p>How the new engine decides, how it does with simulated people, and everything it reasons with: the questions, the traits they measure, the patterns those form, the lookalikes and exactly what tells each pair apart, plus the habits, signposts and sources behind them. This page is built from the code itself, so it's exactly what the engine will use. Comment on anything you'd change, and I'll update the library and republish.</p>
     <div class="stats">
       <div class="stat"><b>${questions.length}</b><span>questions</span></div>
       <div class="stat"><b>${AREAS.length}</b><span>areas of life</span></div>
@@ -211,13 +253,15 @@ ol.problems { color:var(--bad); }
       <div class="stat"><b>${proposed}</b><span>new habits to approve</span></div>
     </div>
     ${problems.length ? `<span class="ok bad">${problems.length} problems to fix</span><ol class="problems">${problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>` : '<span class="ok">✓ Every rule passes: each finding needs 3+ traits, causes look at 2+ areas of life, every lookalike pair has 3+ tells that can\'t back the other side and a question for each, every asked trait is built from 2+ questions and can move both ways, signposts never sell, and no claim words, exclamation marks or gimmicks anywhere</span>'}
-    <nav><a href="#questions">Questions</a><a href="#lookalikes">Lookalikes</a><a href="#patterns">Patterns</a><a href="#traits">Traits</a><a href="#habits">Habits</a><a href="#signposts">Signposts</a><a href="#sources">Sources</a></nav>
+    <nav><a href="#engine">How Amp decides</a><a href="#questions">Questions</a><a href="#lookalikes">Lookalikes</a><a href="#patterns">Patterns</a><a href="#traits">Traits</a><a href="#habits">Habits</a><a href="#signposts">Signposts</a><a href="#sources">Sources</a></nav>
   </header>
+
+  ${engineSection(card)}
 
   <section class="block" id="questions">
     <span class="eyebrow">Questions</span>
     <h2>${questions.length} questions: ${kindCount('direct')} direct, ${kindCount('indirect')} indirect, ${kindCount('flipped')} flipped</h2>
-    <p class="lead">Each answer moves one or more traits: <b>↑</b> towards the trait being there, <b>↓</b> away from it, with dots for how telling it is (● a hint, ●● a clear sign, ●●● about as telling as one answer gets). Statements are answered Me, Sometimes or Not me. Flipped ones are worded so "Me" points away from a problem. "Opening sweep" questions are where every run starts; the rest are chosen one at a time, by whatever would tell Amp the most.</p>
+    <p class="lead">Each answer moves one or more traits: <b>↑</b> towards the trait being there, <b>↓</b> away from it, with dots for how telling it is (● a hint, ●● a clear sign, ●●● about as telling as one answer gets). Statements are answered Me, Sometimes or Not me. Flipped ones are worded so "Me" points away from a problem. "Opening sweep" questions are where every run starts (plus ${ALWAYS_ASK.length === 1 ? 'the mood check' : 'the checks'} every consult gets); the rest are chosen one at a time, by whatever would tell Amp the most.</p>
     ${AREAS.map((a) => {
       const qs = questions.filter((q) => q.area === a.id)
       return qs.length ? `<h3>${esc(a.label)} <span class="covers">${qs.length} questions</span></h3><div class="questions">${qs.map(questionCard).join('')}</div>` : ''

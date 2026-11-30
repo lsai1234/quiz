@@ -55,6 +55,8 @@ export interface TraitDef {
   area: AreaId
   /** Plain words, as Amp would say it back. */
   label: string
+  /** The same, when it's clearly not the case: "A lie-in doesn’t fix it". */
+  no: string
   /** What it means when it's high, in one line. */
   means: string
   source: TraitSource

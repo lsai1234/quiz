@@ -226,7 +226,8 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
     must: [],
     mustAny: [hi('gut-uncomfortable'), hi('irregular')],
     backedBy: [hi('eats-fast'), hi('plants-few'), hi('fluids-low'), hi('mental-load')],
-    ruledOutBy: [lo('gut-uncomfortable')],
+    // Either of the must-haves will do, so neither alone can rule it out.
+    ruledOutBy: [],
     habits: ['thirty-plants', 'slow-meals', 'water-with-meals'],
     needs: { gut: 3 },
     signposts: ['gp-gut'],
