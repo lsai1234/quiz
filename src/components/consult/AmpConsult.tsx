@@ -165,8 +165,15 @@ export function AmpConsult({ onExit, onComplete, onHandoff, initial, loadProduct
   }, [state.sceneId])
 
   // Read the save once, on mount. Same tab → straight back in. Otherwise ask.
+  // Once only, for real: React can run this effect again on a consult already
+  // under way (dev's StrictMode does, when a scene loading in suspends and
+  // comes back), and a second restore would swap what's in hand for the save,
+  // which never holds the circuit check's answers (persist.ts). A weight-loss
+  // medication mentioned on the first screen was lost that way.
+  const readSave = useRef(false)
   useEffect(() => {
-    if (!persist || reopened) return
+    if (!persist || reopened || readSave.current) return
+    readSave.current = true
     const saved = loadConsult()
     if (isResumable(saved)) {
       if (isSameSession(saved.consultId)) {
