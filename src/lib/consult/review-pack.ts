@@ -43,6 +43,7 @@ import { comboRows, hunchRows } from './hunch-review-rows'
 import { proteinRows } from './protein-review-rows'
 import { drawnRows } from './drawn-review-rows'
 import { storyRows, traceRows } from './story-review-rows'
+import { patternRoundRows } from './patterns/review-rows'
 
 export const REVIEW_PACK_HEADER = ['Section', 'Where it’s used', 'Current wording', 'Context', 'Approved', 'Change to', 'Notes'] as const
 
@@ -264,6 +265,8 @@ export function reviewPackRows(input: { engineSource: string; rosterCsv: string 
     ...creatineRows(),
     ...engineRows(input.engineSource),
     ...patternRows(),
+    // The pattern-led consult's round (pattern engine phase 4), behind the hub's switch.
+    ...patternRoundRows(),
     // Your read, Try this week and Worth a GP check (plan Phase 5).
     ...readCopyRows(),
     ...habitRows(),

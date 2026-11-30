@@ -78,6 +78,10 @@ const PinpointScene: ComponentType<SceneProps> =
   process.env.NODE_ENV === 'test'
     ? (require('../pinpoint/PinpointScene') as typeof import('../pinpoint/PinpointScene')).PinpointScene
     : dynamic(() => import('../pinpoint/PinpointScene').then((m) => m.PinpointScene))
+const PatternRound: ComponentType<SceneProps> =
+  process.env.NODE_ENV === 'test'
+    ? (require('../patterns/PatternRound') as typeof import('../patterns/PatternRound')).PatternRound
+    : dynamic(() => import('../patterns/PatternRound').then((m) => m.PatternRound))
 const DayCurve: ComponentType<SceneProps> =
   process.env.NODE_ENV === 'test'
     ? (require('./DayCurve') as typeof import('./DayCurve')).DayCurve
@@ -94,6 +98,7 @@ const ProteinScene: ComponentType<SceneProps> =
 /** Fetch the later scenes' code, ahead of need. */
 export function preloadLaterScenes(): void {
   void import('../pinpoint/PinpointScene')
+  void import('../patterns/PatternRound')
   void import('./ProteinScene')
   void import('./DayCurve')
   void import('./CupCounter')
@@ -125,6 +130,8 @@ export const SCENE_REGISTRY: Record<string, SceneEntry> = {
   // The review writes only Pinpoint's "Not quite?" (plan v5).
   review: { component: Review, writes: ['pinpoint'] },
   pinpoint: { component: PinpointScene, writes: ['pinpoint'] },
+  // The pattern-led consult's round: its answers, findings and feedback.
+  'pattern-round': { component: PatternRound, writes: ['patterns'] },
 }
 
 /** Which answer fields each scene writes while it is still a placeholder. */
@@ -148,6 +155,7 @@ const PLACEHOLDER_WRITES: Record<SceneId, (keyof ConsultAnswers)[]> = {
   'follow-rest': ['pinpoint'],
   'follow-fuel': ['pinpoint'],
   pinpoint: ['pinpoint'],
+  patterns: ['patterns'],
 }
 
 export function resolveScene(scene: SceneDef): SceneEntry {

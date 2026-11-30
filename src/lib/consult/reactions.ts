@@ -119,7 +119,8 @@ function fromWidget(scene: SceneId, a: ConsultAnswers): string {
     case 'follow-rest':
     case 'follow-fuel':
     case 'pinpoint':
-      // Pinpoint reacts inside its own screens (hot and cold).
+    case 'patterns':
+      // The rounds react inside their own screens.
       return ''
   }
 }

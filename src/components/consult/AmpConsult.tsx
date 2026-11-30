@@ -1,6 +1,8 @@
 'use client'
 
 import { pinpointReactionLine, pinpointView } from '@/lib/consult/pinpoint/screen'
+import { roundHeading, roundView } from '@/lib/consult/patterns/round'
+import { isConsultVersion } from '@/lib/experiments/consult'
 import { expectedQuestions } from '@/lib/consult/pinpoint/expect'
 import { INVITE_COPY, inviteLine } from '@/lib/consult/hunch-copy'
 import { comboFor } from '@/lib/consult/combo-reactions'
@@ -197,7 +199,20 @@ export function AmpConsult({ onExit, onComplete, onHandoff, initial, loadProduct
 
   // Amp's words (V1/V2): only when switched on in the hub, and never for a
   // fixed-state run (the workshop, tests).
-  const { consultAi: hubAi } = useQuizArmState()
+  const { consultAi: hubAi, consultVersion: hubVersion, resolved: hubResolved } = useQuizArmState()
+  // Which consult this is (Hub: Consult version): a `?consultVersion=` link
+  // first, for trying either, then the hub's setting once it's in. Only a
+  // fresh consult, still on its first scene, takes it (the reducer checks).
+  const [linkVersion] = useState(() => {
+    if (typeof window === 'undefined') return null
+    const v = new URLSearchParams(window.location.search).get('consultVersion')
+    return isConsultVersion(v) ? v : null
+  })
+  const version = linkVersion ?? (hubResolved ? hubVersion : null)
+  useEffect(() => {
+    if (!persist || boot !== 'ready' || !version) return
+    dispatch({ type: 'version', engine: version === 'patterns' ? 'patterns' : null })
+  }, [persist, boot, version])
   // The founder preview decides for itself (it's on whenever the server has a
   // key); everywhere else follows the hub's switch.
   const consultAi = ai ?? hubAi
@@ -209,6 +224,9 @@ export function AmpConsult({ onExit, onComplete, onHandoff, initial, loadProduct
   const shown = onScene ? words(resolveSceneDef(state.sceneId, state.answers)).copy : null
   // Pinpoint screens word themselves, one question at a time (plan v5).
   const pView = onScene && PINPOINT_SCENES.includes(state.sceneId) ? pinpointView(state.sceneId as PinpointStage, state.answers) : null
+  // The pattern round words itself too: the question is the heading, or the screen's title.
+  const rView = useMemo(() => (onScene && state.sceneId === 'patterns' ? roundView(state.answers) : null), [onScene, state.sceneId, state.answers])
+  const rHead = rView ? roundHeading(rView) : null
   const pKey = pView ? (pView.kind === 'probe' ? pView.probe.id : pView.kind === 'hunch' ? pView.lead.pattern.id : pView.kind) : ''
   // Pinpoint's AI (plan v5 §7): asked ahead, used only if in hand on arrival.
   const pinpointAi = consultAi && !aiUnavailable
@@ -518,7 +536,7 @@ export function AmpConsult({ onExit, onComplete, onHandoff, initial, loadProduct
             // Amp on his own: no ring or arcs round him, so his face is the whole mark.
             // Answers fly into him (`data-flight-slot="amp"`); the day itself is drawn in the read.
             <Amp
-              state={mode === 'calm' ? ampState : pView?.kind === 'hunch' ? 'hunch' : ampState}
+              state={mode === 'calm' ? ampState : pView?.kind === 'hunch' || rView?.kind === 'turn' || rView?.kind === 'reveal' ? 'hunch' : ampState}
               lean={watching ?? 0}
               reaction={mode === 'calm' || ampReaction?.scene !== state.sceneId ? null : ampReaction}
               rig={mode === 'calm' ? undefined : rig}
@@ -530,15 +548,18 @@ export function AmpConsult({ onExit, onComplete, onHandoff, initial, loadProduct
               ? heard.text
               : state.sceneId === 'pinpoint'
                 ? pinpointReactionLine('pinpoint', state.answers) ?? (pView?.kind === 'intro' ? reaction : undefined)
-                : reaction
+                : state.sceneId === 'patterns'
+                  ? // The round speaks for itself; only its first question carries the last answer's reaction.
+                    (state.answers.patterns?.answers.length ?? 0) === 0 ? reaction : undefined
+                  : reaction
           }
-          align={pView && pView.kind !== 'intro' ? 'start' : 'center'}
-          question={pView ? pView.heading : scene.copy.question}
-          hint={pView ? pView.hint : hintFor(scene.copy, state.answers.comfort)}
+          align={(pView && pView.kind !== 'intro') || rView ? 'start' : 'center'}
+          question={pView ? pView.heading : rHead ? rHead.heading : scene.copy.question}
+          hint={pView ? pView.hint : rHead ? rHead.hint : hintFor(scene.copy, state.answers.comfort)}
           headingRef={headingRef}
           action={
-            // Pinpoint's questions carry their own answers; Next appears once the screen is done.
-            pView && !ready ? undefined : (
+            // The rounds' questions carry their own answers; Next appears once the screen is done.
+            (pView || rView) && !ready ? undefined : (
               <NextButton ready={ready} nudge={NUDGES[state.sceneId]} resetKey={state.sceneId} onClick={next}>
                 {pView?.kind === 'done' ? 'Continue' : nextLabel}
               </NextButton>
@@ -546,7 +567,7 @@ export function AmpConsult({ onExit, onComplete, onHandoff, initial, loadProduct
           }
           footer={
             // Nothing to show, no bar: Pinpoint's questions need the height.
-            (state.answers.comfort || aloud.available || (index === 1 && state.answers.route === 'deep' && !state.returnTo)) ? (
+            (state.answers.comfort || aloud.available || (index === 1 && state.answers.route === 'deep' && state.answers.engine !== 'patterns' && !state.returnTo)) ? (
               <div className="flex flex-wrap items-center justify-center" style={{ gap: 'var(--amp-space-2)' }}>
                 {/* Never advertised: comfort mode switches itself on when it
                     suits (see autoComfort), and this is only the way back. */}
@@ -567,7 +588,7 @@ export function AmpConsult({ onExit, onComplete, onHandoff, initial, loadProduct
                   </QuietLink>
                 )}
                 {/* Everyone starts the core scenes (plan Phase 6); the short way is one tap, on scene one. */}
-                {index === 1 && state.answers.route === 'deep' && !state.returnTo && (
+                {index === 1 && state.answers.route === 'deep' && state.answers.engine !== 'patterns' && !state.returnTo && (
                   <QuietLink icon="bolt" onClick={() => dispatch({ type: 'route', route: 'speed' })}>
                     Short on time? Do the 1-minute version
                   </QuietLink>
@@ -596,7 +617,8 @@ export function AmpConsult({ onExit, onComplete, onHandoff, initial, loadProduct
             onReading={setReading}
             onNext={next}
             onUpgrade={
-              scene.id === 'review' && (state.answers.route === 'speed' || state.answers.route === 'deep')
+              // Not in the pattern-led consult: Amp's round has already done Pinpoint's job.
+              scene.id === 'review' && state.answers.engine !== 'patterns' && (state.answers.route === 'speed' || state.answers.route === 'deep')
                 ? () => {
                     consultFunnel.upgrade({ from: state.answers.route as 'speed' | 'deep', via: 'review' })
                     dispatch({ type: 'upgrade' })

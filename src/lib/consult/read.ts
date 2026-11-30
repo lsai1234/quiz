@@ -29,6 +29,9 @@ import { isShareablePattern } from './shareable'
 import { gpChecksFor, type GpLine } from './gp-check'
 import { habitForGoal, habitsFor, type HabitLine } from './habits'
 import type { ConsultAnswers, ConsultGoal } from './types'
+import { READ_COPY } from './read-copy'
+import { engineInput, keptFindings } from './patterns/round'
+import { verdict } from './patterns/verdict'
 
 export interface ReadPattern {
   id: PatternId
@@ -77,13 +80,16 @@ export function buildRead(input: {
     evidence: hunchEvidence(l),
   }))
   const unmet = [...input.engine.unmetGoals]
+  // The pattern-led consult skips the scenes the profile is drawn from: its
+  // read is what Amp's questions found, as the review card has it.
+  const led = a.engine === 'patterns'
   return {
     consultId: input.consultId,
     identity: readIdentity(patterns),
     patterns,
     found: patterns.length ? input.found ?? null : null,
-    words: patterns.length ? null : profileInWords(a) || null,
-    profile: patterns.length ? null : chargeProfile(a),
+    words: patterns.length ? null : led ? roundWords(a) : profileInWords(a) || null,
+    profile: patterns.length || led ? null : chargeProfile(a),
     habits: habitsFor(a, unmet),
     gp: gpChecksFor(a),
     unmet: unmet.map((goal) => ({ goal, habit: habitForGoal(a, goal) })),
@@ -92,4 +98,11 @@ export function buildRead(input: {
       input.engine.ranked.map((r) => [r.id, { reason: r.reason === NEUTRAL_REASON ? null : r.reason, claim: r.reasonClaim }]),
     ),
   }
+}
+
+/** What the pattern-led consult's round found, in a line: the findings the person kept. */
+function roundWords(a: ConsultAnswers): string | null {
+  if (!a.patterns?.done) return null
+  const found = keptFindings(a, verdict(engineInput(a))).filter((f) => f.kind !== 'reassurance')
+  return found.length ? READ_COPY.roundFound(found.map((f) => f.name)) : READ_COPY.roundNothing
 }

@@ -54,11 +54,11 @@
  * Pure: no React, no storage.
  */
 
-import { QUESTIONS, QUESTION_BY_ID, type Evidence, type QuestionDef, type QuestionKind } from './questions'
+import { QUESTIONS, QUESTION_BY_ID, TRAINS_GATE, type Evidence, type QuestionDef, type QuestionKind } from './questions'
 import { TRAITS, TRAIT_BY_ID, type TraitId } from './traits'
 import { PATTERNS, type PatternId } from './patterns'
 import { COMPLAINTS } from './complaints'
-import type { AreaId, Cue, PatternDef, PatternKind, TraitDef } from './types'
+import type { AreaId, ComplaintId, Cue, PatternDef, PatternKind, TraitDef } from './types'
 import type { AgeBand } from '../types'
 
 export const LIMITS = {
@@ -73,6 +73,11 @@ export const LIMITS = {
   gentleFirst: 7,
   /** Never stop before this many. */
   minAnswers: 12,
+  /**
+   * With nothing in play (no lead to settle, nothing nearly there), looking
+   * around for something new stops here: a quiet run shouldn't drag on.
+   */
+  quietAfter: 22,
   /** Stop once no question is expected to narrow things by this much, in bits. */
   stopBits: 0.06,
 } as const
@@ -116,7 +121,8 @@ export interface Answer {
 }
 
 export interface Who {
-  trains: boolean
+  /** Null until known: in the pattern-led consult, the round asks (`TRAINS_GATE`). */
+  trains: boolean | null
   female: boolean
   age: AgeBand | null
 }
@@ -133,7 +139,15 @@ export interface EngineInput {
   who: Who
   /** Varies close calls between questions; the consult id, so a refresh doesn't change them. */
   seed: string
+  /**
+   * What the person came for, as complaints (see `goalFocus` in round.ts):
+   * patterns behind those count for more, so their questions come first.
+   */
+  focus?: ComplaintId[]
 }
+
+/** How much more settling a pattern behind what the person came for is worth. */
+const FOCUS_WEIGHT = 1.5
 
 export type Angle = QuestionKind | 'measured'
 
@@ -601,7 +615,7 @@ const OLDER: AgeBand[] = ['45-54', '55-64', '65-plus']
 export function eligible(q: QuestionDef, who: Who): boolean {
   switch (q.askIf) {
     case 'trains':
-      return who.trains
+      return who.trains === true
     case 'female-under-55':
       return who.female && who.age !== '55-64' && who.age !== '65-plus' && who.age !== 'under-18'
     case 'female-40-plus':
@@ -674,6 +688,9 @@ interface Now {
   /** Whether this person says "Me" to nearly everything. */
   agreeing: boolean
 }
+
+/** What asking whether they exercise at all is worth when it isn't known: it decides a whole area. */
+const GATE_BITS = 1
 
 /** What clearing a nearly-there pattern's last hurdle (a second answer, another angle) is worth, in bits. */
 const SETTLE_BITS = 0.3
@@ -784,14 +801,17 @@ function gainOf(q: QuestionDef, now: Now): Weighed {
   return { question: q, gain, reason: splits ? 'split' : confirms ? 'confirm' : 'narrow' }
 }
 
-function nowFrom(traits: Traits, patterns: PatternReading[], focus?: PatternId): Now {
+function nowFrom(traits: Traits, patterns: PatternReading[], focus?: PatternId, cameFor: ComplaintId[] = []): Now {
   const byId = new Map(patterns.map((r) => [r.id, r]))
   const rivals = focus ? new Set<PatternId>([focus, ...lookalikesOf(focus)]) : null
   const weights = new Map<PatternId, number>(
     patterns.map((r) => {
       if (rivals) return [r.id, rivals.has(r.id) ? (r.id === focus ? 1 : 0.5) : 0]
+      const p = PATTERN_DEF.get(r.id)!
+      // Behind what they came for: worth settling first.
+      const wanted = p.complaints.some((c) => cameFor.includes(c)) ? FOCUS_WEIGHT : 1
       // Set aside still counts: if later answers point back its way, that's worth knowing.
-      return [r.id, WEIGHT[PATTERN_DEF.get(r.id)!.kind]]
+      return [r.id, WEIGHT[p.kind] * wanted]
     }),
   )
   const chance = new Map<TraitId, number>()
@@ -888,7 +908,7 @@ function depthOf(answered: number, done: boolean): Depth {
  * has gone and how many of the most questions have been asked, at its highest
  * so far, so the bar never goes backwards. One pass over the answers.
  */
-function progressOf(input: EngineInput): number {
+export function progressOf(input: EngineInput): number {
   const weight = new Map<TraitId, number>()
   for (const m of input.measured) weight.set(m.trait, (weight.get(m.trait) ?? 0) + (m.high ? 1 : -1) * Math.log(MODEL.measured) * (m.w / 3))
   const weightOf = (t: TraitId) => weight.get(t) ?? 0
@@ -953,11 +973,14 @@ export function step(input: EngineInput): Step {
   const recent = input.answers.slice(-2).map((a) => QUESTION_BY_ID[a.q]?.area)
   const sameArea = recent.length === 2 && recent[0] === recent[1] ? recent[0] : null
   const gentle = answered < LIMITS.gentleFirst
-  const now = nowFrom(traits, patterns)
+  const now = nowFrom(traits, patterns, undefined, input.focus)
   let best: Weighed | null = null
   for (const q of QUESTIONS) {
     if (asked.has(q.id) || !eligible(q, input.who) || (gentle && q.sensitive)) continue
     const w = gainOf(q, now)
+    // Whether they exercise at all opens or closes a whole area of questions:
+    // worth more than what its own answer narrows, so it comes early.
+    if (q.id === TRAINS_GATE && input.who.trains === null) w.gain += GATE_BITS
     // Close calls go a different way per consult, so nobody gets quite the same run.
     w.gain *= (q.area === sameArea ? 0.85 : 1) * (1 + 0.06 * (seeded(`${input.seed}:${q.id}`)() - 0.5))
     if (!best || w.gain > best.gain + 1e-12) best = w
@@ -965,6 +988,9 @@ export function step(input: EngineInput): Step {
 
   if (!best) return finish()
   if (answered >= LIMITS.minAnswers && best.gain < LIMITS.stopBits) return finish()
+  // Nothing in play after a good look around: done.
+  const inPlay = patterns.some((r) => (r.state === 'possible' && r.chance >= CHANCE.possible) || (r.state === 'likely' && !r.confirmed))
+  if (answered >= LIMITS.quietAfter && !inPlay) return finish()
   const stage: Stage = gentle ? 'opening' : best.reason === 'confirm' ? 'confirm' : 'focus'
   return ask(best.question, stage, gentle ? 'opening' : best.reason, best.gain)
 }

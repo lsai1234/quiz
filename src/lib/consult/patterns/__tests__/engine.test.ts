@@ -100,12 +100,12 @@ describe('simulated people', () => {
 
   it('isn’t fooled by agreeing with everything, and doesn’t drag it out', () => {
     expect(share(yesRuns.filter(anyFinding).length, OTHERS)).toBeLessThanOrEqual(0.05)
-    expect(yesRuns.reduce((n, r) => n + r.asked.length, 0) / OTHERS).toBeLessThanOrEqual(LIMITS.minAnswers + 4)
+    expect(yesRuns.reduce((n, r) => n + r.asked.length, 0) / OTHERS).toBeLessThanOrEqual(LIMITS.minAnswers + 6)
   })
 
   it('isn’t fooled by tapping at random, and doesn’t drag it out', () => {
     expect(share(randomRuns.filter(anyFinding).length, OTHERS)).toBeLessThanOrEqual(0.05)
-    expect(randomRuns.reduce((n, r) => n + r.asked.length, 0) / OTHERS).toBeLessThanOrEqual(LIMITS.minAnswers + 4)
+    expect(randomRuns.reduce((n, r) => n + r.asked.length, 0) / OTHERS).toBeLessThanOrEqual(LIMITS.minAnswers + 6)
   })
 
   it('keeps the consult a sensible length, and never over the most', () => {

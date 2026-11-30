@@ -98,6 +98,12 @@ function say(id: string, area: AreaId, kind: QuestionKind, text: string, evidenc
 
 const RATHER_NOT: Opt = ['I’d rather not say']
 
+/**
+ * The one training question for everyone: whether they exercise at all. In the
+ * pattern-led consult it's how Amp learns whether to ask the rest.
+ */
+export const TRAINS_GATE = 'tr-how-often'
+
 export const QUESTIONS: QuestionDef[] = [
   /* ── Energy & sleep ─────────────────────────────────────────────────── */
   ask('es-tired-days', 'energy-sleep', 'direct', 'In a typical week, how many days do you feel tired?', [
@@ -130,6 +136,12 @@ export const QUESTIONS: QuestionDef[] = [
     ['6 to 7', up('sleep-short')],
     ['7 to 8', dn('sleep-short', 1)],
     ['Over 8', dn('sleep-short')],
+  ]),
+  say('es-seven-hours', 'energy-sleep', 'flipped', 'Most work nights, you get seven hours’ sleep or more.', [dn('sleep-short')]),
+  ask('es-bed-wake', 'energy-sleep', 'direct', 'On work nights, how long is it from lights out to your alarm?', [
+    ['Under 6½ hours', up('sleep-short', 3)],
+    ['6½ to 7½ hours', up('sleep-short', 1)],
+    ['7½ hours or more', dn('sleep-short')],
   ]),
   say('es-enough-sleep', 'energy-sleep', 'flipped', 'You usually get the sleep you need on work nights.', [dn('sleep-debt'), dn('sleep-short', 1)]),
   ask('es-nod-off', 'energy-sleep', 'indirect', 'If you sat somewhere quiet at 3pm, how likely is it you’d nod off?', [
@@ -410,6 +422,12 @@ export const QUESTIONS: QuestionDef[] = [
     ['Two or three hours'],
     ['Within an hour', up('meal-dependent', 1), up('protein-low', 1)],
   ]),
+  say('fd-protein-every-meal', 'food', 'flipped', 'There’s some protein with every meal you eat, like meat, fish, eggs, dairy, tofu or beans.', [dn('protein-low')]),
+  ask('fd-protein-plate', 'food', 'direct', 'On a typical dinner plate, how much is protein, like meat, fish, eggs, tofu or beans?', [
+    ['About a quarter of the plate or more', dn('protein-low')],
+    ['A small side', up('protein-low', 1)],
+    ['Usually none', up('protein-low', 3)],
+  ]),
   ask('fd-protein-meals', 'food', 'indirect', 'How many of your meals include a proper portion of protein, like meat, fish, eggs, tofu or beans?', [
     ['All of them', dn('protein-low')],
     ['Two a day', dn('protein-low', 1)],
@@ -445,6 +463,13 @@ export const QUESTIONS: QuestionDef[] = [
     ['Mostly plant-based', up('plant-based', 1)],
     ['Vegan or fully plant-based', up('plant-based', 3)],
   ]),
+  ask('fd-meat-days', 'food', 'indirect', 'How many days a week do you eat meat or fish?', [
+    ['Most days', dn('plant-based')],
+    ['A few days', dn('plant-based', 1)],
+    ['Rarely', up('plant-based', 1)],
+    ['Never', up('plant-based', 3)],
+  ]),
+  say('fd-fish-most-weeks', 'food', 'flipped', 'Oily fish, like salmon or sardines, is on your plate most weeks.', [dn('no-oily-fish')]),
   ask('fd-oily-fish', 'food', 'direct', 'How often do you eat oily fish, like salmon, mackerel or sardines?', [
     ['Once a week or more', dn('no-oily-fish', 3)],
     ['Once or twice a month', up('no-oily-fish', 1)],
@@ -512,6 +537,14 @@ export const QUESTIONS: QuestionDef[] = [
   say('dr-dry-evenings', 'drinks', 'flipped', 'Most of your evenings are alcohol-free.', [dn('alcohol-evenings')]),
 
   /* ── Training & recovery ────────────────────────────────────────────── */
+  // The training gate: asked of everyone, and its answer decides whether the
+  // training-only questions are asked at all (see `TRAINS_GATE`).
+  ask('tr-how-often', 'training', 'direct', 'How often do you exercise in a normal week?', [
+    ['Not at the moment', dn('training-load')],
+    ['Once or twice', dn('training-load', 1)],
+    ['Three or four times', up('training-load', 1)],
+    ['Five times or more', up('training-load')],
+  ]),
   ask('tr-sessions-feel', 'training', 'indirect', 'How have your last few sessions felt?', [
     ['Easier than they should', dn('recovery-slow')],
     ['About right', dn('recovery-slow', 1)],
@@ -577,6 +610,11 @@ export const QUESTIONS: QuestionDef[] = [
   ], { askIf: 'trains', splits: ['cramps'] }),
   say('tr-steam', 'training', 'indirect', 'You often run out of steam halfway through a session.', [up('trains-fasted', 1), up('meal-dependent', 1), up('recovery-slow', 1)], { askIf: 'trains' }),
   say('tr-weekend', 'training', 'indirect', 'Most of your exercise happens at the weekend.', [up('weekend-spikes')], { askIf: 'trains' }),
+  ask('tr-when-active', 'training', 'direct', 'When does most of your exercise happen?', [
+    ['Spread through the week', dn('weekend-spikes')],
+    ['About half and half', dn('weekend-spikes', 1)],
+    ['Mostly at weekends', up('weekend-spikes', 3)],
+  ], { askIf: 'trains' }),
 
   /* ── Joints & mobility ──────────────────────────────────────────────── */
   ask('jt-first-thing', 'joints', 'direct', 'How do your joints feel when you first get up?', [

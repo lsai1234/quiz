@@ -53,6 +53,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'short-on-sleep',
     name: 'Short on sleep',
+    because: 'For your short nights',
     line: 'Not enough sleep on work nights, and it’s catching up with you.',
     kind: 'cause',
     complaints: ['tired', 'mood', 'focus', 'ill'],
@@ -68,6 +69,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'wired-and-tired',
     name: 'Wired and tired',
+    because: 'For being wired and tired',
     line: 'Tired all day, then wide awake the moment you get into bed.',
     kind: 'cause',
     complaints: ['tired', 'sleep'],
@@ -77,6 +79,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
     ruledOutBy: [lo('evening-wired')],
     habits: ['caffeine-cut-off', 'wind-down'],
     needs: { sleep: 3, stress: 1 },
+    keepOutWhy: 'it’s likely part of what keeps you wired',
     keepOut: ['caffeine'],
     feeds: ['short-on-sleep'],
     basis: ['drake-2013', 'nhs-sleep'],
@@ -84,6 +87,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'caffeine-rollercoaster',
     name: 'Caffeine rollercoaster',
+    because: 'For your caffeine ups and downs',
     line: 'Up on coffee, down when it wears off, then another one.',
     kind: 'cause',
     complaints: ['tired', 'focus'],
@@ -92,12 +96,14 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
     ruledOutBy: [lo('caffeine-reliant')],
     habits: ['coffee-after-breakfast', 'caffeine-cut-off'],
     needs: { energy: 2, focus: 1 },
+    keepOutWhy: 'more caffeine would only add to the ups and downs',
     keepOut: ['caffeine'],
     basis: ['drake-2013', 'nhs-tired'],
   },
   {
     id: 'owl-on-early-alarm',
     name: 'Night owl, early alarm',
+    because: 'For your late body clock',
     line: 'Your body clock runs late, and your alarm doesn’t.',
     kind: 'cause',
     complaints: ['tired', 'focus'],
@@ -112,6 +118,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'broken-nights',
     name: 'Broken nights',
+    because: 'For your broken nights',
     line: 'Awake in the small hours, and slow to get back off.',
     kind: 'cause',
     complaints: ['sleep', 'tired'],
@@ -126,6 +133,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'shift-life',
     name: 'Shift life',
+    because: 'For your shifting hours',
     line: 'Shifts that keep moving your sleep about.',
     kind: 'cause',
     complaints: ['tired', 'sleep'],
@@ -154,6 +162,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'running-on-empty',
     name: 'Running on empty',
+    because: 'For long gaps between meals',
     line: 'Long gaps between meals, and your energy goes with them.',
     kind: 'cause',
     complaints: ['tired', 'mood', 'focus', 'cramps'],
@@ -168,6 +177,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'protein-short',
     name: 'Protein below your range',
+    because: 'For your protein gap',
     line: 'Less protein than suits your size and training.',
     kind: 'cause',
     complaints: ['strength', 'aches'],
@@ -181,6 +191,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'eating-less',
     name: 'Eating less, running low',
+    because: 'For eating less than you did',
     line: 'Smaller meals than you used to, and you’re feeling it.',
     kind: 'cause',
     complaints: ['tired', 'strength', 'skin'],
@@ -194,6 +205,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'plant-gaps',
     name: 'Plant-powered gaps',
+    because: 'For eating plant-based',
     line: 'Fully plant-based, so B12 and a few others need planning.',
     kind: 'cause',
     complaints: ['tired', 'strength'],
@@ -207,6 +219,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'omega-light',
     name: 'No oily fish',
+    because: 'For not eating oily fish',
     line: 'Oily fish rarely makes it onto your plate.',
     kind: 'cause',
     complaints: ['focus', 'aches', 'skin'],
@@ -220,6 +233,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'eating-on-the-go',
     name: 'Eating on the go',
+    because: 'For eating on the go',
     line: 'Quick meals and few plants, and your digestion grumbles.',
     kind: 'cause',
     complaints: ['digestion'],
@@ -238,6 +252,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'low-sunlight',
     name: 'Low sunlight',
+    because: 'For your low daylight',
     line: 'Not much sun on your skin, especially from October to March.',
     kind: 'cause',
     complaints: ['tired', 'mood', 'aches', 'ill'],
@@ -255,6 +270,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'always-on',
     name: 'Always on',
+    because: 'For a head that won’t switch off',
     line: 'Plenty on your plate, and your head doesn’t clock off.',
     kind: 'cause',
     complaints: ['tired', 'mood', 'sleep', 'ill', 'focus', 'digestion'],
@@ -285,6 +301,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'run-down',
     name: 'Run down',
+    because: 'For feeling run down',
     line: 'Catching more than your share, and slow to shake it off.',
     kind: 'cause',
     complaints: ['ill'],
@@ -302,6 +319,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'overreaching',
     name: 'Overreaching',
+    because: 'For training harder than you recover',
     line: 'Training harder than you’re recovering from.',
     kind: 'cause',
     complaints: ['tired', 'aches', 'ill', 'mood', 'strength'],
@@ -316,6 +334,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'weekend-warrior',
     name: 'Weekend warrior',
+    because: 'For your big weekend sessions',
     line: 'Quiet in the week, then big efforts crammed into the weekend.',
     kind: 'cause',
     complaints: ['aches'],
@@ -329,6 +348,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'salty-sweater',
     name: 'Salty sweater',
+    because: 'For long, sweaty sessions',
     line: 'Long or hot sessions, and you lose a lot of salt and water.',
     kind: 'cause',
     complaints: ['cramps', 'tired'],
@@ -342,6 +362,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'running-dry',
     name: 'Running dry',
+    because: 'For not drinking enough',
     line: 'Not drinking enough through the day, and it shows by the afternoon.',
     kind: 'cause',
     complaints: ['focus', 'tired', 'skin', 'cramps'],
@@ -357,6 +378,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'desk-bound',
     name: 'Desk-bound',
+    because: 'For long days sitting down',
     line: 'Sitting most of the day, and your body feels it.',
     kind: 'cause',
     complaints: ['aches', 'focus', 'tired'],
@@ -370,6 +392,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'stiff-starter',
     name: 'Stiff starter',
+    because: 'For stiff mornings',
     line: 'Stiff first thing, easier once you’re moving.',
     kind: 'cause',
     complaints: ['aches'],
@@ -383,6 +406,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'keeping-strong',
     name: 'Keeping strong',
+    because: 'For staying strong as you get older',
     line: 'Stairs, shopping bags and jars getting harder than they were.',
     kind: 'cause',
     complaints: ['strength', 'aches'],
@@ -399,6 +423,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'staying-sharp',
     name: 'Staying sharp',
+    because: 'For staying sharp',
     line: 'Names, keys and losing the thread more than you used to.',
     kind: 'cause',
     complaints: ['focus'],
@@ -415,6 +440,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'dry-and-tight',
     name: 'Dry and tight',
+    because: 'For dry, tight skin',
     line: 'Skin and lips that feel tight by the evening, worse in winter.',
     kind: 'cause',
     complaints: ['skin'],
@@ -428,6 +454,7 @@ export const PATTERNS: PatternDef<TraitId, PatternId>[] = [
   {
     id: 'breaking-easily',
     name: 'Breaking easily',
+    because: 'For nails and hair that break easily',
     line: 'Nails splitting and hair breaking more than they did.',
     kind: 'cause',
     complaints: ['skin'],

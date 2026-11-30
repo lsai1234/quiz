@@ -25,6 +25,7 @@
 
 import { journeyOf } from './journey'
 import { pinpointEffects } from './pinpoint/effects'
+import { patternEffects } from './patterns/effects'
 import { isOut, leads } from './pinpoint/leads'
 import type { PatternId } from './pinpoint/types'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
@@ -269,6 +270,12 @@ export function scoreNeeds(a: ConsultAnswers): Needs {
     for (const { need, weight } of lead.pattern.effects) add(need, weight * factor, lead.pattern.because, { kind: 'pattern', pattern: lead.pattern.id })
   }
 
+  // The pattern-led consult (phase 4): what Amp's round found, each in its own
+  // words. Said only where the need it meets has an approved claim, like any need.
+  for (const { pattern, factor } of patternEffects(a)) {
+    for (const [need, weight] of Object.entries(pattern.needs) as [NeedId, number][]) add(need, weight * factor, pattern.because ?? NEUTRAL_REASON, NEED)
+  }
+
   // Weight-loss medication, with the tailoring opt-in (plan v4, A4). The
   // reasons never name the medication: they're kept with the stack.
   if (isTailored(a)) {
@@ -448,6 +455,14 @@ export function consultGate(a: ConsultAnswers): ConsultGate {
     for (const i of lead.pattern.keepOut.ingredients) {
       exclude.add(i)
       why[i] ??= lead.pattern.keepOut.why
+    }
+  }
+  // And in the pattern-led consult, a finding they didn't say "Not quite" to.
+  for (const { pattern, found } of patternEffects(a)) {
+    if (!found || !pattern.keepOut) continue
+    for (const i of pattern.keepOut) {
+      exclude.add(i)
+      if (pattern.keepOutWhy) why[i] ??= pattern.keepOutWhy
     }
   }
 

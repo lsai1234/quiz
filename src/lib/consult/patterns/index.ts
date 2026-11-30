@@ -12,7 +12,7 @@ export { checkLibrary, checkQuestions, reach, signature } from './check'
 export * from './engine'
 export * from './verdict'
 export { measure, whoFrom } from './measure'
-export { QUESTIONS, QUESTION_BY_ID, type QuestionDef, type OptionDef, type Evidence, type QuestionKind, type AskIf } from './questions'
+export { QUESTIONS, QUESTION_BY_ID, TRAINS_GATE, type QuestionDef, type OptionDef, type Evidence, type QuestionKind, type AskIf } from './questions'
 
 import { PATTERNS, type PatternId } from './patterns'
 import type { ComplaintId } from './types'

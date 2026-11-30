@@ -1,6 +1,7 @@
 import type { HealthDataConsent } from '@/lib/types'
 
 import type { PatternId, PinpointAnswer } from './pinpoint/types'
+import type { PatternRound } from './patterns/round'
 import type { TrainingAnswer } from './training'
 import type { ProteinAnswer } from './protein'
 import type { EnergyCurve } from './day-curve'
@@ -36,8 +37,10 @@ export type SceneId =
   | 'follow-rest'
   | 'follow-fuel'
   | 'pinpoint'
+  /** The pattern-led consult's round: Amp's questions, the reveal and what helps. */
+  | 'patterns'
 
-export type SectionId = 'you' | 'move' | 'rest' | 'fuel' | 'body' | 'pinpoint' | 'check'
+export type SectionId = 'you' | 'move' | 'rest' | 'fuel' | 'body' | 'pinpoint' | 'patterns' | 'check'
 
 export type ConsultGoal = 'performance' | 'energy' | 'sleep' | 'focus' | 'ageing' | 'allround' | 'weight'
 
@@ -134,6 +137,13 @@ export interface NoteHint {
 
 export interface ConsultAnswers {
   route: Route | null
+  /**
+   * Which consult this is: null for the classic one (every core scene, then
+   * Pinpoint if Amp has a hunch), 'patterns' for the pattern-led one (goals,
+   * about you, then Amp's pattern round). Set before the first scene is left,
+   * and kept for the life of the consult.
+   */
+  engine: 'patterns' | null
   /** In priority order: goals[0] counts most. At most three. */
   goals: ConsultGoal[]
   age: AgeBand | null
@@ -187,6 +197,8 @@ export interface ConsultAnswers {
    * note changes. A nudge and a piece of evidence for Pinpoint, never a hunch.
    */
   noteHints: NoteHint[] | null
+  /** The pattern-led consult's round (`patterns/round.ts`). Null until it starts, and on the classic consult. */
+  patterns: PatternRound | null
 }
 
 export const EMPTY_ANSWERS: ConsultAnswers = {
@@ -216,4 +228,6 @@ export const EMPTY_ANSWERS: ConsultAnswers = {
   notes: {},
   pinpoint: null,
   noteHints: null,
+  engine: null,
+  patterns: null,
 }

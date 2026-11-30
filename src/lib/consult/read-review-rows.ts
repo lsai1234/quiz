@@ -54,5 +54,7 @@ export function readCopyRows(): ReviewRow[] {
     ['Your read', where, READ_COPY.gpCheck, 'Heading'],
     ['Your read', where, READ_COPY.unmetWithFix('focus'), 'An unmet goal, with an approved fix after it. Example goal'],
     ['Your read', where, READ_COPY.unmet('focus'), 'An unmet goal with no approved fix yet. Example goal'],
+    ['Your read', where, READ_COPY.roundFound(['Low sunlight', 'Short on sleep']), 'Pattern-led consult: what Amp’s questions found, by name (left out after “Not quite”). Example names'],
+    ['Your read', where, READ_COPY.roundNothing, 'Pattern-led consult: nothing found to act on'],
   ]
 }

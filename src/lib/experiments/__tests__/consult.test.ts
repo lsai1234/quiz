@@ -56,9 +56,16 @@ describe('H11 consult rollout', () => {
     expect(normaliseConsultRollout({ mode: 'option', ai: true }).ai).toBe(true)
   })
 
+  it('starts consults as the classic version unless switched to pattern-led', () => {
+    expect(DEFAULT_CONSULT_ROLLOUT.version).toBe('classic')
+    expect(normaliseConsultRollout({ mode: 'option' }).version).toBe('classic')
+    expect(normaliseConsultRollout({ mode: 'option', version: 'everything' }).version).toBe('classic')
+    expect(normaliseConsultRollout({ mode: 'option', version: 'patterns' }).version).toBe('patterns')
+  })
+
   it('normalises a bad stored setting rather than breaking the hero', () => {
     expect(normaliseConsultRollout(null)).toEqual(DEFAULT_CONSULT_ROLLOUT)
-    expect(normaliseConsultRollout({ mode: 'everything', split: 400, ai: false })).toEqual({ mode: DEFAULT_CONSULT_ROLLOUT.mode, split: 100, ai: false })
+    expect(normaliseConsultRollout({ mode: 'everything', split: 400, ai: false })).toEqual({ mode: DEFAULT_CONSULT_ROLLOUT.mode, split: 100, ai: false, version: 'classic' })
     expect(parseConsultArm('nope')).toBeNull()
     expect(consultArmFor('consult-only')).toBe('consult')
   })

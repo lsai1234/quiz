@@ -110,6 +110,14 @@ export interface PatternDef<T extends string = string, P extends string = string
   signposts?: string[]
   /** Kept out of the stack when this pattern is found. */
   keepOut?: Ingredient[]
+  /** Said beside the keep-out, in the member's terms: "it’s likely part of what keeps you wired". */
+  keepOutWhy?: string
+  /**
+   * The stack's reason line when this pattern shapes it: "For your short
+   * nights". Every cause with needs has one. Only shown beside a product with
+   * an approved claim for the need it meets.
+   */
+  because?: string
   /** Patterns this one tends to feed: the chains the reveal can draw. */
   feeds?: P[]
   /** The guidance it rests on: ids from `sources.ts`. */

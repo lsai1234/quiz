@@ -64,6 +64,8 @@ export async function GET() {
     ),
     /** Whether the consult asks the AI layer for Amp's words (level 4). */
     consultAi: consultRollout.ai,
+    /** Which consult a fresh one starts as: classic, or pattern-led. */
+    consultVersion: consultRollout.version,
     /**
      * The Meta Pixel to load, or null. Not a secret — a Pixel id is in the page
      * source of every site that runs one. The browser still loads nothing until

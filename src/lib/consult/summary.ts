@@ -4,6 +4,8 @@
  */
 
 import { pinpointed } from './pinpoint/effects'
+import { engineInput, keptFindings } from './patterns/round'
+import { verdict } from './patterns/verdict'
 import { probeSteps, stepSaid } from './pinpoint/leads'
 import { caffeineCount, sleepHours } from './reactions'
 import { proteinIntake } from './protein'
@@ -257,6 +259,11 @@ export function summarise(scene: SceneId, a: ConsultAnswers): string {
     case 'pinpoint': {
       const found = pinpointed(a)
       return found.length ? found.map((l) => l.pattern.name).join(', ') : ''
+    }
+    case 'patterns': {
+      if (!a.patterns?.done) return ''
+      const found = keptFindings(a, verdict(engineInput(a))).filter((f) => f.kind !== 'reassurance')
+      return found.length ? found.map((f) => f.name).join(', ') : 'Nothing stands out'
     }
     case 'circuit': {
       if (!a.circuit) return ''

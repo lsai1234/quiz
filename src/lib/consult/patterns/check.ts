@@ -8,7 +8,7 @@
  */
 
 import { HABITS, SIGNPOSTS, SOURCES } from './sources'
-import { QUESTIONS, type QuestionDef } from './questions'
+import { QUESTIONS, TRAINS_GATE, type QuestionDef } from './questions'
 import { TRAITS, TRAIT_BY_ID } from './traits'
 import { PATTERNS, PATTERN_BY_ID } from './patterns'
 import { COMPLAINTS } from './complaints'
@@ -33,6 +33,13 @@ export function checkLibrary(): string[] {
   const habitIds = new Set(HABITS.map((h) => h.id))
   const signpostIds = new Set(SIGNPOSTS.map((s) => s.id))
   const sourceIds = new Set(SOURCES.map((s) => s.id))
+
+  // What shapes the stack says why, in the member's terms.
+  for (const p of PATTERNS as PatternDef[]) {
+    if (p.kind === 'cause' && Object.keys(p.needs).length && !p.because) problems.push(`"${p.name}" shapes the stack but has no reason line ("For your…").`)
+    if (p.because && (CLAIMY.test(p.because) || !/^For /.test(p.because))) problems.push(`"${p.name}"'s reason line should start "For" and make no claim: "${p.because}".`)
+    if (p.keepOut?.length && !p.keepOutWhy) problems.push(`"${p.name}" keeps something out without saying why.`)
+  }
 
   // Ids are unique.
   for (const [what, ids] of [['trait', TRAITS.map((t) => t.id)], ['pattern', PATTERNS.map((p) => p.id)], ['habit', HABITS.map((h) => h.id)]] as const) {
@@ -187,7 +194,7 @@ export function checkQuestions(): string[] {
     if (q.format === 'choice' && (q.options.length < 2 || q.options.length > 7)) problems.push(`${where} has ${q.options.length} options; 2 to 7.`)
     if (q.options.filter((o) => o.evidence.length).length < 2) problems.push(`${where} barely moves anything: fewer than two answers carry evidence.`)
     if (q.sensitive && q.format === 'choice' && !labels.some((l) => /rather not say/i.test(l))) problems.push(`${where} is sensitive and needs an "I’d rather not say".`)
-    if (q.area === 'training' && q.askIf !== 'trains') problems.push(`${where} is about training, so it's only for people who train.`)
+    if (q.area === 'training' && q.askIf !== 'trains' && q.id !== TRAINS_GATE) problems.push(`${where} is about training, so it's only for people who train.`)
     for (const o of q.options) for (const e of o.evidence) if (!(e.trait in TRAIT_BY_ID)) problems.push(`${where} moves a trait that doesn't exist: ${e.trait}.`)
   }
 

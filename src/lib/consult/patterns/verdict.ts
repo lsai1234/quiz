@@ -137,7 +137,9 @@ function contrastsFor(step: Step, winner: PatternReading): Contrast[] {
     seen.add(rival)
     out.push({ rival, rivalName: def(rival).name, because: dedupe(because), notBecause: dedupe(notBecause) })
   }
-  return out
+  // The closest lookalike first: it's the one the heading names.
+  const chance = (id: PatternId) => byId.get(id)?.chance ?? 0
+  return out.sort((x, y) => chance(y.rival) - chance(x.rival))
 }
 
 function dedupe(list: Reason[]): Reason[] {

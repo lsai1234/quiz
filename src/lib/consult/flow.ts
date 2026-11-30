@@ -14,6 +14,7 @@
 import { nextStep, roundDone } from './pinpoint/choose'
 import { isIn, leads, probeSteps, type Lead } from './pinpoint/leads'
 import { undoInRound, withoutVerdict } from './pinpoint/screen'
+import { backInRound, roundFinished, roundProgress } from './patterns/round'
 import type { PatternId } from './pinpoint/types'
 import { journeyOf, type Journey } from './journey'
 import SCRIPT from './scenes.json'
@@ -176,8 +177,18 @@ export function holds(condition: Condition | undefined, answers: ConsultAnswers)
 }
 
 /** The scenes this person will see, in order, given what they've said so far. */
+/**
+ * The pattern-led consult (Hub: Consult version): goals and about you, then
+ * straight into Amp's pattern round, which asks about sleep, food, training
+ * and the rest itself; then what they already take, the safety check and the
+ * review. Nothing else from the classic consult is asked.
+ */
+export const PATTERN_LED: SceneId[] = ['goals', 'about', 'patterns', 'shelf', 'circuit', 'review']
+
 export function visibleScenes(answers: ConsultAnswers): SceneId[] {
+  if (answers.engine === 'patterns') return SCENES.map((s) => s.id).filter((id) => PATTERN_LED.includes(id))
   return SCENES.filter((s) => {
+    if (s.id === 'patterns') return false
     if (answers.route === 'speed' && !s.speedRun && !(s.speedRunWhen && holds(s.speedRunWhen, answers))) return false
     return holds(s.when, answers)
   }).map((s) => s.id)
@@ -232,6 +243,8 @@ export function isAnswered(id: SceneId, a: ConsultAnswers): boolean {
       return stageStarted(id, a) || nextStep(a, id).kind !== 'probe'
     case 'pinpoint':
       return roundDone(a)
+    case 'patterns':
+      return roundFinished(a)
     case 'goals':
       return a.goals.length > 0
     case 'about':
@@ -313,6 +326,7 @@ export const NUDGES: Record<SceneId, string> = {
   'follow-rest': 'Pick the one that’s more you, or tap Not sure.',
   'follow-fuel': 'Pick the one that’s more you, or tap Not sure.',
   pinpoint: 'Answer the question on screen, or build your stack now.',
+  patterns: 'Answer the question on screen, or tap See my results.',
 }
 
 /* ── State ──────────────────────────────────────────────────────────────── */
@@ -368,6 +382,12 @@ export type FlowAction =
   | { type: 'upgrade' }
   /** A pinpointed pattern an edit undercut: lift its verdict and reopen the round, then back to the review. */
   | { type: 'recheck'; pattern: PatternId }
+  /**
+   * Which consult this is (Hub: Consult version), from the server's setting or
+   * a `?consultVersion=` link. Only before the first scene is left: a consult
+   * under way keeps the version it started on.
+   */
+  | { type: 'version'; engine: 'patterns' | null }
 
 export function newConsultId(): string {
   const bytes =
@@ -436,6 +456,8 @@ const isCore = (id: SceneId) => CORE_SECTIONS.includes(sceneDef(id).section) && 
  * already Pinpoint. Offered once, and never on the way back to the review.
  */
 export function invites(state: FlowState): Lead | null {
+  // The pattern-led consult is all Amp's questions: nothing to invite to.
+  if (state.answers.engine === 'patterns') return null
   if (state.answers.route !== 'deep' || state.invite || state.returnTo) return null
   if (!isCore(state.sceneId)) return null
   const next = sceneAfter(state.sceneId, state.answers)
@@ -449,7 +471,7 @@ export function invites(state: FlowState): Lead | null {
  * Not inside Pinpoint, which says its hunches out loud.
  */
 export function teaser(previous: SceneId | undefined, answers: ConsultAnswers): { lead: Lead; line: string } | null {
-  if (!previous || answers.route === 'pinpoint') return null
+  if (!previous || answers.route === 'pinpoint' || answers.engine === 'patterns') return null
   const rest = visibleScenes(answers).filter((id) => sceneDef(id).section === 'rest' && isCore(id))
   if (rest[rest.length - 1] !== previous) return null
   const lead = hunchLead(answers)
@@ -544,7 +566,13 @@ export function flowReducer(state: FlowState, action: FlowAction): FlowState {
     }
 
     case 'upgrade':
-      return state.answers.route === 'pinpoint' ? state : upgrade(state)
+      return state.answers.route === 'pinpoint' || state.answers.engine === 'patterns' ? state : upgrade(state)
+
+    case 'version': {
+      if (state.history.length > 0 || state.phase !== 'scenes' || state.answers.engine === action.engine) return state
+      const answers = { ...state.answers, engine: action.engine, route: 'deep' as const }
+      return { ...state, answers, sceneId: visibleScenes(answers)[0] }
+    }
 
     case 'recheck': {
       if (state.answers.route !== 'pinpoint' || !state.answers.pinpoint) return state
@@ -625,6 +653,10 @@ export function backStep(state: FlowState): FlowAction | null {
     const undone = undoInRound(state.answers)
     if (undone) return { type: 'answer', patch: { pinpoint: undone } }
   }
+  if (state.sceneId === 'patterns') {
+    const undone = backInRound(state.answers)
+    if (undone) return { type: 'answer', patch: { patterns: undone } }
+  }
   const visible = visibleScenes(state.answers)
   return state.history.some((id) => visible.includes(id)) ? { type: 'back' } : null
 }
@@ -634,7 +666,13 @@ export function backStep(state: FlowState): FlowAction | null {
  * per answer inside the Pinpoint round, where Back undoes an answer.
  */
 export function screenKey(state: FlowState): string {
-  const round = state.phase === 'scenes' && state.sceneId === 'pinpoint' ? `:${state.answers.pinpoint?.steps.length ?? 0}` : ''
+  const p = state.answers.patterns
+  const round =
+    state.phase === 'scenes' && state.sceneId === 'pinpoint'
+      ? `:${state.answers.pinpoint?.steps.length ?? 0}`
+      : state.phase === 'scenes' && state.sceneId === 'patterns' && p
+        ? `:${p.answers.length}${p.stopped ? 's' : ''}${p.helps ? 'h' : ''}${p.settling ? `t${p.settling.asked}` : ''}`
+        : ''
   return `${state.phase}:${state.sceneId}${round}`
 }
 
@@ -685,11 +723,20 @@ export function sectionProgress(state: FlowState): SectionProgress[] {
   const finished = state.phase !== 'scenes' && state.phase !== 'invite'
   // A section with nothing to ask on this route (Pinpoint off the Pinpoint
   // route, say) has no cell: counted as full, it lit up ahead of the fill.
-  return SECTIONS.filter((section) => order.some((id) => sceneDef(id).section === section.id)).map((section) => {
+  const sections = SECTIONS.filter((section) => order.some((id) => sceneDef(id).section === section.id))
+  // The pattern-led consult asks the round before the shelf: its cells go in
+  // the order they're asked. (The classic consult keeps the script's order.)
+  if (state.answers.engine === 'patterns') {
+    const first = (s: SectionDef) => order.findIndex((id) => sceneDef(id).section === s.id)
+    sections.sort((x, y) => first(x) - first(y))
+  }
+  return sections.map((section) => {
     const scenes = order.filter((id) => sceneDef(id).section === section.id)
     // Behind them in the order, or already passed: Pinpoint taken up after the
     // core scenes sits earlier in the order than the scenes it follows.
     const done = scenes.filter((id) => finished || order.indexOf(id) < here || (id !== state.sceneId && state.history.includes(id))).length
+    // The pattern round fills its cell as Amp gets surer, not all at once at the end.
+    if (section.id === 'patterns' && state.sceneId === 'patterns' && !finished) return { id: section.id, label: section.label, fill: roundProgress(state.answers) }
     return { id: section.id, label: section.label, fill: done / scenes.length }
   })
 }

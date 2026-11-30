@@ -16,7 +16,7 @@
 import { useSyncExternalStore } from 'react'
 import type { QuizArm, QuizExperimentConfig } from './assignment'
 import { DEFAULT_QUIZ_EXPERIMENT } from './assignment'
-import type { HeroOffer } from './consult'
+import type { ConsultVersion, HeroOffer } from './consult'
 
 interface ArmState {
   arm: QuizArm
@@ -29,6 +29,8 @@ interface ArmState {
   heroOffer: HeroOffer
   /** Whether the consult's words come from the AI layer. Off until the server says on. */
   consultAi: boolean
+  /** Which consult a fresh one starts as. Classic until the server says otherwise. */
+  consultVersion: ConsultVersion
 }
 
 let state: ArmState = {
@@ -38,6 +40,7 @@ let state: ArmState = {
   budget: DEFAULT_QUIZ_EXPERIMENT.budget,
   heroOffer: 'quiz-only',
   consultAi: false,
+  consultVersion: 'classic',
 }
 
 const listeners = new Set<() => void>()
@@ -73,6 +76,7 @@ const SERVER_SNAPSHOT: ArmState = {
   budget: DEFAULT_QUIZ_EXPERIMENT.budget,
   heroOffer: 'quiz-only',
   consultAi: false,
+  consultVersion: 'classic',
 }
 
 export function useQuizArmState(): ArmState {

@@ -1,4 +1,4 @@
-import { AREAS, COMPLAINTS, HABITS, PATTERNS, PATTERN_BY_ID, QUESTIONS, QUESTION_BY_ID, SIGNPOSTS, TRAITS, checkLibrary, checkQuestions, lookalikesFor } from '..'
+import { AREAS, COMPLAINTS, HABITS, PATTERNS, PATTERN_BY_ID, QUESTIONS, QUESTION_BY_ID, SIGNPOSTS, TRAINS_GATE, TRAITS, checkLibrary, checkQuestions, lookalikesFor } from '..'
 
 /**
  * Amp's pattern engine, phase 1: the library holds together. These are the
@@ -79,6 +79,8 @@ describe('the question bank', () => {
 
   it('gives every personal question a way not to answer, and keeps training questions to people who train', () => {
     for (const q of QUESTIONS.filter((x) => x.sensitive && x.format === 'choice')) expect([q.id, q.options.some((o) => /rather not say/i.test(o.label))]).toEqual([q.id, true])
-    for (const q of QUESTIONS.filter((x) => x.area === 'training')) expect([q.id, q.askIf]).toEqual([q.id, 'trains'])
+    // All but the gate, which asks whether they train at all.
+    for (const q of QUESTIONS.filter((x) => x.area === 'training' && x.id !== TRAINS_GATE)) expect([q.id, q.askIf]).toEqual([q.id, 'trains'])
+    expect(QUESTION_BY_ID[TRAINS_GATE].askIf).toBeUndefined()
   })
 })

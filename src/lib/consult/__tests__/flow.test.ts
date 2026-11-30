@@ -36,9 +36,9 @@ function runToEnd(state: FlowState = start()): FlowState {
 }
 
 describe('the script', () => {
-  it('has the plan’s twelve scenes, two journeys’ own and Pinpoint’s, the safety check before the review (plans v4, v5)', () => {
+  it('has the plan’s twelve scenes, two journeys’ own, Pinpoint’s and the pattern round, the safety check before the review (plans v4, v5, phase 4)', () => {
     expect(SCENES.map((s) => s.id)).toEqual([
-      'goals', 'about', 'training', 'aim', 'energy', 'follow-move', 'sleep', 'daylight', 'follow-rest',
+      'goals', 'about', 'patterns', 'training', 'aim', 'energy', 'follow-move', 'sleep', 'daylight', 'follow-rest',
       'caffeine', 'food', 'protein', 'follow-fuel', 'body', 'changes', 'shelf', 'pinpoint', 'circuit', 'review',
     ])
   })
@@ -48,8 +48,8 @@ describe('the script', () => {
   })
 
   it('gives every collecting scene a scripted answer, so a full run needs no widget', () => {
-    // Pinpoint's screens ask whatever the answers call for; they have no fixed script.
-    for (const s of SCENES.filter((d) => d.id !== 'review' && d.interaction !== 'pinpoint')) {
+    // Pinpoint's screens and the pattern round ask whatever the answers call for; they have no fixed script.
+    for (const s of SCENES.filter((d) => d.id !== 'review' && d.interaction !== 'pinpoint' && d.interaction !== 'pattern-round')) {
       expect(s.placeholder?.options.length).toBeGreaterThan(0)
     }
   })

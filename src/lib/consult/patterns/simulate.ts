@@ -15,7 +15,7 @@
 
 import { PATTERN_BY_ID, PATTERNS, type PatternId } from './patterns'
 import { TRAITS, type TraitId } from './traits'
-import type { QuestionDef } from './questions'
+import { TRAINS_GATE, type QuestionDef } from './questions'
 import { step, type EngineInput, type Measured, type Who } from './engine'
 import { verdict, type Verdict } from './verdict'
 import type { PatternDef, TraitDef } from './types'
@@ -62,13 +62,23 @@ export function measuredFrom(truth: Truth): Measured[] {
 
 export type Answerer = (q: QuestionDef, rand: () => number) => string
 
+/**
+ * Whether someone exercises at all. In the simulation everyone does, at least
+ * lightly, as most people buying supplements do; how hard is `training-load`,
+ * which is what the gate's answers say about it.
+ */
+export const trainsOf = (truth: Truth): boolean => Object.keys(truth).length > 0
+
 export function honest(truth: Truth, noise = 0.1): Answerer {
   return (q, rand) => {
     if (rand() < noise) return q.options[Math.floor(rand() * q.options.length)].id
     let best = q.options[0]
     let bestFit = -Infinity
+    // The training gate: someone who exercises at all doesn't say "Not at the moment".
+    const trains = trainsOf(truth)
     for (const o of q.options) {
       if (/rather not say|doesn’t apply/i.test(o.label)) continue
+      if (q.id === TRAINS_GATE && trains && o.id === 'not-at-the-moment') continue
       const fit = o.evidence.reduce((s, e) => s + e.w * (e.high ? 1 : -1) * truth[e.trait], 0)
       // Between equal fits, the gentler answer: people rarely pick the extreme without reason.
       const strength = o.evidence.reduce((s, e) => s + e.w, 0)
@@ -104,18 +114,21 @@ export function wrong(truth: Truth, id: PatternId): boolean {
   return !p.must.every(holds) || (!!p.mustAny?.length && !p.mustAny.some(holds))
 }
 
-export function run(answer: Answerer, opts: { seed: number; measured?: Measured[]; who?: Who }): Run {
+export function run(answer: Answerer, opts: { seed: number; measured?: Measured[]; who?: Who; led?: boolean }): Run {
   const rand = rng(opts.seed)
+  const who = opts.who ?? { trains: true, female: false, age: '35-44' }
   const input: EngineInput = {
-    measured: opts.measured ?? [],
+    // Pattern-led: only what "About you" tells the engine, and training unknown until the round asks.
+    measured: opts.led ? (opts.measured ?? []).filter((m) => m.trait === 'age-older') : (opts.measured ?? []),
     answers: [],
-    who: opts.who ?? { trains: true, female: false, age: '35-44' },
+    who: opts.led ? { ...who, trains: null } : who,
     seed: `person-${opts.seed}`,
   }
   for (let i = 0; i < 60; i++) {
     const s = step(input)
     if (!s.next) break
     input.answers = [...input.answers, { q: s.next.id, o: answer(s.next, rand) }]
+    if (opts.led && s.next.id === TRAINS_GATE) input.who = { ...input.who, trains: input.answers[input.answers.length - 1].o !== 'not-at-the-moment' }
   }
   return { verdict: verdict(input), asked: input.answers.map((a) => a.q), answers: input.answers }
 }
@@ -135,9 +148,15 @@ export interface Scorecard {
 }
 
 /** How the engine does with simulated people: deterministic, so the same every time for the same library. */
+/** Whether they train, from the round's own question: unknown until it's asked. */
+const trainsFrom = (answers: { q: string; o: string }[]) => {
+  const gate = answers.find((a) => a.q === TRAINS_GATE)
+  return gate ? gate.o !== 'not-at-the-moment' : null
+}
+
 export const STOP_POINTS = [8, 12, 18] as const
 
-export function scorecard(perPattern = 20, others = 60): Scorecard {
+export function scorecard(perPattern = 20, others = 60, led = false): Scorecard {
   const rows: Scorecard['perPattern'] = []
   const lengths: number[] = []
   const early = STOP_POINTS.map((answers) => ({ answers, found: 0, seen: 0 }))
@@ -153,9 +172,9 @@ export function scorecard(perPattern = 20, others = 60): Scorecard {
       const truth = plant([p.id as PatternId], rng(s * 7))
       const measured = measuredFrom(truth)
       const who = whoFor(truth)
-      const r = run(honest(truth), { seed: s, measured, who })
+      const r = run(honest(truth), { seed: s, measured, who, led })
       for (const e of early) {
-        const v = r.answers.length > e.answers ? verdict({ measured, answers: r.answers.slice(0, e.answers), who, seed: `person-${s}` }) : r.verdict
+        const v = r.answers.length > e.answers ? verdict({ measured: led ? measured.filter((m) => m.trait === 'age-older') : measured, answers: r.answers.slice(0, e.answers), who: led ? { ...who, trains: trainsFrom(r.answers.slice(0, e.answers)) } : who, seed: `person-${s}` }) : r.verdict
         if (v.findings.some((x) => x.id === p.id)) e.found++
         else if (v.possible.some((x) => x.id === p.id)) e.seen++
       }
@@ -190,9 +209,9 @@ export function scorecard(perPattern = 20, others = 60): Scorecard {
     stoppingAt: early.map((e) => ({ answers: e.answers, found: e.found / total, seen: (e.found + e.seen) / total })),
     healthy: group((s) => {
       const truth = healthy()
-      return run(honest(truth), { seed: s, measured: measuredFrom(truth) })
+      return run(honest(truth), { seed: s, measured: measuredFrom(truth), led })
     }),
-    yesSayer: group((s) => run(yesSayer, { seed: s })),
-    random: group((s) => run(randomTapper, { seed: s })),
+    yesSayer: group((s) => run(yesSayer, { seed: s, led })),
+    random: group((s) => run(randomTapper, { seed: s, led })),
   }
 }

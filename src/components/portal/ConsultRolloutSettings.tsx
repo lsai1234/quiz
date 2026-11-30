@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Card, Note, Segmented } from '@/components/system'
-import type { ConsultMode, ConsultRollout } from '@/lib/experiments/consult'
+import type { ConsultMode, ConsultRollout, ConsultVersion } from '@/lib/experiments/consult'
 import type { ConsultFunnel, DoorFunnel } from '@/lib/analytics/consult-funnel'
 
 /**
@@ -41,6 +41,7 @@ const SCENE_NAMES: Record<string, string> = {
   food: 'Food',
   body: 'Body',
   shelf: 'Current stack',
+  patterns: "Amp's questions",
   review: 'Review',
   circuit: 'Circuit check',
 }
@@ -112,6 +113,25 @@ export function ConsultRolloutSettings() {
             options={[
               { value: 'scripted', label: 'Scripted', sub: 'No AI' },
               { value: 'ai', label: 'AI', sub: 'Reworded per person' },
+            ]}
+          />
+        </div>
+        <div style={{ marginTop: 'var(--space-5)' }}>
+          <Heading title="Consult version">
+            <strong>Classic</strong> asks every core question (sleep, food, training and the rest), then offers
+            Pinpoint if Amp has a hunch. <strong>Pattern-led</strong> asks goals and a bit about you, then goes straight
+            into Amp&apos;s pattern questions, and builds the stack from what they find. A consult already under way keeps
+            the version it started on. Try either yourself with <code>?consultVersion=patterns</code> or{' '}
+            <code>?consultVersion=classic</code> on the consult&apos;s address.
+          </Heading>
+          <Segmented
+            label="Consult version"
+            columns={2}
+            value={rollout.version}
+            onChange={(version: ConsultVersion) => void save({ version })}
+            options={[
+              { value: 'classic', label: 'Classic', sub: 'Every core question' },
+              { value: 'patterns', label: 'Pattern-led', sub: 'Straight into Amp’s questions' },
             ]}
           />
         </div>

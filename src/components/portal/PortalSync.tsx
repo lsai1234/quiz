@@ -5,7 +5,7 @@ import { setDataSourceOverride, type DataSourceMode } from '@/lib/data-source'
 import { setPricingOverrides } from '@/lib/stack-blueprint/pricing'
 import { PRICING_SYNCED_EVENT } from '@/lib/pricing/sync-event'
 import { setQuizArm } from '@/lib/experiments/client'
-import { isHeroOffer } from '@/lib/experiments/consult'
+import { isConsultVersion, isHeroOffer } from '@/lib/experiments/consult'
 import { setMetaPixelId } from '@/lib/analytics/meta-pixel'
 import type { QuizArm, QuizExperimentConfig } from '@/lib/experiments/assignment'
 
@@ -32,6 +32,7 @@ export function PortalSync() {
         quizBudget?: QuizExperimentConfig['budget']
         heroOffer?: unknown
         consultAi?: unknown
+        consultVersion?: unknown
         metaPixelId?: string | null
       }) => {
         setMetaPixelId(typeof data.metaPixelId === 'string' ? data.metaPixelId : null)
@@ -47,6 +48,7 @@ export function PortalSync() {
             ...(data.quizBudget ? { budget: data.quizBudget } : {}),
             ...(isHeroOffer(data.heroOffer) ? { heroOffer: data.heroOffer } : {}),
             ...(typeof data.consultAi === 'boolean' ? { consultAi: data.consultAi } : {}),
+            ...(isConsultVersion(data.consultVersion) ? { consultVersion: data.consultVersion } : {}),
           })
         }
       })

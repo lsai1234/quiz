@@ -31,6 +31,13 @@
 import { BUCKET_COUNT } from './assignment'
 
 export type ConsultMode = 'off' | 'option' | 'split' | 'all'
+/**
+ * Which consult people get: the classic one (every core scene, then Pinpoint
+ * if Amp has a hunch), or the pattern-led one (goals and about you, then
+ * straight into Amp's pattern questions). A consult keeps the version it
+ * started on, so switching this never changes one that's under way.
+ */
+export type ConsultVersion = 'classic' | 'patterns'
 export type HeroOffer = 'quiz-only' | 'both' | 'consult-only'
 export type ConsultArm = 'consult' | 'quiz'
 
@@ -44,6 +51,8 @@ export interface ConsultRollout {
    * moment it starts costing money per consult.
    */
   ai: boolean
+  /** Classic or pattern-led (see `ConsultVersion`). Classic by default. */
+  version: ConsultVersion
 }
 
 /**
@@ -51,14 +60,14 @@ export interface ConsultRollout {
  * (no AI, so no cost per consult). A founder's saved setting in the hub
  * (Settings → Quiz) always wins over this default, `off` included.
  */
-export const DEFAULT_CONSULT_ROLLOUT: ConsultRollout = { mode: 'option', split: 50, ai: false }
+export const DEFAULT_CONSULT_ROLLOUT: ConsultRollout = { mode: 'option', split: 50, ai: false, version: 'classic' }
 
 /** Cookie pinning the consult arm outright, set from `?consultArm=`. */
 export const CONSULT_ARM_COOKIE = 'chrgd_consult_arm'
 
 const clampSplit = (n: number) => Math.max(0, Math.min(100, Math.round(n)))
 
-export function heroOfferFor(bucket: number | null, rollout: ConsultRollout, pinned?: ConsultArm | null): HeroOffer {
+export function heroOfferFor(bucket: number | null, rollout: Pick<ConsultRollout, 'mode' | 'split'> & Partial<ConsultRollout>, pinned?: ConsultArm | null): HeroOffer {
   // Off means off, pin or no pin: while the consult is founders-only it is
   // reached at /quizv2 behind the sign-in, never from the public home page.
   if (rollout.mode === 'off') return 'quiz-only'
@@ -90,7 +99,12 @@ export function normaliseConsultRollout(raw: unknown): ConsultRollout {
     mode,
     split: clampSplit(typeof r.split === 'number' ? r.split : DEFAULT_CONSULT_ROLLOUT.split),
     ai: typeof r.ai === 'boolean' ? r.ai : DEFAULT_CONSULT_ROLLOUT.ai,
+    version: isConsultVersion(r.version) ? r.version : DEFAULT_CONSULT_ROLLOUT.version,
   }
+}
+
+export function isConsultVersion(v: unknown): v is ConsultVersion {
+  return v === 'classic' || v === 'patterns'
 }
 
 export function parseConsultArm(raw: string | null | undefined): ConsultArm | null {

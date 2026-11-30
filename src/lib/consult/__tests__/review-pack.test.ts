@@ -45,3 +45,16 @@ it('lists everything the plan names', () => {
   expect(wording).toContain('Vitamin D needs rise with age')
   expect(wording).toContain('To keep your fluids and salts up when you feel queasy')
 })
+
+it('lists the pattern-led consult’s wording (pattern engine phase 4)', async () => {
+  const { PATTERNS: ROUND_PATTERNS } = await import('../patterns/patterns')
+  const { TRAITS } = await import('../patterns/traits')
+  const { HABITS, SIGNPOSTS } = await import('../patterns/sources')
+  const { ROUND_COPY } = await import('../patterns/round')
+  const wording = new Set(reviewPackRows(input).map((r) => r[2]))
+  for (const p of ROUND_PATTERNS) for (const w of [p.name, p.line, p.because, p.keepOutWhy]) if (w) expect(wording).toContain(w)
+  for (const t of TRAITS) for (const w of [t.label, t.no]) expect(wording).toContain(w)
+  for (const h of HABITS) if (h.status === 'live') expect(wording).toContain(h.text)
+  for (const s of SIGNPOSTS) expect(wording).toContain(s.text)
+  for (const lines of Object.values(ROUND_COPY)) for (const w of Object.values(lines)) expect(wording).toContain(w)
+})

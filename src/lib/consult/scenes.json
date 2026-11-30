@@ -26,6 +26,10 @@
       "label": "Pinpoint"
     },
     {
+      "id": "patterns",
+      "label": "Patterns"
+    },
+    {
       "id": "check",
       "label": "Check"
     }
@@ -154,6 +158,21 @@
             }
           }
         ]
+      }
+    },
+    {
+      "id": "patterns",
+      "section": "patterns",
+      "label": "Amp’s questions",
+      "interaction": "pattern-round",
+      "speedRun": false,
+      "when": {
+        "answer": "engine",
+        "equals": "patterns"
+      },
+      "copy": {
+        "question": "Let’s see what stands out",
+        "hint": "Quick questions from every part of your day. Stop whenever you like."
       }
     },
     {
