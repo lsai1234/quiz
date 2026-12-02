@@ -169,6 +169,10 @@ test('a founder switches it on; an order opens it; the member builds and changes
   await free.click()
   await shot(page, '7-change')
   await page.locator('[data-save-plan]').click()
+  // One more day re-plans the week: it says so first, and waits for a yes.
+  await expect(page.locator('[data-confirm-change]')).toContainText('This builds you a new week')
+  await shot(page, '7b-confirm')
+  await page.locator('[data-confirm-change-yes]').click()
   await expect(change).toBeHidden()
   await expect(week.locator('[data-session-type="strength"]')).toHaveCount(count + 1)
 

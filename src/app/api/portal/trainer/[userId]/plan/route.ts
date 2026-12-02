@@ -9,6 +9,7 @@ import { exerciseById } from '@/lib/training/library'
 import { TRAINER_COPY } from '@/lib/trainer/copy'
 import { noteFromTrainer } from '@/lib/trainer/store'
 import { editablePlan } from '@/lib/trainer/plan-view'
+import { logChange } from '@/lib/training/changes'
 
 /**
  * Founders Hub → Trainer → a member → their plan (founders only).
@@ -44,7 +45,10 @@ export async function POST(req: Request, { params }: Params) {
     new Date(),
   )
   if (!plan) return NextResponse.json({ error: 'That change doesn’t suit their setup' }, { status: 400 })
-  await saveTraining({ ...record, plan })
+  // "What's changed", in their hub: the change and why, under the trainer's name.
+  const changedName = exerciseById(typeof body.swapTo === 'string' && body.swapTo ? body.swapTo : body.exerciseId)?.name ?? 'an exercise'
+  const logged = logChange(plan, { by: 'trainer', name, text: `Changed ${changedName}: ${reason}` }, new Date())
+  await saveTraining({ ...record, plan: logged })
   await logMemberAccess({ founderEmail: founder.email, userId, kind: 'member-trainer', path: `/founderhub/trainer?member=${userId}` })
 
   const exercise = exerciseById(typeof body.swapTo === 'string' && body.swapTo ? body.swapTo : body.exerciseId)?.name ?? 'an exercise'
@@ -56,5 +60,5 @@ export async function POST(req: Request, { params }: Params) {
   } catch {
     /* The change is saved either way. */
   }
-  return NextResponse.json({ ok: true, plan: editablePlan(plan), thread })
+  return NextResponse.json({ ok: true, plan: editablePlan(logged), thread })
 }

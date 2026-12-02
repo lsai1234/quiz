@@ -18,6 +18,9 @@ import { TRAINER_COPY } from '@/lib/trainer/copy'
 import type { PublicTrainer } from '@/lib/trainer/types'
 import { COACHING_COPY as W } from '@/lib/training/coaching-copy'
 import { ChangedBy } from './CoachingBits'
+import { ConfirmChange } from './ConfirmChange'
+import { impactOf } from '@/lib/training/changes'
+import { CHANGES_COPY } from '@/lib/training/changes-copy'
 
 type Act = (a: TrainingAction) => Promise<boolean>
 
@@ -197,6 +200,7 @@ function StrengthBody({
                     )
                   })}
                   <span style={meta}>{C.setTicks(p.doneSets, p.sets)}</span>
+                  <SwapButton sessionId={session.id} exerciseId={p.id} name={ex.name} others={session.exercises.map((x) => x.id)} prefs={prefs} act={act} busy={busy} />
                 </div>
                 <LogRow planned={p} name={ex.name} seconds={ex.unit === 'seconds'} plan={plan} today={today} act={act} busy={busy} />
               </li>
@@ -367,6 +371,10 @@ function ActivityBody({ session, prefs, tutorial, video = null }: { session: Act
 }
 
 function SessionActions({ session, act, busy, onRemoved }: { session: Session; act: Act; busy: string | null; onRemoved: () => void }) {
+  const [confirming, setConfirming] = useState(false)
+  // New exercises for this session: what goes, if anyone chose it.
+  const impact = impactOf({ sessions: [session] }, null)
+  const rebuild = () => void act({ action: 'rebuild-day', sessionId: session.id }).then((ok) => ok && setConfirming(false))
   return (
     <section style={{ ...stack('var(--space-3)'), marginTop: 'var(--space-6)', paddingTop: 'var(--space-5)', borderTop: '1px solid var(--edge)' }} data-session-actions>
       <Select
@@ -384,7 +392,15 @@ function SessionActions({ session, act, busy, onRemoved }: { session: Session; a
       </Select>
       <div className="flex flex-wrap" style={{ gap: 'var(--space-2)' }}>
         {session.type === 'strength' && (
-          <Button variant="secondary" size="sm" icon="refresh" loading={busy === `rebuild-day:${session.id}`} disabled={busy !== null} onClick={() => void act({ action: 'rebuild-day', sessionId: session.id })} data-rebuild-day>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="refresh"
+            loading={busy === `rebuild-day:${session.id}`}
+            disabled={busy !== null}
+            onClick={() => (impact.lost.length > 0 ? setConfirming(true) : rebuild())}
+            data-rebuild-day
+          >
             {busy === `rebuild-day:${session.id}` ? C.rebuildingDay : C.rebuildDay}
           </Button>
         )}
@@ -401,6 +417,9 @@ function SessionActions({ session, act, busy, onRemoved }: { session: Session; a
           {C.removeSession}
         </Button>
       </div>
+      {confirming && (
+        <ConfirmChange impact={{ ...impact, rebuilds: false }} title={CHANGES_COPY.newDay(sessionTitle(session).toLowerCase())} text="" busy={busy === `rebuild-day:${session.id}`} onCancel={() => setConfirming(false)} onConfirm={rebuild} />
+      )}
     </section>
   )
 }
@@ -553,3 +572,42 @@ function ExerciseDetail({
   )
 }
 
+/**
+ * Swap, on every exercise: a few similar ones (the same movement, suited to
+ * their kit, experience and anything they work around), one tap each. The
+ * swap is theirs: it's marked, so a rebuild names it before replacing it.
+ */
+function SwapButton({ sessionId, exerciseId, name, others, prefs, act, busy }: { sessionId: string; exerciseId: string; name: string; others: string[]; prefs: TrainingPrefs; act: Act; busy: string | null }) {
+  const [open, setOpen] = useState(false)
+  const options = alternativesFor(exerciseId, prefs, others).slice(0, 4)
+  if (options.length === 0) return null
+  return (
+    <div className="w-full" data-swap={exerciseId}>
+      <Button variant="ghost" size="sm" icon="swap" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-swap-open>
+        {open ? 'Keep this one' : C.swap}
+      </Button>
+      {open && (
+        <div style={{ ...stack('var(--space-2)'), marginTop: 'var(--space-2)' }} data-swap-options>
+          <p style={meta}>Similar to {name}: the same movement, suited to your kit.</p>
+          {options.map((alt) => (
+            <Button
+              key={alt.id}
+              variant="secondary"
+              size="sm"
+              fullWidth
+              icon="swap"
+              aria-label={C.swapTo(alt.name)}
+              loading={busy === `swap:${sessionId}`}
+              disabled={busy !== null}
+              onClick={async () => {
+                if (await act({ action: 'swap', sessionId, from: exerciseId, to: alt.id })) setOpen(false)
+              }}
+            >
+              {alt.name}
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

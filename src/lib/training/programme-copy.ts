@@ -12,7 +12,7 @@ import type { Muscle } from './types'
 export const PROGRAMME_COPY = {
   /* ── Programmes ── */
   programmeTitle: 'Programme',
-  programmeLine: 'Turn your week into a block with a shape: a foundation, a build, a lighter week every fourth week, and a test week at the end to set against week 1.',
+  programmeLine: 'Your exercises stay as they are: a programme gives your weeks a shape. A foundation, a build, a lighter week every fourth week, and a test week at the end to set against week 1.',
   programme8: '8 weeks',
   programme8Line: 'Foundation, a lighter week 4, build, then test in week 8.',
   programme12: '12 weeks',
@@ -38,7 +38,7 @@ export const PROGRAMME_COPY = {
 
   /* ── Goals ── */
   goalTitle: 'Your goal',
-  goalLine: 'Pick one. The milestones on the way tick themselves off from what you log.',
+  goalLine: 'Pick one. It sits beside your plan and never changes it: the milestones on the way tick themselves off from what you log.',
   goalKinds: { lift: 'A lift up to a weight', 'pull-up': 'Your first pull-up', 'run-5k': 'Run 5 km', 'three-a-week': 'Three sessions a week, 8 times' },
   goalLift: 'Which lift',
   goalTarget: 'Weight to reach (kg)',

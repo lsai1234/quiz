@@ -3,10 +3,8 @@ import { getOfferSettings } from '@/lib/offer/store'
 import { coachingOn, trainerChecksPlans, trainerLive } from '@/lib/offer/settings'
 import { publicTrainer } from '@/lib/trainer/public'
 import { getHubUser } from '@/lib/auth/session'
-import { rateLimiter } from '@/lib/consult/ai/guard'
 import type { UserRecord } from '@/lib/db/users'
 import { trainingAccess, trainingStart } from '@/lib/training/access'
-import { AI_BUILDS_PER_DAY, aiSessions } from '@/lib/training/ai'
 import {
   addActivity,
   changePrefs,
@@ -34,7 +32,10 @@ import { getTraining, saveTraining, type TrainingRecord } from '@/lib/training/s
 import { getTutorials } from '@/lib/training/tutorials'
 import { isExerciseId } from '@/lib/training/library'
 import { normaliseLog, withLog } from '@/lib/training/progress'
-import { ACTIVITY_KINDS, FELTS, type ActivityKind, type Felt, type StrengthSession, type TrainingPlan, type Weekday } from '@/lib/training/types'
+import { ACTIVITY_KINDS, FELTS, type ActivityKind, type Felt, type StrengthSession, type TrainingPlan, type TrainingPrefs, type Weekday } from '@/lib/training/types'
+import { logChange } from '@/lib/training/changes'
+import { CHANGES_COPY, SETUP_FIELD } from '@/lib/training/changes-copy'
+import { sessionTitle } from '@/lib/training/view'
 
 /**
  * GET  /api/hub/training → TrainingState
@@ -47,9 +48,6 @@ import { ACTIVITY_KINDS, FELTS, type ActivityKind, type Felt, type StrengthSessi
  */
 
 export const dynamic = 'force-dynamic'
-
-/** Across everyone, to keep a burst from becoming a bill. */
-const aiBusy = rateLimiter(30, 60_000)
 
 async function stateFor(user: UserRecord, record: TrainingRecord, now: Date): Promise<TrainingState> {
   const access = await trainingAccess(user, now)
@@ -73,15 +71,6 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
   const now = new Date()
   return NextResponse.json(await stateFor(user, await getTraining(user.id), now))
-}
-
-/** One AI try if today's allowance and the shared limit allow; counts it either way. */
-async function withAi<T>(record: TrainingRecord, now: Date, run: () => Promise<T | null>): Promise<{ result: T | null; record: TrainingRecord }> {
-  const day = now.toISOString().slice(0, 10)
-  const used = record.aiBuilds?.day === day ? record.aiBuilds.count : 0
-  if (used >= AI_BUILDS_PER_DAY || !process.env.OPENAI_API_KEY || aiBusy()) return { result: null, record }
-  const result = await run()
-  return { result, record: { ...record, aiBuilds: { day, count: used + 1 } } }
 }
 
 const weekday = (v: unknown): Weekday | null => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 6 ? (v as Weekday) : null)
@@ -122,12 +111,11 @@ export async function POST(req: Request) {
     const prefs = normalisePrefs(body.prefs)
     if (!prefs) return bad('That setup can’t make a plan')
     const seed = record.plan ? record.plan.seed + 1 : 0
-    const ai = await withAi(record, now, () => aiSessions(prefs, seed))
-    record = ai.record
-    const sessions = ai.result
-      ? sortSessions([...ai.result.sessions, ...rebuildActivities(prefs)])
-      : buildWeek(prefs, seed)
-    record = { ...record, plan: await queueCheck(newPlan(user.id, prefs, now, seed, sessions, ai.result ? 'ai' : 'rules'), now) }
+    // The rule-based builder, instantly: AI never writes to a member's plan
+    // unreviewed. It only drafts changes for the trainer to approve.
+    const sessions = buildWeek(prefs, seed)
+    const built = logChange(newPlan(user.id, prefs, now, seed, sessions, 'rules'), { by: 'you', text: CHANGES_COPY.built }, now)
+    record = { ...record, plan: await queueCheck(built, now) }
     await saveTraining(record)
     return NextResponse.json(await stateFor(user, record, now))
   }
@@ -180,21 +168,18 @@ export async function POST(req: Request) {
       if (!id || !from || !to) return bad('Which exercise?')
       plan = swapExercise(current, id, from, to, now)
       if (!plan) return bad('That swap doesn’t suit your setup')
+      plan = markSwapped(plan, id, to)
       break
     }
     case 'rebuild-day': {
       const id = text(body.sessionId)
       const s = current.sessions.find((x): x is StrengthSession => x.id === id && x.type === 'strength')
       if (!s) return bad('Which session?')
-      const ai = await withAi(record, now, () => aiSessions(current.prefs, current.seed + 1, s.day))
-      record = ai.record
-      plan = rebuildSession(current, s.id, now, ai.result?.sessions[0])
+      plan = rebuildSession(current, s.id, now)
       break
     }
     case 'rebuild-week': {
-      const ai = await withAi(record, now, () => aiSessions(current.prefs, current.seed + 1))
-      record = ai.record
-      plan = rebuildWeek(current, now, ai.result ? { sessions: ai.result.sessions, source: 'ai' } : undefined)
+      plan = rebuildWeek(current, now)
       break
     }
     case 'done': {
@@ -304,6 +289,9 @@ export async function POST(req: Request) {
 
   // A goal's milestones tick themselves from what they log and tick.
   if (plan && GOAL_MOVES.has(String(body.action))) plan = withGoalDone(plan, now)
+  // "What's changed": each real change, in words. Ticks and logs aren't changes.
+  const said = plan ? changeText(String(body.action), body, current, plan) : null
+  if (plan && said) plan = logChange(plan, { by: 'you', text: said }, now)
   // A new setup, a rebuilt week or a new programme goes back to the trainer; small changes don't.
   if (plan && RECHECK.has(String(body.action))) plan = await queueCheck(plan, now)
   record = { ...record, plan }
@@ -331,4 +319,47 @@ async function queueCheck(plan: TrainingPlan, now: Date): Promise<TrainingPlan> 
   const settings = await getOfferSettings()
   if (!trainerChecksPlans(settings)) return plan
   return { ...plan, check: { state: 'waiting', since: now.toISOString(), at: null, by: null } }
+}
+
+/** A member's own swap, marked: a rebuild names it before replacing it. */
+function markSwapped(plan: TrainingPlan, sessionId: string, exerciseId: string): TrainingPlan {
+  return {
+    ...plan,
+    sessions: plan.sessions.map((s) =>
+      s.id === sessionId && s.type === 'strength' ? { ...s, exercises: s.exercises.map((x) => (x.id === exerciseId ? { ...x, swapped: true, changedBy: null } : x)) } : s,
+    ),
+  }
+}
+
+/** A change, in words, for "What's changed"; null for anything that isn't one (ticks, logs, links). */
+function changeText(action: string, body: Record<string, unknown>, before: TrainingPlan, after: TrainingPlan): string | null {
+  const c = CHANGES_COPY
+  const titleOf = (id: unknown) => {
+    const s = before.sessions.find((x) => x.id === id)
+    return s ? sessionTitle(s).toLowerCase() : 'a session'
+  }
+  switch (action) {
+    case 'prefs': {
+      const fields = Object.keys((body.patch as Record<string, unknown>) ?? {}).filter((k) => JSON.stringify(before.prefs[k as keyof TrainingPrefs]) !== JSON.stringify(after.prefs[k as keyof TrainingPrefs]))
+      return fields.length ? c.setup(fields.map((k) => SETUP_FIELD[k] ?? k).join(', ')) : null
+    }
+    case 'swap':
+      return c.swap(String(body.from), String(body.to))
+    case 'add-activity':
+      return c.addActivity(String(body.kind).replace(/-/g, ' '), Number(body.day) as Weekday)
+    case 'remove':
+      return c.removed(titleOf(body.sessionId))
+    case 'move':
+      return c.moved(titleOf(body.sessionId), Number(body.day) as Weekday)
+    case 'rebuild-day':
+      return c.newDay(titleOf(body.sessionId))
+    case 'rebuild-week':
+      return c.newWeek
+    case 'programme':
+      return c.programme(Number(body.weeks))
+    case 'programme-stop':
+      return c.programmeStop
+    default:
+      return null
+  }
 }

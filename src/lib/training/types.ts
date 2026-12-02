@@ -156,6 +156,8 @@ export interface PlannedExercise {
   doneSets: number
   /** The trainer changed this exercise, and why (Founders Hub → Trainer). */
   changedBy?: TrainerChange | null
+  /** They swapped this in themselves: a rebuild says so before it replaces it. */
+  swapped?: boolean
 }
 
 /** A change the trainer made to a member's plan, with their reason. */
@@ -253,6 +255,18 @@ export interface TrainingPlan {
   goal?: TrainingGoal | null
   /** Activities ticked done, by date, newest first: what a run goal counts. */
   activities?: { on: string; kind: ActivityKind }[]
+  /** What changed in the plan, when and by whom, newest first, at most `CHANGES_KEEP` (`./changes`). */
+  changes?: PlanChange[]
+}
+
+/** One change to the plan, in words, for "What's changed". */
+export interface PlanChange {
+  at: string
+  /** Them, the trainer (by name), or the programme. */
+  by: 'you' | 'trainer' | 'programme'
+  /** The trainer's name, when it was them. */
+  name?: string | null
+  text: string
 }
 
 /** A block of weeks: foundation, build, a lighter week every fourth, and a test week at the end. */
