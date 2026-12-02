@@ -11,14 +11,12 @@ import { WEEKDAYS, type ActivitySession, type PlannedExercise, type Session, typ
 import { lastTime, nextStep, todays, type NextStep } from '@/lib/training/progress'
 import { doseLine, sessionSummary, sessionTitle } from '@/lib/training/view'
 import { body, eyebrow, meta, stack, strong } from './styles'
-import Link from 'next/link'
-import { useOfferSettings } from '@/hooks/useOfferSettings'
-import { trainerLive } from '@/lib/offer/settings'
-import { TRAINER_COPY } from '@/lib/trainer/copy'
 import type { PublicTrainer } from '@/lib/trainer/types'
 import { COACHING_COPY as W } from '@/lib/training/coaching-copy'
 import { ChangedBy } from './CoachingBits'
 import { ConfirmChange } from './ConfirmChange'
+import { TellTrainer } from './TellTrainer'
+import type { FeedbackTarget } from '@/lib/trainer/feedback'
 import { impactOf } from '@/lib/training/changes'
 import { CHANGES_COPY } from '@/lib/training/changes-copy'
 
@@ -43,6 +41,8 @@ export function SessionSheet({
   tips = {},
   videos = {},
   onStart,
+  waitingFeedback = new Set<string>(),
+  onFeedback = () => {},
 }: {
   session: Session
   plan: TrainingPlan
@@ -60,7 +60,22 @@ export function SessionSheet({
   /** Uploaded videos by exercise or activity id. */
   videos?: Record<string, string>
   onStart?: (sessionId: string) => void
+  /** Feedback with the trainer: `sessionId:exerciseId`, and "plan". */
+  waitingFeedback?: Set<string>
+  onFeedback?: (target: FeedbackTarget) => void
 }) {
+  // "Not liking this? Tell [Name]", on each exercise while there's a trainer.
+  const tell = (exerciseId: string, name: string, compact: boolean) =>
+    trainer ? (
+      <TellTrainer
+        trainer={trainer}
+        target={{ kind: 'exercise', sessionId: session.id, exerciseId }}
+        about={name}
+        waiting={waitingFeedback.has(`${session.id}:${exerciseId}`)}
+        onSent={onFeedback}
+        compact={compact}
+      />
+    ) : null
   const [detail, setDetail] = useState<{ id: string; main: boolean } | null>(null)
 
   return (
@@ -76,6 +91,7 @@ export function SessionSheet({
             tutorial={tutorials[detail.id] ?? null}
             video={videos[detail.id] ?? null}
             tip={coaching && trainer && tips[detail.id] ? { name: trainer.name, text: tips[detail.id] } : null}
+            tell={detail.main ? tell(detail.id, exerciseById(detail.id)?.name ?? '', false) : null}
             busy={busy}
             onBack={() => setDetail(null)}
             onOpen={(id) => setDetail({ id, main: false })}
@@ -91,7 +107,7 @@ export function SessionSheet({
               </div>
             )}
             {programmes && <RampNote session={session} prefs={prefs} />}
-            <StrengthBody session={session} plan={plan} prefs={prefs} act={act} busy={busy} onOpen={(id, main) => setDetail({ id, main })} />
+            <StrengthBody session={session} plan={plan} prefs={prefs} act={act} busy={busy} onOpen={(id, main) => setDetail({ id, main })} tell={(id, name) => tell(id, name, true)} />
             {programmes && <CooldownBlock session={session} prefs={prefs} onOpen={(id) => setDetail({ id, main: false })} />}
             {coaching && !session.done && <LighterChoice session={session} act={act} busy={busy} />}
           </>
@@ -141,6 +157,7 @@ function StrengthBody({
   act,
   busy,
   onOpen,
+  tell,
 }: {
   session: StrengthSession
   plan: TrainingPlan
@@ -148,6 +165,7 @@ function StrengthBody({
   act: Act
   busy: string | null
   onOpen: (id: string, main: boolean) => void
+  tell: (exerciseId: string, name: string) => React.ReactNode
 }) {
   const today = new Date().toISOString().slice(0, 10)
   const timer = useRestTimer()
@@ -201,6 +219,8 @@ function StrengthBody({
                   })}
                   <span style={meta}>{C.setTicks(p.doneSets, p.sets)}</span>
                   <SwapButton sessionId={session.id} exerciseId={p.id} name={ex.name} others={session.exercises.map((x) => x.id)} prefs={prefs} act={act} busy={busy} />
+                  {p.changedBy && <ChangedBy change={p.changedBy} />}
+                  {tell(p.id, ex.name)}
                 </div>
                 <LogRow planned={p} name={ex.name} seconds={ex.unit === 'seconds'} plan={plan} today={today} act={act} busy={busy} />
               </li>
@@ -355,7 +375,7 @@ function ActivityBody({ session, prefs, tutorial, video = null }: { session: Act
       </div>
       {clash.length > 0 && !session.suggested && <Note tone="attention">{C.activityLoads(areasPhrase(clash))}</Note>}
       {video && <VideoLoop src={video} label={a.name} />}
-      <Tutorial url={tutorial} about={a.name} />
+      <Tutorial url={tutorial} />
       <section>
         <h3 style={{ ...eyebrow, marginBottom: 'var(--space-2)' }}>{C.pace}</h3>
         <ol style={{ ...stack('var(--space-2)'), ...body, listStyle: 'decimal', paddingLeft: 'var(--space-5)' }}>
@@ -439,7 +459,7 @@ function List({ title, items, ordered = false }: { title: string; items: string[
   )
 }
 
-function Tutorial({ url, about }: { url: string | null; about?: string }) {
+function Tutorial({ url }: { url: string | null }) {
   const link = buttonSurface('secondary', 'sm')
   return (
     <div className="flex flex-wrap items-center" style={{ gap: 'var(--space-2)' }}>
@@ -449,20 +469,7 @@ function Tutorial({ url, about }: { url: string | null; about?: string }) {
           {C.tutorial}
         </a>
       )}
-      {about && <AskTrainer about={about} />}
     </div>
-  )
-}
-
-/** "Ask [Name] about this": the exercise's name rides into the question, while there's a trainer to ask. */
-function AskTrainer({ about }: { about: string }) {
-  const { settings } = useOfferSettings()
-  if (!trainerLive(settings)) return null
-  const link = buttonSurface('ghost', 'sm')
-  return (
-    <Link href={`/myhub/trainer?about=${encodeURIComponent(about)}`} className={link.className} style={link.style} data-ask-trainer>
-      {TRAINER_COPY.askAbout(settings.trainer.name)} →
-    </Link>
   )
 }
 
@@ -474,6 +481,7 @@ function ExerciseDetail({
   tutorial,
   video = null,
   tip = null,
+  tell = null,
   busy,
   onBack,
   onOpen,
@@ -486,6 +494,8 @@ function ExerciseDetail({
   tutorial: string | null
   video?: string | null
   tip?: { name: string; text: string } | null
+  /** "Not liking this? Tell [Name]", for an exercise in their plan. */
+  tell?: React.ReactNode
   busy: string | null
   onBack: () => void
   onOpen: (id: string) => void
@@ -523,7 +533,8 @@ function ExerciseDetail({
         </div>
       </div>
       {video && <VideoLoop src={video} label={ex.name} />}
-      <Tutorial url={tutorial} about={ex.name} />
+      <Tutorial url={tutorial} />
+      {tell}
       {tip && (
         <Note tone="accent" icon="chat">
           <span style={{ ...strong, display: 'block' }}>{W.tipFrom(tip.name)}</span>

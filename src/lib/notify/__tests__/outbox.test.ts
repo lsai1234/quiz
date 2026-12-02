@@ -10,7 +10,9 @@ import {
   markSentManually,
   retryNotification,
   sendNotificationNow,
+  captureEmails,
 } from '@/lib/notify/outbox'
+import { EMAILS_OFF, emailSwitchedOn } from '@/lib/notify/switched'
 import { createUser } from '@/lib/db/users'
 import type { QueueInput, RenderedEmail } from '@/lib/notify/types'
 
@@ -62,6 +64,28 @@ describe('queueing', () => {
 
     expect(await getByDedupeKey(dedupeKeyFor('chg_two', 'product-removed'))).not.toBeNull()
     expect(await getByDedupeKey(dedupeKeyFor('chg_two', 'product-substituted'))).not.toBeNull()
+  })
+})
+
+describe('emails switched off for now', () => {
+  it('neither stores nor sends an engagement email', async () => {
+    const before = (await listNotifications({ limit: 500 })).length
+    const paused = await queueNotification(input({ template: 'check-in', changeEventId: 'chg_off_1' }))
+    expect(paused.status).toBe('paused')
+    expect(await getByDedupeKey(paused.dedupeKey)).toBeNull()
+    expect(await listNotifications({ limit: 500 })).toHaveLength(before)
+  })
+
+  it('keeps receipts and the notices the terms promise on', () => {
+    for (const t of ['order-confirmation', 'subscription-confirmation', 'price-change-notice', 'terms-updated', 'payment-failed', 'product-removed', 'order-link-code'] as const) {
+      expect(emailSwitchedOn(t)).toBe(true)
+    }
+    expect(EMAILS_OFF).toEqual(expect.arrayContaining(['stack-guide', 'check-in', 'deal-open', 'trainer-reply', 'training-day', 'training-recap']))
+  })
+
+  it('still shows one in samples and tests, which only look', async () => {
+    const { emails } = await captureEmails(() => queueNotification(input({ template: 'training-day', changeEventId: 'chg_off_2' })))
+    expect(emails.map((e) => e.template)).toEqual(['training-day'])
   })
 })
 

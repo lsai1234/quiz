@@ -71,7 +71,7 @@ describe('sample members', () => {
 
   it('are never emailed: their emails are not even stored', async () => {
     const { user } = await buildSampleMember('none', NOW)
-    const queued = await queueNotification({ userId: user.id, email: user.email, template: 'trainer-reply', rendered: { subject: 's', text: 't', html: '<p>t</p>' } })
+    const queued = await queueNotification({ userId: user.id, email: user.email, template: 'order-confirmation', rendered: { subject: 's', text: 't', html: '<p>t</p>' } })
     expect(queued.status).toBe('sent')
     expect(await listNotifications({ userId: user.id })).toHaveLength(0)
   })

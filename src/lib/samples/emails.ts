@@ -21,7 +21,6 @@ const LABELS: Record<TemplateId, string> = {
   'subscription-confirmation': 'Plan started (monthly)',
   'stack-guide': 'Stack guide',
   'check-in': 'Amp check-in',
-  'stack-copy': 'Your stack (the email test)',
   'deal-open': 'A member price has opened',
   'order-link-code': 'Join an order: the code',
   'trainer-reply': 'Ask your trainer: an answer is waiting',
@@ -95,8 +94,6 @@ export async function sampleEmails(now = new Date()): Promise<SampleEmail[]> {
   if (guide) {
     add('stack-guide', stackGuideEmail(guide, guideLinks(guide.token, base), { baseUrl: base }, { url: `${base}/myhub` }))
     add('check-in', checkInEmail({ firstName: 'Alex' }, { checkIn: `${base}/checkin/${guide.token}`, stop: `${base}/checkin/${guide.token}?stop=1`, base }))
-    const { stackCopyEmail } = await import('@/lib/stack-emails/email')
-    add('stack-copy', stackCopyEmail(['CHRGD Whey Protein', 'CHRGD Creatine Monohydrate', 'CHRGD Vitamin D3 + K2'], { stack: `${base}/quiz#stack`, base }))
   }
   const { dealsFor } = await import('@/lib/deals/server')
   const deals = await buildSampleMember('deals-open', now).then((m) => dealsFor(m.user, now))

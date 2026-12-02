@@ -11,8 +11,11 @@ import { coachingOn } from '@/lib/offer/settings'
 import { editablePlan } from '@/lib/trainer/plan-view'
 import { sendReplyEmail } from '@/lib/trainer/emails'
 import { answerMember, getThread, markTrainerRead, setWaiting, tagQuestion, TrainerError } from '@/lib/trainer/store'
-import { TRIAGE_TAGS } from '@/lib/trainer/types'
+import { TRIAGE_TAGS, type TrainerMessage } from '@/lib/trainer/types'
 import { clearDraft, getDraft } from '@/lib/trainer/drafts'
+import { getSuggestions, makeSuggestion } from '@/lib/trainer/feedback-draft'
+import { swapOptions, type FeedbackSuggestion } from '@/lib/trainer/feedback'
+import type { TrainingPlan } from '@/lib/training/types'
 
 /**
  * Founders Hub → Trainer → one member's questions.
@@ -44,10 +47,11 @@ export async function GET(_req: Request, { params }: Params) {
   const newest = [...thread.messages].reverse().find((m) => m.from === 'member')
   const liveDraft = thread.waiting && draft && newest && draft.messageId === newest.id ? draft : null
   const access = user ? await hubAccess(user) : null
-  const plan = training.plan
+  const plan = training.plan ? rollWeek(training.plan, new Date()) : null
   return NextResponse.json({
     thread,
     draft: liveDraft,
+    feedback: plan ? await feedbackFor(userId, thread.messages, plan) : {},
     member: {
       firstName: thread.firstName,
       email: thread.email,
@@ -63,8 +67,31 @@ export async function GET(_req: Request, { params }: Params) {
         }
       : null,
     // The plan editor's view of their week (coaching tools on).
-    plan: plan && coachingOn(await getLiveOfferSettings(), 'coaching') ? editablePlan(rollWeek(plan, new Date())) : null,
+    plan: plan && coachingOn(await getLiveOfferSettings(), 'coaching') ? editablePlan(plan) : null,
   })
+}
+
+/**
+ * For each piece of feedback still waiting: the suggested change (the rules'
+ * own, made now, if the drafted one isn't there yet), and what an amended one
+ * can choose from.
+ */
+async function feedbackFor(userId: string, messages: TrainerMessage[], plan: TrainingPlan) {
+  const saved = await getSuggestions(userId)
+  const out: Record<string, { suggestion: FeedbackSuggestion; options: { id: string; name: string }[]; current: { sets: number; low: number; high: number } | null; prefs: { minutes: number; days: number[] } }> = {}
+  for (const m of messages) {
+    if (m.from !== 'member' || m.feedback?.state !== 'waiting') continue
+    const t = m.feedback.target
+    const suggestion = saved[m.id] ?? (await makeSuggestion({ plan, messageId: m.id, feedback: m.feedback, comment: m.feedback.comment ?? '', ai: false }))
+    const p = t.kind === 'exercise' ? plan.sessions.flatMap((s) => (s.id === t.sessionId && s.type === 'strength' ? s.exercises : [])).find((x) => x.id === t.exerciseId) : null
+    out[m.id] = {
+      suggestion,
+      options: t.kind === 'exercise' ? swapOptions(plan, t.sessionId, t.exerciseId) : [],
+      current: p ? { sets: p.sets, low: p.low, high: p.high } : null,
+      prefs: { minutes: plan.prefs.minutes, days: plan.prefs.days },
+    }
+  }
+  return out
 }
 
 export async function POST(req: Request, { params }: Params) {

@@ -6,20 +6,27 @@ import { coachingOn, trainerLive } from '@/lib/offer/settings'
 import { hubAccess, isOpen } from '@/lib/hub/access'
 import { sendQuestionEmail } from '@/lib/trainer/emails'
 import { firstNameOf, memberTrainerView, viewOf } from '@/lib/trainer/server'
-import { askTrainer, getThread, markMemberRead, rateAnswer, setShareOk, TrainerError } from '@/lib/trainer/store'
+import { getThread, markMemberRead, rateAnswer, sendFeedback, setShareOk, TrainerError } from '@/lib/trainer/store'
 import { shownLibrary, withdrawFeatured } from '@/lib/trainer/content'
+import { cleanReasons, cleanTarget } from '@/lib/trainer/feedback'
+import { getTraining } from '@/lib/training/store'
+import { rollWeek } from '@/lib/training/edit'
 
 /**
- * Ask your trainer, for the signed-in member.
+ * The trainer, for the signed-in member.
  *
- *   GET   their thread with the trainer, and how many questions they have
- *         left today; marks the answers read (not with `?peek=1`)
- *   POST  { text, about?, context?, videoId? }  a question, while their hub is open
- *         (videoId: their own form check, while video is on)
+ *   GET   their thread with the trainer, and how much they can still send
+ *         today; marks the answers read (not with `?peek=1`)
+ *   POST  { action: 'feedback', target, reasons, comment? }  "Not liking
+ *         this?" on an exercise or their plan, while their hub is open: the
+ *         only way to reach the trainer now. A suggested change is drafted
+ *         for the founders, and nothing changes in the plan until a person
+ *         approves it.
  *         { action: 'rate', messageId, rating }  helpful, or not quite
  *         { action: 'share', messageId, ok }  yes or no to showing an answer, without their name
  *
- * Questions go to a person (the Founders Hub inbox), never to an AI.
+ * General questions and form checks are closed (410): earlier ones stay in
+ * the thread to read.
  */
 export const dynamic = 'force-dynamic'
 
@@ -44,7 +51,7 @@ export async function POST(req: Request) {
   if (!trainerLive(settings)) return NextResponse.json({ error: 'Not available' }, { status: 404 })
   const access = await hubAccess(user)
   if (!isOpen(access)) return NextResponse.json({ error: 'closed' }, { status: 403 })
-  let body: { text?: unknown; about?: unknown; context?: unknown; action?: unknown; messageId?: unknown; rating?: unknown; ok?: unknown; videoId?: unknown }
+  let body: { action?: unknown; messageId?: unknown; rating?: unknown; ok?: unknown; target?: unknown; reasons?: unknown; comment?: unknown }
   try {
     body = await req.json()
   } catch {
@@ -69,19 +76,23 @@ export async function POST(req: Request) {
     if (!body.ok) await withdrawFeatured(user.id, body.messageId)
     return NextResponse.json(await viewFor(thread))
   }
+  // General questions and form checks are closed: feedback on the plan is the way to the trainer now.
+  if (body.action !== 'feedback') return NextResponse.json({ error: 'questions-closed' }, { status: 410 })
+  const record = await getTraining(user.id)
+  const plan = record.plan ? rollWeek(record.plan, new Date()) : null
+  const target = cleanTarget(body.target, plan)
+  if (!target) return NextResponse.json({ error: 'gone' }, { status: 409 })
   const wasWaiting = Boolean((await getThread(user.id))?.waiting)
   try {
-    const { thread, message } = await askTrainer(
+    const { thread, message } = await sendFeedback(
       { id: user.id, email: user.email, firstName: firstNameOf(user.name) },
-      { text: body.text, about: body.about, context: coaching ? body.context : null, videoId: video ? body.videoId : null },
+      { target, reasons: cleanReasons(body.reasons, target), comment: body.comment },
       settings.trainer.dailyLimit,
     )
+    // The team's alert (internal), and the suggested change, made once this response has gone.
     await sendQuestionEmail(thread, message, settings.trainer, wasWaiting)
-    // AI drafts on: a draft waits for the fitness expert, made once this response has gone.
-    if (settings.trainer.aiDrafts) {
-      const { draftLater } = await import('@/lib/trainer/drafts')
-      await draftLater(user.id, message.id)
-    }
+    const { suggestLater } = await import('@/lib/trainer/feedback-draft')
+    await suggestLater(user.id, message.id)
     return NextResponse.json(await viewFor(thread))
   } catch (err) {
     if (err instanceof TrainerError) return NextResponse.json({ error: err.code }, { status: err.code === 'limit' ? 429 : 400 })

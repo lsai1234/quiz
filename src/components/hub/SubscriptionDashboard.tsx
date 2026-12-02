@@ -21,9 +21,7 @@ import { TryNewCard } from './TryNewCard'
 import { useBoxPerks } from '@/hooks/useBoxPerks'
 import { computeAddImpact, projectedEconomics, nextDispatchDate, setLineChoice as setLineChoiceOf } from '@/lib/recharge/mock'
 import { formatGBP } from '@/lib/stack-blueprint/pricing'
-import { recommendForSubscription, buildCheckInQuestions } from '@/lib/feedback'
-import { CheckIn } from './CheckIn'
-import { CheckInJourney } from './CheckInJourney'
+import { recommendForSubscription } from '@/lib/feedback'
 import { StackItemCard } from './StackItemCard'
 import { ChangeProductFlow } from './ChangeProductFlow'
 import { AddProductSheet } from './AddProductSheet'
@@ -57,7 +55,7 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
     // Sign-out moved to the shell's header, where an account action belongs.
     subscription: sub, feedback,
     setDispatchDay, resume,
-    swapLine, addLine, removeLine, setLineChoice, setRoutine, setCatalogue, dismissTry, addTry, setLineChangePolicy, setDefaultChangePolicy, skipNext, submitFeedback, submitDimension,
+    swapLine, addLine, removeLine, setLineChoice, setRoutine, setCatalogue, dismissTry, addTry, setLineChangePolicy, setDefaultChangePolicy, skipNext, submitDimension,
     skipDelivery, unskipDelivery, rescheduleDelivery, removeItemFromDelivery, addExtra, removeExtra,
     snooze, applyDownsize, refresh,
   } = useHubStore()
@@ -70,7 +68,6 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
   const [showRoutine, setShowRoutine] = useState(false)
   const [addFocusGroup, setAddFocusGroup] = useState<string | null>(null)
   const [pending, setPending] = useState<PendingChange | null>(null)
-  const [showJourney, setShowJourney] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const [showSave, setShowSave] = useState(false)
   const [portalError, setPortalError] = useState<string | null>(null)
@@ -116,10 +113,6 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
   const recommendations = useMemo(
     () => (sub ? recommendForSubscription(sub, feedback, products) : []),
     [sub, feedback, products],
-  )
-  const checkInPlan = useMemo(
-    () => (sub ? buildCheckInQuestions(sub, products) : { questions: [], expectations: [] }),
-    [sub, products],
   )
   const planConstraintsLabel = useMemo(
     () => (sub ? describeConstraints(constraintsFor(sub)) : null),
@@ -236,7 +229,6 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
   const selectedDelivery = deliveries.find((d) => d.id === selectedDeliveryId) ?? null
 
   function openChange(lineId: string) {
-    setShowJourney(false)
     setManageLineId(null)
     setSelectedDeliveryId(null)
     setChangeLineId(lineId)
@@ -419,22 +411,7 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
             <DeliveryCalendar deliveries={deliveries} catalogue={products} onSelect={(d) => setSelectedDeliveryId(d.id)} />
           </div>
 
-          {/* Check-in */}
-          <div data-reveal>
-            <CheckIn
-              lastCheckIn={feedback[feedback.length - 1]?.date}
-              plan={checkInPlan}
-              onComplete={(ratings) => {
-                const values = Object.values(ratings).filter((v): v is number => typeof v === 'number')
-                if (values.length > 0) submitFeedback(ratings, values.some((v) => v >= 4))
-                setShowJourney(true)
-              }}
-            />
-          </div>
-
-          {showJourney && (
-            <CheckInJourney recommendations={recommendations} onChange={openChange} onDismiss={() => setShowJourney(false)} />
-          )}
+          {/* The old "How are you feeling?" check-in is gone: changes to the plan are made from each product. */}
 
           {/* Your stack */}
           <div className="flex items-end justify-between gap-3 mt-8 mb-3" data-reveal>

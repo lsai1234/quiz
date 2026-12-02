@@ -11,6 +11,7 @@
 import { randomBytes } from 'node:crypto'
 import { kvGet, kvSet } from '@/lib/db/kv'
 import { appBaseUrl } from '@/lib/notify'
+import { emailSwitchedOn } from '@/lib/notify/switched'
 import { emailShell } from '@/lib/notify/brand'
 import type { RenderedEmail } from '@/lib/notify/types'
 import { DEALS_COPY as C } from './copy'
@@ -73,7 +74,7 @@ export async function sweepDealEmails(now = new Date()): Promise<{ sent: number 
   const result = { sent: 0 }
   try {
     const { getOfferSettings } = await import('@/lib/offer/store')
-    if (!(await getOfferSettings()).services.deals) return result
+    if (!emailSwitchedOn('deal-open') || !(await getOfferSettings()).services.deals) return result
     const today = now.toISOString().slice(0, 10)
     const [{ getUserByEmail }, { dealsFor }, { queueNotification, deliverIfAutomatic }, { listRecentCustomers }] = await Promise.all([
       import('@/lib/db/users'),

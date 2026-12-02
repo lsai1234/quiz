@@ -27,6 +27,11 @@ export interface TrainingState {
   coaching?: { coaching: boolean; video: boolean; programmes: boolean }
   /** Their live calendar's address, once they've asked for one. */
   calendarUrl?: string | null
+  /**
+   * What they've told the trainer that's still being looked at ("Not liking
+   * this?"): exercises as `sessionId:exerciseId`, and the plan as a whole.
+   */
+  feedback?: { exercises: string[]; plan: boolean }
 }
 
 export type TrainingAction =

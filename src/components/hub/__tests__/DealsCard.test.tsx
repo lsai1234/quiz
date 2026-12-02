@@ -49,7 +49,8 @@ describe('member prices in the hub', () => {
     expect(screen.getAllByText(/Northern Ireland/).length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('button', { name: /How member prices work/ }))
     expect(screen.getByRole('link', { name: 'Member hub terms' })).toHaveAttribute('href', '/legal/member-hub')
-    expect(screen.getByRole('checkbox', { name: /Email me when a member price opens/ })).toBeChecked()
+    // Member price emails are switched off for now (`lib/notify/switched`): no box offering them.
+    expect(screen.queryByRole('checkbox', { name: /Email me when a member price opens/ })).toBeNull()
     // The hub's own price isn't on sale on its own here: no value beside the box.
     expect(document.querySelector('[data-deal-box-hub]')).toBeNull()
   })

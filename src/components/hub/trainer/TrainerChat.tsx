@@ -2,37 +2,29 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Badge, Button, Card, Note, Textarea, buttonSurface } from '@/components/system'
+import { Badge, Button, Card, Note, buttonSurface } from '@/components/system'
 import { Icon } from '@/components/ui/Icon'
-import { MEMBER_MAX, TRAINER_COPY as C } from '@/lib/trainer/copy'
-import type { MemberTrainerView, MessageContext } from '@/lib/trainer/types'
+import { TRAINER_COPY as C } from '@/lib/trainer/copy'
+import { FEEDBACK_COPY as F } from '@/lib/trainer/feedback-copy'
+import type { MemberTrainerView } from '@/lib/trainer/types'
 import { body, col, eyebrow, meta, strong } from '../home/ui'
 import { VIDEO_COPY as V } from '@/lib/trainer/video-copy'
 import { RealBadge, TrainerAvatar, when } from './TrainerBits'
-import { AnswersLibrary, Clip, FormCheckPicker, MessageVideo, ShareAsk, type PickedClip } from './TrainerVideo'
+import { Clip, MessageVideo, ShareAsk } from './TrainerVideo'
 
 /**
- * Ask your trainer: who they are, the conversation so far, and a box to ask.
+ * The trainer: who they are, and the conversation so far.
  *
- * The page says at every turn that a person answers: the badge, the line under
- * their name, the reply time they promise. A question can carry what it's
- * about (an exercise from their plan, from "Ask about this"); an answer can
- * carry a video. Questions go to the Founders Hub's inbox, never to an AI.
+ * Members reach the trainer from their plan now ("Not liking this? Tell
+ * [Name]" on an exercise or the plan), so this page reads: their feedback,
+ * where it stands, and the trainer's replies, with earlier questions and
+ * answers kept. It says plainly that a real person checks and approves every
+ * change before it reaches their plan.
  */
 export function TrainerChat() {
   const [view, setView] = useState<MemberTrainerView | null>(null)
   const [failed, setFailed] = useState(false)
-  const [text, setText] = useState('')
-  const [about, setAbout] = useState<string | null>(null)
-  // From workout mode: the set it's about, with its numbers.
-  const [context, setContext] = useState<MessageContext | null>(null)
   const [rated, setRated] = useState<Record<string, 'helpful' | 'not-quite'>>({})
-  // A form check, uploaded and waiting to go with the question (video on).
-  const [clip, setClip] = useState<PickedClip | null>(null)
-  const composerRef = useRef<HTMLDivElement>(null)
-  const [sending, setSending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [sent, setSent] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
 
   const load = useCallback(() => {
@@ -45,14 +37,6 @@ export function TrainerChat() {
 
   useEffect(() => {
     load()
-    // "Ask about this" from an exercise: /myhub/trainer?about=Barbell%20back%20squat
-    const q = new URLSearchParams(window.location.search)
-    const a = q.get('about')
-    if (a) setAbout(a.slice(0, 80))
-    const num = (k: string) => (q.get(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : null)
-    const felt = q.get('felt')
-    const c: MessageContext = { set: num('set'), of: num('of'), kg: num('kg'), reps: num('reps'), felt: felt === 'easy' || felt === 'right' || felt === 'hard' ? felt : null }
-    if (Object.values(c).some((v) => v !== null)) setContext(c)
     // A reply may have landed while they were elsewhere.
     const onFocus = () => load()
     window.addEventListener('focus', onFocus)
@@ -63,38 +47,10 @@ export function TrainerChat() {
     endRef.current?.scrollIntoView?.({ block: 'end' })
   }, [view?.messages.length])
 
-  async function send() {
-    setSending(true)
-    setError(null)
-    setSent(false)
-    try {
-      const res = await fetch('/api/hub/trainer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, about, context, videoId: clip?.id ?? null }) })
-      if (res.ok) {
-        setView((await res.json()) as MemberTrainerView)
-        setText('')
-        setAbout(null)
-        setContext(null)
-        setClip(null)
-        setSent(true)
-      } else {
-        const code = ((await res.json().catch(() => ({}))) as { error?: string }).error
-        setError(code === 'limit' ? C.limit : code === 'too-long' ? C.tooLong(MEMBER_MAX) : code === 'closed' ? C.closed : code === 'clip' ? V.formCheckGone : C.failed)
-      }
-    } catch {
-      setError(C.failed)
-    } finally {
-      setSending(false)
-    }
-  }
-
   async function rate(messageId: string, rating: 'helpful' | 'not-quite') {
     setRated((r) => ({ ...r, [messageId]: rating }))
     const res = await fetch('/api/hub/trainer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'rate', messageId, rating }) }).catch(() => null)
     if (res?.ok) setView((await res.json()) as MemberTrainerView)
-    if (rating === 'not-quite') {
-      setText((t) => t || C.notQuitePrefill)
-      composerRef.current?.scrollIntoView?.({ block: 'center' })
-    }
   }
 
   async function share(messageId: string, ok: boolean) {
@@ -114,8 +70,7 @@ export function TrainerChat() {
   }
 
   const t = view.trainer
-  const over = text.length > MEMBER_MAX
-  const canSend = view.open && view.left > 0 && text.trim().length > 0 && !over && !sending
+  const go = buttonSurface('primary', 'md')
 
   return (
     <div style={col('var(--stack)')} data-trainer-chat>
@@ -151,10 +106,9 @@ export function TrainerChat() {
           </div>
         </div>
         <p style={{ ...strong, fontSize: 'var(--text-body-sm)', marginTop: 'var(--space-4)' }} data-trainer-real>
-          {C.realLine(t.name)}
+          {F.realLine(t.name)}
         </p>
         {t.bio && <p style={{ ...body, marginTop: 'var(--space-2)', whiteSpace: 'pre-line' }}>{t.bio}</p>}
-        <p style={{ ...body, marginTop: 'var(--space-2)' }}>{C.intro(t.name)}</p>
         {view.video && (
           <div style={{ marginTop: 'var(--space-3)' }}>
             <Link href="/myhub/trainer/about" className={buttonSurface('ghost', 'sm').className} style={buttonSurface('ghost', 'sm').style} data-trainer-about-link>
@@ -163,6 +117,24 @@ export function TrainerChat() {
           </div>
         )}
       </Card>
+
+      {/* The way to the trainer now: from the plan. */}
+      {view.open ? (
+        <Card padding="normal" elevation={2}>
+          <div style={col('var(--space-3)')} data-trainer-how>
+            <p style={strong}>{F.howTitle}</p>
+            <p style={body}>{F.howBody(t.name)}</p>
+            <div>
+              <Link href="/myhub/training" className={go.className} style={go.style} data-trainer-to-plan>
+                {F.howCta} →
+              </Link>
+            </div>
+            {view.messages.some((m) => m.from === 'member' && !m.feedback) && <p style={meta}>{F.earlier}</p>}
+          </div>
+        </Card>
+      ) : (
+        <Note tone="attention">{C.closed}</Note>
+      )}
 
       {/* The conversation. */}
       <section aria-label={C.title} style={col('var(--space-3)')} data-trainer-thread>
@@ -186,9 +158,23 @@ export function TrainerChat() {
                 >
                   {m.about && <p style={{ ...meta, color: 'var(--accent)', fontWeight: 'var(--weight-strong)', marginBottom: 'var(--space-1)' }}>{C.about(m.about)}</p>}
                   {m.context && <p style={{ ...meta, marginBottom: 'var(--space-1)' }} data-message-context>{C.contextLine(m.context)}</p>}
-                  <p style={{ ...body, color: 'var(--ink-1)', whiteSpace: 'pre-line' }}>{m.text}</p>
+                  {m.feedback && m.feedback.reasons.length > 0 && (
+                    <div className="flex flex-wrap" style={{ gap: 'var(--space-1)', marginBottom: 'var(--space-1)' }} data-feedback-reasons-shown>
+                      {m.feedback.reasons.map((r) => (
+                        <Badge key={r}>{F.reasons[r]}</Badge>
+                      ))}
+                    </div>
+                  )}
+                  {(!m.feedback || m.feedback.comment) && <p style={{ ...body, color: 'var(--ink-1)', whiteSpace: 'pre-line' }}>{m.text}</p>}
                   {m.video && <MessageVideo video={m.video} label={V.formCheckLabel} />}
                 </div>
+                {m.feedback && (
+                  <div className="flex justify-end" style={{ marginTop: 'var(--space-1)' }} data-feedback-state={m.feedback.state}>
+                    <Badge tone={m.feedback.state === 'waiting' ? 'info' : m.feedback.state === 'changed' ? 'positive' : 'neutral'} dot>
+                      {m.feedback.state === 'waiting' ? F.withTrainer(t.name) : m.feedback.state === 'changed' ? F.updatedBy(t.name) : F.keptBy(t.name)}
+                    </Badge>
+                  </div>
+                )}
                 <p style={{ ...meta, textAlign: 'right', marginTop: 'var(--space-1)' }}>{`${C.you} · ${when(m.at)}`}</p>
               </div>
             </div>
@@ -197,6 +183,11 @@ export function TrainerChat() {
               <TrainerAvatar name={t.name} photoUrl={t.photoUrl} size={32} />
               <div style={{ maxWidth: '85%' }}>
                 {m.kind === 'welcome' && <p style={{ ...meta, marginBottom: 'var(--space-1)' }} data-welcome-label>{C.welcomeLabel(t.name)}</p>}
+                {m.kind === 'change' && m.answers && (
+                  <p style={{ ...meta, marginBottom: 'var(--space-1)' }} data-updated-label>
+                    {F.updatedBy(t.name)}
+                  </p>
+                )}
                 <div
                   style={{
                     background: 'var(--surface-2)',
@@ -211,14 +202,7 @@ export function TrainerChat() {
                   {m.kind === 'welcome' && t.welcomeVideo && <Clip src={t.welcomeVideo} label={V.welcomeVideo(t.name)} />}
                 </div>
                 <p style={{ ...meta, marginTop: 'var(--space-1)' }}>{`${t.name} · ${when(m.at)}`}</p>
-                {m.kind === 'welcome' && view.open && view.messages.every((x) => x.from !== 'member') && (
-                  <div style={{ marginTop: 'var(--space-2)' }}>
-                    <Button variant="secondary" size="sm" onClick={() => composerRef.current?.scrollIntoView?.({ block: 'center' })} data-first-question>
-                      {C.firstQuestion}
-                    </Button>
-                  </div>
-                )}
-                {view.coaching && !m.kind && (
+                {view.coaching && !m.kind && !m.answers && (
                   <div className="flex flex-wrap items-center" style={{ gap: 'var(--space-2)', marginTop: 'var(--space-2)' }} data-rate={m.id}>
                     {(m.rating ?? rated[m.id]) ? (
                       <div>
@@ -256,82 +240,6 @@ export function TrainerChat() {
         <div ref={endRef} />
       </section>
 
-      {/* Asked before (video on). */}
-      {view.open && view.video && view.library && view.library.length > 0 && <AnswersLibrary entries={view.library} trainer={t.name} />}
-
-      {/* Ask. */}
-      {view.open ? (
-        <Card padding="normal" elevation={2}>
-          <div ref={composerRef} style={col('var(--space-3)')} data-trainer-composer>
-            {view.messages.length === 0 && !text && (
-              <div>
-                <p style={{ ...meta, marginBottom: 'var(--space-2)' }}>{C.starterLabel}</p>
-                <div className="flex flex-wrap" style={{ gap: 'var(--space-2)' }}>
-                  {C.starters.map((q) => (
-                    <Button key={q} variant="secondary" size="sm" onClick={() => setText(q)}>
-                      {q}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {(about || context) && (
-              <div className="flex flex-wrap items-center" style={{ gap: 'var(--space-2)' }} data-composer-context>
-                {about && <Badge tone="accent">{C.about(about)}</Badge>}
-                {context && <Badge>{C.contextLine(context)}</Badge>}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setAbout(null)
-                    setContext(null)
-                  }}
-                >
-                  {C.clearAbout}
-                </Button>
-              </div>
-            )}
-            <Textarea
-              label={C.composerLabel}
-              placeholder={C.placeholder}
-              rows={4}
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value)
-                setSent(false)
-              }}
-              error={over ? C.tooLong(MEMBER_MAX) : undefined}
-              hint={`${text.length}/${MEMBER_MAX} · ${view.left > 0 ? C.left(view.left) : C.limit}`}
-            />
-            {view.video && view.left > 0 && (
-              <FormCheckPicker
-                trainer={t.name}
-                clip={clip}
-                onClip={(c) => {
-                  setClip(c)
-                  if (c) setText((x) => x || V.formCheckPrefill)
-                }}
-              />
-            )}
-            {error && (
-              <Note tone="critical" live="assertive">
-                {error}
-              </Note>
-            )}
-            {sent && (
-              <Note tone="positive" live="polite">
-                {C.sent}
-              </Note>
-            )}
-            <Button variant="primary" size="lg" fullWidth icon="send" disabled={!canSend} loading={sending} onClick={() => void send()} data-trainer-send>
-              {sending ? C.sending : C.send}
-            </Button>
-            <p style={meta}>{C.medical}</p>
-          </div>
-        </Card>
-      ) : (
-        <Note tone="attention">{C.closed}</Note>
-      )}
     </div>
   )
 }

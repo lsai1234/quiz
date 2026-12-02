@@ -59,7 +59,7 @@ export function EmailGateSettings() {
         <p style={{ fontSize: 'var(--text-meta)', lineHeight: 'var(--leading-snug)', color: 'var(--ink-3)', margin: 'var(--space-1) 0 var(--space-4)' }}>
           While it&apos;s on, the share below must give their email before their stack shows (there&apos;s no skip), and everyone
           else sees it straight away, so you can see what asking costs and what it brings in. Each visitor stays in their group.
-          They get a copy of their stack; news and offers only if they tick the box. See either yourself with{' '}
+          Nothing is emailed to them: news and offers only ever go to those who tick the box. See either yourself with{' '}
           <code>?emailGate=asked</code> or <code>?emailGate=open</code> on any page.
         </p>
         <Segmented

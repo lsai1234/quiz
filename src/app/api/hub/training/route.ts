@@ -63,7 +63,9 @@ async function stateFor(user: UserRecord, record: TrainingRecord, now: Date): Pr
   const { appBaseUrl } = await import('@/lib/notify')
   const { calendarFeedUrl } = await import('@/lib/training/live-calendar')
   const calendarUrl = plan?.calendarToken && coaching.coaching ? calendarFeedUrl(appBaseUrl(), plan.calendarToken) : null
-  return { access, readiness: record.readiness, plan, draft, tutorials: await getTutorials(), trainer, tips, coaching, calendarUrl, videos: await videosFor(coaching.video) }
+  const { getThread, waitingFeedback } = await import('@/lib/trainer/store')
+  const feedback = trainer ? waitingFeedback(await getThread(user.id)) : { exercises: [], plan: false }
+  return { access, readiness: record.readiness, plan, draft, tutorials: await getTutorials(), trainer, tips, coaching, calendarUrl, videos: await videosFor(coaching.video), feedback }
 }
 
 export async function GET() {

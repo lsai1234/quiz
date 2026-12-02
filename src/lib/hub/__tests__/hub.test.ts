@@ -21,8 +21,14 @@ import { saveServiceSettings } from '@/lib/offer/store'
 import { sweepDealEmails, dealEmailsOff, stopByToken } from '@/lib/deals/emails'
 import { dealPreview, variantFor } from '@/lib/deals/engine'
 import type { HubHome } from '../home-types'
+import { setEmailsOffForTests } from '@/lib/notify/switched'
 
 process.env.NOTIFY_TEST_ALLOWLIST = '@example.com'
+
+// These prove each email works for the day it's switched back on
+// (`lib/notify/switched`); while it's off, nothing is sent (see below).
+beforeAll(() => setEmailsOffForTests([]))
+afterAll(() => setEmailsOffForTests(null))
 const DAY = 86_400_000
 const NOW = new Date('2026-11-05T09:00:00Z')
 
@@ -165,6 +171,11 @@ describe('deal emails', () => {
       }
     }
     await saveOrder({ ...order, createdAt: boughtAt.toISOString() })
+    // Member price emails switched off for now (the real list): none goes.
+    setEmailsOffForTests(null)
+    expect(await sweepDealEmails(now)).toEqual({ sent: 0 })
+    expect((await listNotifications({ limit: 100 })).filter((n) => n.template === 'deal-open' && n.email === email)).toHaveLength(0)
+    setEmailsOffForTests([])
     const first = await sweepDealEmails(now)
     expect(first.sent).toBe(1)
     await sweepDealEmails(now)

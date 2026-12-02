@@ -1,4 +1,5 @@
 /** Ask your trainer: a thread per member, a real person answering. */
+import type { PlanFeedback } from './feedback'
 
 export interface TrainerVideo {
   /** https on YouTube or Vimeo (`cleanTutorialUrl`), or `/api/media/<id>` for our own storage. */
@@ -50,8 +51,15 @@ export interface TrainerMessage {
   context?: MessageContext | null
   /** The member's rating of an answer. */
   rating?: 'helpful' | 'not-quite' | null
-  /** A message the trainer wrote once for everyone, or about a change to the plan. */
-  kind?: 'welcome' | 'plan-note' | 'change' | null
+  /**
+   * A message the trainer wrote once for everyone, or about a change to the
+   * plan; or the member's feedback on their plan ("Not liking this?").
+   */
+  kind?: 'welcome' | 'plan-note' | 'change' | 'feedback' | null
+  /** The member's feedback: on what, why, and where it stands. */
+  feedback?: PlanFeedback | null
+  /** On the trainer's reply to feedback: which feedback it answers. */
+  answers?: string | null
   /** The trainer's sorting of a question (Founders Hub only). */
   tag?: TriageTag | null
   /** On an answer: the member said yes to showing this question and answer, without their name. */
@@ -130,4 +138,6 @@ export interface InboxRow {
   unread: boolean
   /** An AI draft is waiting for the fitness expert (AI drafts on). */
   drafted?: boolean
+  /** Plan feedback is waiting for a decision. */
+  feedback?: boolean
 }

@@ -9,6 +9,7 @@ import type { PublicBox } from '@/lib/deals/box'
 import type { MemberDeal } from '@/lib/deals/engine'
 import type { DealsState } from '@/lib/deals/server'
 import { HUB_COPY } from '@/lib/hub/copy'
+import { emailSwitchedOn } from '@/lib/notify/switched'
 
 /**
  * Member prices, as a top-up box. Open deals are in the box to start with;
@@ -231,7 +232,8 @@ export function DealsCard() {
             </div>
           </Disclosure>
         </div>
-        {emailsOn !== null && (
+        {/* Member price emails are switched off for now (`lib/notify/switched`): the prices are here instead. */}
+        {emailsOn !== null && emailSwitchedOn('deal-open') && (
           <div style={{ marginTop: 'var(--space-4)' }}>
             <Checkbox
               label={C.emailsOn}

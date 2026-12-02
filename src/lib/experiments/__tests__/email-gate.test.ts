@@ -6,7 +6,6 @@ import { DEFAULT_EMAIL_GATE, emailGateGroup, normaliseEmailGate, parseEmailGateG
 import { funnelsFrom } from '@/lib/stack-emails/store'
 import { patchFromEvent } from '@/lib/analytics/sessions'
 import { cleanEmail } from '@/lib/stack-emails/client'
-import { stackCopyEmail } from '@/lib/stack-emails/email'
 
 const ON = { on: true, share: 25 }
 const buckets = Array.from({ length: BUCKET_COUNT }, (_, i) => i)
@@ -75,19 +74,10 @@ describe('the comparison', () => {
   })
 })
 
-describe('the address and the copy', () => {
+describe('the address', () => {
   it('takes an address loosely, lowercased', () => {
     expect(cleanEmail('  Jamie@Example.COM ')).toBe('jamie@example.com')
     expect(cleanEmail('nope')).toBeNull()
     expect(cleanEmail('a@b')).toBeNull()
-  })
-
-  it('sends product names only, escaped, and a way back', () => {
-    const email = stackCopyEmail(['CHRGD Whey Protein', '<b>Bad</b>'], { stack: 'https://x.test/quiz#stack', base: 'https://x.test' })
-    expect(email.subject).toBe('Your CHRGD stack')
-    expect(email.text).toContain('- CHRGD Whey Protein')
-    expect(email.text).toContain('https://x.test/quiz#stack')
-    expect(email.html).not.toContain('<b>Bad</b>')
-    expect(email.html).toContain('&lt;b&gt;Bad&lt;/b&gt;')
   })
 })

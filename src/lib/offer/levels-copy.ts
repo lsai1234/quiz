@@ -20,7 +20,7 @@ export const LEVEL_COPY = {
   service: {
     guide: 'Your stack guide: when to take each one, on your day',
     reminders: 'Reminders at your times, in your calendar',
-    trainer: 'Ask a real fitness expert anything about your training, in your hub',
+    trainer: 'A real fitness expert checks every change to your training plan, in your hub',
     training: 'A weekly training plan in your hub, built from your answers and yours to change',
     deals: 'Member prices in your hub on what you buy, as each is due to run out',
     checkIns: 'Amp checks in every two weeks, and your box changes in one tap',

@@ -53,7 +53,7 @@ export function TrainerCard({ trainer: t }: { trainer: NonNullable<HubHome['trai
           <p style={{ ...body, marginTop: 'var(--space-1)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{status.sub}</p>
         )}
         <div style={{ marginTop: 'var(--space-4)' }}>
-          <Link href="/myhub/trainer" className={cta.className} style={{ ...cta.style, width: '100%', justifyContent: 'center' }} data-trainer-open>
+          <Link href={t.last ? '/myhub/trainer' : '/myhub/training'} className={cta.className} style={{ ...cta.style, width: '100%', justifyContent: 'center' }} data-trainer-open>
             {t.last ? C.homeOpen : C.homeAsk}
           </Link>
         </div>

@@ -16,6 +16,7 @@ import { randomBytes } from 'node:crypto'
 import { kvDelete, kvGet, kvSet } from '@/lib/db/kv'
 import { appBaseUrl } from '@/lib/notify'
 import { emailShell } from '@/lib/notify/brand'
+import { emailSwitchedOn } from '@/lib/notify/switched'
 import type { RenderedEmail } from '@/lib/notify/types'
 import { spokenClock } from '@/lib/routine/ring'
 import { TRAINING_EMAIL_COPY as C } from './email-copy'
@@ -197,6 +198,10 @@ export async function sweepTrainingEmails(now = new Date()): Promise<{ days: num
     const { coachingOn, trainerLive } = await import('@/lib/offer/settings')
     const settings = await getOfferSettings()
     if (!coachingOn(settings, 'coaching')) return result
+    // Switched off for now (`lib/notify/switched.ts`): nothing to do.
+    const daysOn = emailSwitchedOn('training-day')
+    const recapOn = emailSwitchedOn('training-recap')
+    if (!daysOn && !recapOn) return result
     const trainer = trainerLive(settings) ? settings.trainer.name.trim() : null
     const [{ realPlans }, { getUserById }, { trainingAccess }, { queueNotification, deliverIfAutomatic, getByDedupeKey }] = await Promise.all([
       import('./store'),
@@ -208,7 +213,8 @@ export async function sweepTrainingEmails(now = new Date()): Promise<{ days: num
     const today = now.toISOString().slice(0, 10)
     for (const plan of await realPlans()) {
       try {
-        const want = remindersOf(plan)
+        const chosen = remindersOf(plan)
+        const want = { days: chosen.days && daysOn, recap: chosen.recap && recapOn }
         if (!want.days && !want.recap) continue
         const user = await getUserById(plan.userId)
         if (!user?.email) continue

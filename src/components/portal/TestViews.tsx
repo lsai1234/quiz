@@ -22,7 +22,7 @@ const BODY = { fontSize: 'var(--text-body-sm)', lineHeight: 'var(--leading-snug)
 
 const SWITCHES: { key: keyof TestSwitches; label: string }[] = [
   { key: 'training', label: 'Training plan' },
-  { key: 'trainer', label: 'Ask your trainer' },
+  { key: 'trainer', label: 'Your trainer' },
   { key: 'deals', label: 'Member prices' },
   { key: 'checkIns', label: 'Amp check-ins' },
   { key: 'hubOnSale', label: 'The hub on sale on its own (and its saving)' },

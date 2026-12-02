@@ -1,9 +1,9 @@
 'use client'
 
 import { CooldownBlock } from './ProgrammeBits'
-import Link from 'next/link'
+import { TellTrainer } from './TellTrainer'
 import { useEffect, useId, useMemo, useState, type CSSProperties } from 'react'
-import { Badge, Button, Note, buttonSurface } from '@/components/system'
+import { Badge, Button, Note } from '@/components/system'
 import { Icon } from '@/components/ui/Icon'
 import { ChargeRing } from '@/components/hub/ChargeRing'
 import { COACHING_COPY as W } from '@/lib/training/coaching-copy'
@@ -41,6 +41,7 @@ export function WorkoutMode({
   send,
   onClose,
   programmes = false,
+  waitingFeedback = [],
 }: {
   plan: TrainingPlan
   session: StrengthSession
@@ -54,6 +55,8 @@ export function WorkoutMode({
   onClose: () => void
   /** Programmes and goals are on: the cool-down after the last set. */
   programmes?: boolean
+  /** Feedback with the trainer, as `sessionId:exerciseId`. */
+  waitingFeedback?: string[]
 }) {
   const today = new Date().toISOString().slice(0, 10)
   const exercises = session.exercises.filter((p) => exerciseById(p.id))
@@ -162,9 +165,7 @@ export function WorkoutMode({
     }
   }
 
-  const askHref = `/myhub/trainer?about=${encodeURIComponent(ex.name)}&set=${setN}&of=${p.sets}${seconds ? '' : `&kg=${kg}`}&reps=${reps}`
   const video = videos[p.id] ?? null
-  const askLink = buttonSurface('ghost', 'sm')
 
   const stepsDone = (k: number): number => {
     const e = exercises[k]
@@ -245,6 +246,10 @@ export function WorkoutMode({
                     </p>
                   )}
                 </div>
+              )}
+              {/* Not liking it: tell the trainer, without leaving the workout. */}
+              {trainer && phase === 'set' && (
+                <TellTrainer key={p.id} trainer={trainer} target={{ kind: 'exercise', sessionId: session.id, exerciseId: p.id }} about={ex.name} waiting={waitingFeedback.includes(`${session.id}:${p.id}`)} onSent={() => {}} compact />
               )}
             </section>
           )}
@@ -331,13 +336,6 @@ export function WorkoutMode({
               <Button variant="primary" size="lg" fullWidth icon="check" onClick={doneSet} data-workout-done>
                 {W.done}
               </Button>
-              {name && (
-                <div className="flex justify-center">
-                  <Link href={askHref} className={askLink.className} style={askLink.style} data-workout-ask>
-                    {W.askSet(name)} →
-                  </Link>
-                </div>
-              )}
             </>
           )}
           {phase === 'rest' && (

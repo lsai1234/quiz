@@ -5,6 +5,7 @@
  * allowlist until payments are live). Never throws.
  */
 import { appBaseUrl } from '@/lib/notify'
+import { emailSwitchedOn } from '@/lib/notify/switched'
 import { addDays, EVERY_DAYS, isDue, MAX_SENDS, type CheckInRecord } from './model'
 import { deleteCheckIns, listCheckIns, saveCheckIns } from './store'
 
@@ -18,7 +19,9 @@ export async function sweepCheckIns(now = new Date()): Promise<{ sent: number; s
   const result = { sent: 0, stopped: 0, deleted: 0 }
   try {
     const { getOfferSettings } = await import('@/lib/offer/store')
-    const on = (await getOfferSettings()).services.checkIns
+    // While check-in emails are switched off, none is due: a record isn't used
+    // up on an email that never went.
+    const on = (await getOfferSettings()).services.checkIns && emailSwitchedOn('check-in')
     const today = now.toISOString().slice(0, 10)
     for (const record of await listCheckIns()) {
       try {

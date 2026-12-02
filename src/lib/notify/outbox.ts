@@ -18,7 +18,7 @@ import { randomUUID } from 'crypto'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { isSampleEmail } from '@/lib/samples/domain'
 import { getEngine, now } from '@/lib/db/engine'
-import { canSendFromHub, getNotifier, isAutoSendEnabled, sendsAutomatically } from './index'
+import { canSendFromHub, emailSwitchedOn, getNotifier, isAutoSendEnabled, sendsAutomatically } from './index'
 import { fromAddressFor, replyToAddress, streamFor } from './streams'
 import type { Notification, NotificationStatus, QueueInput, SendEnvelope, TemplateId } from './types'
 
@@ -132,9 +132,14 @@ export async function queueNotification(input: QueueInput): Promise<Notification
     sentAt: null,
   }
 
+  // Switched off for now (only receipts and what someone just asked for go:
+  // `emailSwitchedOn`): never stored, never sent, and nothing queued to go out
+  // later by surprise. A test view still shows it, so it can be read.
+  const box = captured.getStore()
+  if (!box && !emailSwitchedOn(input.template)) return { ...notification, status: 'paused' }
+
   // Captured for a test view, or to a sample member: never stored, never sent.
   // Marked sent so `deliverIfAutomatic` leaves it alone.
-  const box = captured.getStore()
   if (box) {
     box.push(notification)
     return { ...notification, status: 'sent' }
@@ -247,7 +252,7 @@ export async function countNotifications(filter: NotificationFilter = {}): Promi
  * retries it. The webhook that took the money must not fail over a mail server.
  */
 export async function deliverIfAutomatic(notification: Notification): Promise<Notification> {
-  if (notification.status === 'sent') return notification
+  if (notification.status === 'sent' || notification.status === 'paused') return notification
   if (!sendsAutomatically(notification.template)) return notification
   // No provider: it stays queued for a human, which is the whole manual-mode
   // workflow and not a failure of anything.

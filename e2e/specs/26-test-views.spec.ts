@@ -45,13 +45,15 @@ test('a founder opens test views and leaves', async ({ page }) => {
   await page.goto('/api/portal/test-views/open?view=trainer-waiting')
   await page.goto('/founderhub/trainer?samples=1')
   await expect(page.locator('[data-trainer-inbox]')).toContainText('Sample members')
-  // Its question has an AI draft waiting: badged on the row, and in the answer box to check before anything is sent.
+  // Its plan feedback waits with a suggested change: badged on the row, and ready to approve, amend or keep.
   const waitingRow = page.locator('[data-inbox-row]', { hasText: 'trainer-waiting@' })
-  await expect(waitingRow).toContainText('Draft ready')
+  await expect(waitingRow).toContainText('Plan feedback')
   await waitingRow.locator('button').click()
-  await expect(page.locator('[data-ai-draft="saved"]')).toBeVisible()
-  await expect(page.locator('[data-answer] textarea')).toHaveValue(/Keep the weight for now/)
-  await shot(page, 'trainer-draft')
+  const decision = page.locator('[data-feedback-decision]').first()
+  await expect(decision).toBeVisible()
+  await expect(decision.locator('[data-feedback-suggestion]')).toContainText('sets to')
+  await expect(page.locator('[data-answer]')).toHaveCount(0)
+  await shot(page, 'trainer-feedback')
 
   // Every email, drawn and never sent.
   await page.goto('/founderhub/settings/test-views/emails')
@@ -68,7 +70,7 @@ test('a founder opens test views and leaves', async ({ page }) => {
   expect(body.user?.email ?? '').not.toContain('sample.chrgd.test')
 })
 
-test('workout mode: a set at a time, rest, how it felt, and the trainer one tap away', async ({ page }) => {
+test('workout mode: a set at a time, rest, how it felt, and "Not liking this?" one tap away', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await founderSessionViaApi(page)
   await page.goto('/api/portal/test-views/open?view=training-workout')
@@ -76,7 +78,7 @@ test('workout mode: a set at a time, rest, how it felt, and the trainer one tap 
   await expect(workout).toBeVisible({ timeout: 30_000 })
   if ((await workout.getAttribute('data-workout-phase')) === 'warmup') await page.locator('[data-workout-warmup-done]').click()
   await expect(page.locator('[data-workout-target]')).toContainText('Set 1 of')
-  await expect(page.locator('[data-workout-ask]')).toBeVisible()
+  await expect(page.locator('[data-workout] [data-tell-trainer-open]')).toBeVisible()
   await shot(page, 'workout-set')
 
   // Done: the rest ring, then the next set.
@@ -104,18 +106,13 @@ test('workout mode: a set at a time, rest, how it felt, and the trainer one tap 
   expect(Object.values(state.plan.felt ?? {}).flat().some((f) => (f as { felt: string }).felt === 'hard')).toBe(true)
 })
 
-test('training emails: off until turned on, and the email previews show both', async ({ page }) => {
+test('training emails: switched off for now, with no switch offered, and the email previews still show both', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await founderSessionViaApi(page)
   await page.goto('/api/portal/test-views/open?view=training-midweek')
-  const card = page.locator('[data-training-emails]')
-  await expect(card).toBeVisible({ timeout: 30_000 })
-  await expect(card).toHaveAttribute('data-training-emails', 'off')
-  await card.getByText('On training days').click()
-  await expect(card).toHaveAttribute('data-training-emails', 'on')
-  const state = await (await page.request.get('/api/hub/training')).json()
-  expect(state.plan.reminders).toMatchObject({ days: true })
-  await shot(page, 'training-emails')
+  await expect(page.locator('[data-change]')).toBeVisible({ timeout: 30_000 })
+  // Engagement emails are off (`lib/notify/switched`): nothing offers one.
+  await expect(page.locator('[data-training-emails]')).toHaveCount(0)
 
   await page.goto('/founderhub/settings/test-views/emails')
   await expect(page.locator('[data-test-email="training-day"]')).toBeVisible({ timeout: 30_000 })
@@ -137,7 +134,10 @@ test('video phase: a form check and a video note, the About page, the inbox and 
   // Their form check and the trainer's note (and the welcome's, while the sample trainer stands in).
   await expect(page.locator('[data-trainer-thread] [data-clip]').nth(1)).toBeVisible()
   await expect(page.locator('[data-share="yes"]')).toBeVisible()
-  await expect(page.locator('[data-form-check="pick"]')).toBeVisible()
+  // Questions and form checks are closed: the way to the trainer is from the plan now.
+  await expect(page.locator('[data-form-check="pick"]')).toHaveCount(0)
+  await expect(page.locator('[data-trainer-composer]')).toHaveCount(0)
+  await expect(page.locator('[data-trainer-how]')).toBeVisible()
   await shot(page, 'trainer-video')
 
   // The About page, with the sample trainer's intro.

@@ -38,7 +38,7 @@ export const COACHING_COPY = {
   feltNext: { easy: 'Next time goes up a step.', right: 'Next time follows what you logged.', hard: 'Next time stays where it is.' },
   next: (name: string) => `Next: ${name}`,
   howTo: 'How to do it',
-  askSet: (name: string) => `Ask ${name} about this set`,
+  askSet: (name: string) => `Not liking this? Tell ${name}`,
   tipFrom: (name: string) => `${name}’s tip`,
   firstNote: (name: string) => `${name}: Nice. Write down anything that felt off, and ask me.`,
   finishTitle: 'Session done',
@@ -79,11 +79,11 @@ export const COACHING_COPY = {
   todayStart: 'Start',
 
   /* ── The trainer on the plan ── */
-  changedBy: (name: string) => `Changed by ${name}`,
+  changedBy: (name: string) => `Updated by ${name}`,
   changedWhy: (reason: string) => `Why: ${reason}`,
   changedAsk: 'Why?',
   metTitle: (name: string) => `Meet ${name}`,
-  metLine: (name: string) => `${name} checks your plan and answers your questions. A real person, not a bot.`,
+  metLine: (name: string) => `${name} checks your plan and every change to it. A real person, not a bot.`,
   metFirst: (day: string, time: string) => `Your first session is on ${day} at ${time}.`,
   metFirstNoTime: (day: string) => `Your first session is on ${day}.`,
   metCta: 'Got it',

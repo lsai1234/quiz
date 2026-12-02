@@ -103,7 +103,7 @@ export function TrainerAboutPage() {
           </Card>
           {view.open && (
             <div>
-              <Link href="/myhub/trainer" className={ask.className} style={ask.style} data-trainer-about-ask>
+              <Link href="/myhub/training" className={ask.className} style={ask.style} data-trainer-about-ask>
                 {V.aboutAsk(t.name)}
               </Link>
             </div>

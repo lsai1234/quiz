@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { TellTrainer, feedbackKey } from './TellTrainer'
+import type { FeedbackTarget } from '@/lib/trainer/feedback'
 import { Badge, Button, Card, ChargeMeter, Note, buttonSurface } from '@/components/system'
 import { Icon } from '@/components/ui/Icon'
 import Link from 'next/link'
@@ -19,6 +21,7 @@ import { GoalCard, MissedCard, ProgrammeCard } from './ProgrammeBits'
 import { PROGRAMME_COPY as P } from '@/lib/training/programme-copy'
 import { COACHING_COPY as W } from '@/lib/training/coaching-copy'
 import { body, display, eyebrow, meta, stack, strong } from './styles'
+import { emailSwitchedOn } from '@/lib/notify/switched'
 
 type Act = (a: TrainingAction) => Promise<boolean>
 
@@ -47,6 +50,10 @@ export function Week({
   const programmes = Boolean(state.coaching?.programmes)
   const [openId, setOpenId] = useState<string | null>(null)
   const [changing, setChanging] = useState(false)
+  // Feedback sent from this page, on top of what the server says is with the trainer.
+  const [told, setTold] = useState<string[]>([])
+  const waiting = new Set([...(state.feedback?.exercises ?? []), ...(state.feedback?.plan ? ['plan'] : []), ...told])
+  const onTold = (t: FeedbackTarget) => setTold((xs) => [...xs, feedbackKey(t)])
   const today = weekdayOf(new Date())
   const { done, planned } = progressOf(plan)
   const open = plan.sessions.find((s) => s.id === openId) ?? null
@@ -94,6 +101,7 @@ export function Week({
               </Link>
             )}
           </div>
+          {state.trainer && <TellTrainer trainer={state.trainer} target={{ kind: 'plan' }} about={null} waiting={waiting.has('plan')} onSent={onTold} />}
         </div>
       </Card>
 
@@ -154,7 +162,8 @@ export function Week({
       {coaching ? (
         <>
           <LiveCalendarCard url={state.calendarUrl ?? null} act={act} busy={busy} />
-          <TrainingEmailsCard plan={plan} act={act} busy={busy} />
+          {/* Training emails are switched off for now (`lib/notify/switched`): no switch for something that doesn't send. */}
+          {emailSwitchedOn('training-day') && <TrainingEmailsCard plan={plan} act={act} busy={busy} />}
         </>
       ) : (
         <div style={stack('var(--space-1)')}>
@@ -187,6 +196,8 @@ export function Week({
           trainer={state.trainer}
           tips={state.tips ?? {}}
           videos={state.videos ?? {}}
+          waitingFeedback={waiting}
+          onFeedback={onTold}
           onStart={
             coaching && onStart
               ? (id) => {
@@ -342,7 +353,6 @@ function WeekStrip({ plan, today }: { plan: TrainingPlan; today: number }) {
  */
 function PlanCheckCard({ trainer, check }: { trainer: PublicTrainer; check: PlanCheck }) {
   const checked = check.state === 'checked'
-  const ask = buttonSurface('ghost', 'sm')
   return (
     <div data-plan-check={check.state}>
       <Card padding="normal" tone={checked ? 'positive' : 'info'}>
@@ -365,11 +375,6 @@ function PlanCheckCard({ trainer, check }: { trainer: PublicTrainer; check: Plan
             <p style={{ ...body, marginTop: 'var(--space-1)' }}>
               {checked ? TRAINER_COPY.planCheckedLine(trainer.name) : TRAINER_COPY.planCheckingLine(trainer.name, trainer.replyHours)}
             </p>
-            <div style={{ marginTop: 'var(--space-2)' }}>
-              <Link href={`/myhub/trainer?about=${encodeURIComponent(TRAINER_COPY.planNoteAbout)}`} className={ask.className} style={ask.style} data-ask-plan>
-                {TRAINER_COPY.askAboutPlan(trainer.name)} →
-              </Link>
-            </div>
           </div>
         </div>
       </Card>

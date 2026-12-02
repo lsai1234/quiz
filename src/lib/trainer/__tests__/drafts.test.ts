@@ -153,19 +153,12 @@ describe('in the inbox', () => {
     expect(sent).not.toContain('/api/media/')
   })
 
-  it('starts when a member asks, while AI drafts are on', async () => {
+  it('has nothing new to draft for: general questions are closed', async () => {
     const user = await member()
     mockUser.current = user
     const asked = await memberAsk(new Request('http://x', { method: 'POST', body: JSON.stringify({ text: 'My shoulder hurts on the press. What should I do?' }) }))
-    expect(asked.status).toBe(200)
-    expect((await getDraft(user.id))?.kind).toBe('pain')
-
-    await saveTrainerProfile({ aiDrafts: false })
-    const other = await member()
-    mockUser.current = other
-    await memberAsk(new Request('http://x', { method: 'POST', body: JSON.stringify({ text: 'My knee hurts on lunges.' }) }))
-    expect(await getDraft(other.id)).toBeNull()
-    await saveTrainerProfile({ aiDrafts: true })
+    expect(asked.status).toBe(410)
+    expect(await getDraft(user.id)).toBeNull()
   })
 
   it('goes with the account', async () => {

@@ -12,8 +12,14 @@ import { recapDueToday, recapStillDue, remindersOf } from '../reminders'
 import { getTraining, saveTraining } from '../store'
 import { withLog } from '../progress'
 import type { TrainingPrefs } from '../types'
+import { setEmailsOffForTests } from '@/lib/notify/switched'
 
 process.env.NOTIFY_TEST_ALLOWLIST = '@example.com'
+
+// These prove each email works for the day it's switched back on
+// (`lib/notify/switched`); while it's off, nothing is sent (see below).
+beforeAll(() => setEmailsOffForTests([]))
+afterAll(() => setEmailsOffForTests(null))
 const DAY = 86_400_000
 const prefs: TrainingPrefs = { days: [0, 2, 4], minutes: 45, focus: 'muscle', split: 'auto', equipment: 'gym', experience: 'some', avoid: [], activities: [], trainAt: 18 * 60 }
 const links = { open: 'https://x.test/myhub/training', stop: 'https://x.test/myhub/training/emails?stop=t', base: 'https://x.test' }
@@ -62,7 +68,7 @@ describe('what they say', () => {
     const email = recapEmail(facts, 'Sam', 'Alex', links)
     expect(email.text).toContain('2 sessions done.')
     expect(email.text).toContain('Went up:')
-    expect(email.text).toContain('Ask Sam')
+    expect(email.text).toContain('Tell Sam from your plan')
 
     const none = recapEmail(recapFacts(newPlan('u', prefs, start), new Date('2026-11-09T06:00:00Z')), null, null, links)
     expect(none.text).toContain('No sessions ticked off yet. Your plan is ready when you are.')
@@ -89,6 +95,13 @@ describe('the daily job', () => {
     await saveServiceSettings({ training: true, coaching: false })
     await sweepTrainingEmails()
     expect(await mine()).toHaveLength(0)
+
+    // Training emails switched off for now (the real list): nothing either.
+    await saveServiceSettings({ training: true, coaching: true })
+    setEmailsOffForTests(null)
+    expect(await sweepTrainingEmails()).toEqual({ days: 0, recaps: 0 })
+    expect(await mine()).toHaveLength(0)
+    setEmailsOffForTests([])
 
     await saveServiceSettings({ training: true, coaching: true })
     const first = await sweepTrainingEmails()

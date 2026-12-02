@@ -19,6 +19,13 @@ import { coachingOn, trainerLive } from '@/lib/offer/settings'
  */
 export const dynamic = 'force-dynamic'
 
+/**
+ * Form checks are closed: members tell the trainer about their plan instead
+ * ("Not liking this?"). Clips already sent stay until they're deleted after
+ * 30 days. Kept switched off rather than removed, so earlier threads still play.
+ */
+const FORM_CHECKS_CLOSED = true
+
 const FORM_CHECK_SECONDS = 30
 const FORM_CHECKS_A_DAY = 3
 const busy = rateLimiter(600, 60_000)
@@ -34,6 +41,7 @@ const MESSAGES: Record<MediaError['code'], string> = {
 export async function POST(req: Request) {
   const user = await getHubUser()
   if (!user) return NextResponse.json({ error: 'Sign in' }, { status: 401 })
+  if (FORM_CHECKS_CLOSED) return NextResponse.json({ error: 'form-checks-closed' }, { status: 410 })
   if (busy()) return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
   const settings = await getOfferSettings()
   if (!trainerLive(settings) || !coachingOn(settings, 'video')) return NextResponse.json({ error: 'Not available' }, { status: 404 })

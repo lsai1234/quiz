@@ -27,8 +27,6 @@ export type TemplateId =
   | 'stack-guide'
   /** Every two weeks after an order: Amp's check-in (Option 2). */
   | 'check-in'
-  /** The email test: the copy of their stack, sent because they gave their email to see it. */
-  | 'stack-copy'
   /** A member's deal has opened in their hub (soft opt-in, with a way to stop). */
   | 'deal-open'
   /** A 6-digit code to join an order placed under another email to the account. */
@@ -81,7 +79,11 @@ export type TemplateId =
   /** Their password was changed — the notice that catches it if it wasn't them. */
   | 'password-changed'
 
-export type NotificationStatus = 'queued' | 'sent' | 'failed'
+/**
+ * `paused`: an email that's switched off for now (`emailSwitchedOn`). Never
+ * stored and never sent: the caller is told, and carries on.
+ */
+export type NotificationStatus = 'queued' | 'sent' | 'failed' | 'paused'
 
 /** A rendered email. Plain text is not optional — some clients only show it. */
 export interface RenderedEmail {

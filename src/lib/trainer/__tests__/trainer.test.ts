@@ -23,8 +23,14 @@ import { askTrainer, answerMember, askedToday, cleanText, getThread, listInbox, 
 import { viewOf } from '../server'
 import { TRAINER_COPY } from '../copy'
 import type { MemberTrainerView } from '../types'
+import { setEmailsOffForTests } from '@/lib/notify/switched'
 
 process.env.NOTIFY_TEST_ALLOWLIST = '@example.com'
+
+// These prove each email works for the day it's switched back on
+// (`lib/notify/switched`); while it's off, nothing is sent (see below).
+beforeAll(() => setEmailsOffForTests([]))
+afterAll(() => setEmailsOffForTests(null))
 
 let n = 0
 async function member(withOrder = true) {
@@ -106,7 +112,7 @@ describe('the routes', () => {
     expect((await memberAsk(post({ text: 'Hello' }))).status).toBe(404)
   })
 
-  it('a member asks; the founders see it, answer with a video; the member reads it and is emailed', async () => {
+  it('a question asked before stays for the founders to answer, with a video; the member reads it and is emailed; new questions are closed', async () => {
     await saveTrainerProfile({ name: 'Sam', role: 'Co-founder · fitness expert', replyHours: 24, dailyLimit: 3, notifyEmail: 'trainer-alerts@example.com' })
     await saveServiceSettings({ trainer: true })
     const user = await member()
@@ -115,13 +121,13 @@ describe('the routes', () => {
     expect(first).toMatchObject({ live: true, open: true, left: 3, trainer: { name: 'Sam', replyHours: 24 } })
     expect(JSON.stringify(first)).not.toMatch(/trainer-alerts/)
 
-    const asked = await memberAsk(post({ text: 'How heavy should I squat?', about: 'Barbell back squat' }))
-    expect(asked.status).toBe(200)
-    expect(((await asked.json()) as MemberTrainerView).left).toBe(2)
-    await memberAsk(post({ text: 'And how many sets?' }))
-    // One alert to the trainer for the wait, not one per question.
-    const alerts = (await listNotifications({ limit: 200 })).filter((x) => x.template === 'trainer-question' && x.email === 'trainer-alerts@example.com' && JSON.stringify(x).includes(user.id))
-    expect(alerts).toHaveLength(1)
+    // General questions are closed: the way to the trainer is feedback on the plan.
+    expect((await memberAsk(post({ text: 'How heavy should I squat?', about: 'Barbell back squat' }))).status).toBe(410)
+    // Questions from before stay, for the founders to answer.
+    const who = { id: user.id, email: user.email, firstName: 'Jo' }
+    await askTrainer(who, { text: 'How heavy should I squat?', about: 'Barbell back squat' }, 3)
+    await askTrainer(who, { text: 'And how many sets?' }, 3)
+    expect(((await (await memberGet(new Request('http://x/api/hub/trainer?peek=1'))).json()) as MemberTrainerView).left).toBe(1)
 
     const inbox = await (await inboxGet(new Request('http://x/api/portal/trainer'))).json()
     const row = inbox.inbox.find((r: { userId: string }) => r.userId === user.id)
@@ -153,14 +159,18 @@ describe('the routes', () => {
     expect((await threadMark(new Request('http://x', { method: 'PATCH', body: JSON.stringify({ waiting: true }) }), params(user.id))).status).toBe(200)
   })
 
-  it('stops at the day’s limit, and when the hub has closed', async () => {
+  it('takes feedback up to the day’s limit, and none once the hub has closed', async () => {
     await saveTrainerProfile({ name: 'Sam', dailyLimit: 1 })
-    await saveServiceSettings({ trainer: true })
-    mockUser.current = await member()
-    expect((await memberAsk(post({ text: 'One' }))).status).toBe(200)
-    expect((await memberAsk(post({ text: 'Two' }))).status).toBe(429)
+    await saveServiceSettings({ trainer: true, training: true })
+    const user = await member()
+    mockUser.current = user
+    const { saveTraining } = await import('@/lib/training/store')
+    const { newPlan } = await import('@/lib/training/edit')
+    await saveTraining({ v: 1, userId: user.id, readiness: { cleared: true, at: new Date().toISOString() }, plan: newPlan(user.id, { days: [0, 2, 4], minutes: 45, focus: 'muscle', split: 'auto', equipment: 'gym', experience: 'some', avoid: [], activities: [], trainAt: null }, new Date()) })
+    expect((await memberAsk(post({ action: 'feedback', target: { kind: 'plan' }, reasons: ['too-long'] }))).status).toBe(200)
+    expect((await memberAsk(post({ action: 'feedback', target: { kind: 'plan' }, reasons: ['too-hard'] }))).status).toBe(429)
     mockUser.current = await member(false)
-    expect((await memberAsk(post({ text: 'No order yet' }))).status).toBe(403)
+    expect((await memberAsk(post({ action: 'feedback', target: { kind: 'plan' }, reasons: ['too-long'] }))).status).toBe(403)
   })
 
   it('founders switch it on and name the trainer', async () => {
@@ -220,7 +230,9 @@ describe('coaching tools: context, ratings, honest signals, the welcome, plan ch
     await memberGet(new Request('http://x/api/hub/trainer'))
     expect(((await (await memberGet(new Request('http://x/api/hub/trainer'))).json()) as MemberTrainerView).messages.filter((m) => m.kind === 'welcome')).toHaveLength(1)
 
-    const asked = (await (await memberAsk(post({ text: 'Too heavy?', about: 'Goblet squat', context: { set: 2, of: 3, kg: 20, reps: 8 } }))).json()) as MemberTrainerView
+    // A question from before the questions closed, with its context.
+    await askTrainer({ id: user.id, email: user.email, firstName: 'Jo' }, { text: 'Too heavy?', about: 'Goblet squat', context: { set: 2, of: 3, kg: 20, reps: 8 } }, 5)
+    const asked = (await (await memberGet(new Request('http://x/api/hub/trainer'))).json()) as MemberTrainerView
     expect(asked.messages.at(-1)?.context).toMatchObject({ set: 2, kg: 20 })
     expect(asked.readByTrainer).toBe(false)
     // A founder opens it: read.
@@ -290,29 +302,13 @@ describe('video: form checks, video notes, tags, the library and sharing', () =>
     await expect(answerMember(other.id, { text: 'x', videoId: note.id, by: 'Sam' })).rejects.toEqual(new TrainerError('clip'))
   })
 
-  it('the member route takes a form check only while video is on, and uploads only into the member’s own clip', async () => {
+  it('form checks are closed: no upload, and no question carries one', async () => {
     await saveServiceSettings({ trainer: true, coaching: true, training: true, video: true })
     await saveTrainerProfile({ name: 'Sam' })
-    const user = await member()
-    mockUser.current = user
+    mockUser.current = await member()
     const { POST: media } = await import('@/app/api/hub/media/route')
-    expect((await media(post({ action: 'begin', mime: 'video/mp4', size: 4, seconds: 12 }))).status).toBe(400) // no consent
-    expect((await media(post({ action: 'begin', mime: 'video/mp4', size: 4, seconds: 45, consent: true }))).status).toBe(400) // too long
-    const begun = await (await media(post({ action: 'begin', mime: 'video/mp4', size: 4, seconds: 12, consent: true }))).json()
-    expect(begun.id).toMatch(/^m_/)
-    const someone = await clip('form-check', 'someone-else')
-    expect((await media(post({ action: 'chunk', id: someone.id, n: 0, data: 'YWJjZA==' }))).status).toBe(404)
-    expect((await media(post({ action: 'chunk', id: begun.id, n: 0, data: 'YWJjZA==' }))).status).toBe(200)
-    const done = await (await media(post({ action: 'finish', id: begun.id }))).json()
-    expect(done.until).toBeTruthy()
-    const asked = await memberAsk(post({ text: 'Form check please', videoId: begun.id }))
-    expect(asked.status).toBe(200)
-    const view = (await asked.json()) as MemberTrainerView
-    expect(view.video).toBe(true)
-    expect(view.messages.at(-1)?.video?.media).toBe(begun.id)
-
-    await saveServiceSettings({ video: false })
-    expect((await media(post({ action: 'begin', mime: 'video/mp4', size: 4, seconds: 12, consent: true }))).status).toBe(404)
+    expect((await media(post({ action: 'begin', mime: 'video/mp4', size: 4, seconds: 12, consent: true }))).status).toBe(410)
+    expect((await memberAsk(post({ text: 'Form check please', videoId: 'm_x' }))).status).toBe(410)
   })
 
   it('tags stay in the Founders Hub; sharing needs the member’s yes, and a no takes it down', async () => {
@@ -320,7 +316,7 @@ describe('video: form checks, video notes, tags, the library and sharing', () =>
     await saveTrainerProfile({ name: 'Sam' })
     const user = await member()
     mockUser.current = user
-    await memberAsk(post({ text: 'My knee hurts on squats' }))
+    await askTrainer({ id: user.id, email: user.email, firstName: 'Jo' }, { text: 'My knee hurts on squats' }, 5)
     const thread = (await getThread(user.id))!
     const q = thread.messages.at(-1)!
     expect((await threadMark(new Request('http://x', { method: 'PATCH', body: JSON.stringify({ messageId: q.id, tag: 'pain' }) }), params(user.id))).status).toBe(200)

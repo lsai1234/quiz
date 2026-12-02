@@ -8,8 +8,14 @@ import { createUser } from '@/lib/db/users'
 import { MOCK_CATALOGUE } from '@/lib/catalogue'
 import type { MemberSubscription } from '@/lib/recharge/types'
 import { saveServiceSettings } from '@/lib/offer/store'
+import { setEmailsOffForTests } from '@/lib/notify/switched'
 
 process.env.NOTIFY_TEST_ALLOWLIST = '@example.com'
+
+// These prove each email works for the day it's switched back on
+// (`lib/notify/switched`); while it's off, nothing is sent (see below).
+beforeAll(() => setEmailsOffForTests([]))
+afterAll(() => setEmailsOffForTests(null))
 
 const ids = MOCK_CATALOGUE.slice(0, 3).map((p) => p.id)
 const seed = { day: { wake: 400, bed: 1350, trainAt: 1080, trainDays: 3, trainWeekdays: [0, 2, 4], assumed: false }, goals: ['muscle'], firstName: 'alex', stackName: 'Strength Engine Stack' }
@@ -36,6 +42,25 @@ describe('every order gets a stack guide', () => {
     const sent = (await listNotifications({ limit: 50 })).filter((n) => n.template === 'stack-guide' && n.email === 'buyer@example.com')
     expect(sent).toHaveLength(1)
     expect(sent[0].rendered.html).toContain(`/api/guide/${stored!.guideToken}/image`)
+  })
+
+  it('makes the guide but emails nothing while the guide email is switched off (the real list)', async () => {
+    setEmailsOffForTests(null)
+    try {
+      const order = await createOrderFromCheckout({
+        channel: 'quiz',
+        email: 'guide-off@example.com',
+        status: 'paid',
+        lines: ids.map((productId) => ({ sku: null, productId, title: productId, quantity: 1, unitPrice: 10 })),
+        guideSeed: seed as never,
+      })
+      expect((await getOrder(order.id))?.guideToken).toMatch(/^[A-Za-z0-9_-]{24}$/)
+      expect((await listNotifications({ limit: 50 })).filter((n) => n.template === 'stack-guide' && n.email === 'guide-off@example.com')).toHaveLength(0)
+      // The receipt still goes.
+      expect((await listNotifications({ limit: 50 })).some((n) => n.template === 'order-confirmation' && n.email === 'guide-off@example.com')).toBe(true)
+    } finally {
+      setEmailsOffForTests([])
+    }
   })
 
   it('still makes the guide for a guest with no email, for the confirmation page', async () => {

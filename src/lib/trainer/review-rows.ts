@@ -4,6 +4,7 @@ import { copyRows } from '@/lib/consult/copy-rows'
 import { TRAINER_COPY } from './copy'
 import { VIDEO_COPY } from './video-copy'
 import { DRAFT_COPY } from './draft-copy'
+import { FEEDBACK_COPY } from './feedback-copy'
 
 export function trainerCopyRows(): ReviewRow[] {
   return copyRows(
@@ -84,5 +85,43 @@ export function draftCopyRows(): ReviewRow[] {
       fromSaved: ['Squat depth'],
       fromLibrary: ['How deep should I squat?'],
     },
+  )
+}
+
+export function feedbackCopyRows(): ReviewRow[] {
+  return copyRows(
+    'Plan feedback wording ("Not liking this? Tell [Name]")',
+    'My Hub (each exercise, the plan, a workout, /myhub/trainer) and the Founders Hub inbox where a change is approved. "[Name]" stands for the name set in Settings',
+    FEEDBACK_COPY,
+    {
+      tellExercise: ['[Name]'],
+      tellPlan: ['[Name]'],
+      tellPlanLine: ['[Name]'],
+      titleExercise: ['Barbell back squat'],
+      intro: ['[Name]'],
+      send: ['[Name]'],
+      tooLong: [1000],
+      sentTitle: ['[Name]'],
+      sentBody: ['[Name]', 24],
+      withTrainer: ['[Name]'],
+      withTrainerLine: ['[Name]'],
+      updatedBy: ['[Name]'],
+      keptBy: ['[Name]'],
+      howBody: ['[Name]'],
+      realLine: ['[Name]'],
+      lineSwap: ['Barbell back squat', 'Goblet squat'],
+      lineSets: ['Barbell back squat', 4, 3],
+      lineReps: ['Barbell back squat', '8–10', '6–8'],
+      lineMinutes: [45, 30],
+      lineDays: ['Mon, Wed, Fri', 'Mon, Thu'],
+      noteChanged: [['barbell back squat: 4 sets to 3']],
+      logText: [['barbell back squat: 4 sets to 3']],
+      afterFeedback: ['Too hard'],
+      suggestionFrom: ['ai'],
+      said: ['Alex'],
+      modeChangeSub: [true],
+      noteHint: ['[Name]'],
+    },
+    { medical: 'Under the feedback form', hurtsNote: 'Shown when they pick "It hurts"', notePain: 'Added to the suggested note when they say it hurts' },
   )
 }

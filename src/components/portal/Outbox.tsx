@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Notification } from '@/lib/notify/types'
-import { Badge, Button, Card, Input, Select, Tabs } from '@/components/system'
+import { Badge, Button, Card, Input, Note, Select, Tabs } from '@/components/system'
+import { EMAILS_OFF_WORDS } from '@/lib/notify/switched'
 
 
 const TEMPLATE_LABEL: Record<string, string> = {
@@ -364,6 +365,9 @@ export function Outbox() {
             {note}
           </p>
         )}
+        <div className="mt-3" data-emails-off>
+          <Note tone="neutral" icon="info">{EMAILS_OFF_WORDS}</Note>
+        </div>
       </div>
 
       {/* ── Nothing can send yet, but Workspace is right there ── */}

@@ -39,7 +39,7 @@ describe('the asked group', () => {
   it('asks for an email first, and shows nothing of the stack', () => {
     inGroup('asked')
     render(<Act4Reveal reducedMotion />)
-    expect(screen.getByRole('heading', { name: 'Where should we send it?' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Pop your email in to see it' })).toBeInTheDocument()
     expect(screen.queryByTestId('stack')).toBeNull()
     // News and offers is its own box, unticked.
     expect(screen.getByRole('checkbox')).not.toBeChecked()

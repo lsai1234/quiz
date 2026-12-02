@@ -1,5 +1,6 @@
 /**
- * The copy of their stack, sent when someone gives their email at the gate:
+ * Switched off for now and not sent (the gate no longer promises it). The
+ * copy of their stack, sent when someone gave their email at the gate:
  * the product names, and a link back to their stack. Product names only, no
  * reasons or claims, and nothing to sell them on top.
  */

@@ -79,7 +79,8 @@ const PICK_SYSTEM = [
   'Return only the JSON asked for.',
 ].join(' ')
 
-async function call(subject: 'question', body: Record<string, unknown>, create?: CreateFn): Promise<unknown | null> {
+/** One structured call for the trainer's drafts: parsed JSON, or null (and logged either way). */
+export async function call(subject: 'question' | 'feedback', body: Record<string, unknown>, create?: CreateFn): Promise<unknown | null> {
   const apiKey = process.env.OPENAI_API_KEY
   if (!apiKey && !create) {
     void recordAi({ at: Date.now(), route: 'trainer-draft', subject, model: DRAFT_MODEL, ms: 0, outcome: 'unavailable' })

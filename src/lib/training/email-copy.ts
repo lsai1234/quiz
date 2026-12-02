@@ -39,7 +39,7 @@ export const TRAINING_EMAIL_COPY = {
   recapHeaviest: (exercise: string, line: string) => `Your heaviest lift: ${exercise}, ${line}.`,
   recapChecked: (name: string) => `${name} has checked your plan.`,
   recapChecking: (name: string) => `${name} is checking your plan.`,
-  recapAsk: (name: string) => `Anything felt off? Ask ${name} from your hub.`,
+  recapAsk: (name: string) => `Anything felt off? Tell ${name} from your plan in your hub.`,
   recapNext: (title: string, day: string) => `Next: ${title} on ${day}.`,
   recapNextAt: (title: string, day: string, time: string) => `Next: ${title} on ${day} at ${time}.`,
   recapCta: 'Open my plan',

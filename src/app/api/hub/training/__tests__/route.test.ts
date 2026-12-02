@@ -15,8 +15,14 @@ import { getTraining } from '@/lib/training/store'
 import { deleteAccount, exportAccount } from '@/lib/db/erasure'
 import type { TrainingState } from '@/lib/training/state'
 import { GET as calendarFeed } from '@/app/api/training/calendar/[token]/route'
+import { setEmailsOffForTests } from '@/lib/notify/switched'
 
 process.env.NOTIFY_TEST_ALLOWLIST = '@example.com'
+
+// These prove each email works for the day it's switched back on
+// (`lib/notify/switched`); while it's off, nothing is sent (see below).
+beforeAll(() => setEmailsOffForTests([]))
+afterAll(() => setEmailsOffForTests(null))
 delete process.env.OPENAI_API_KEY
 
 const post = (body: unknown) => POST(new Request('http://x/api/hub/training', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }))

@@ -91,7 +91,7 @@ export const HUB_PREVIEW_COPY = {
   cardTitle: 'Your member hub',
   cardDays: '90 days',
   cardSub: 'Comes with your box, one-off or monthly. Sign in with the email you order with, and any order adds 90 days.',
-  cardTrainer: (name: string) => `Ask ${name}`,
+  cardTrainer: (name: string) => `Changes checked by ${name}`,
   cardTrainerLine: 'A real fitness expert, not a bot',
   cardTraining: 'Your training plan',
   cardTrainingLine: 'A week built from your answers',

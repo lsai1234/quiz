@@ -27,7 +27,6 @@ export function StackEmailGate({ onDone }: { onDone: () => void }) {
   const inputId = useId()
   const errorId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
-  const blueprint = useQuizStore((s) => s.stackBlueprint)
   const consult = useQuizStore((s) => s.consultExclusions !== null)
   const { arm } = useQuizArmState()
 
@@ -51,7 +50,6 @@ export function StackEmailGate({ onDone }: { onDone: () => void }) {
           marketingOptIn: marketing,
           quiz: consult ? 'consult' : arm === 'v2' ? 'v2' : 'quiz',
           sessionId: getSessionId(),
-          productIds: (blueprint?.slots ?? []).map((s) => s.selectedProductId).filter(Boolean),
         }),
       })
       if (r.status === 400) {

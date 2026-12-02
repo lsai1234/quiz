@@ -34,7 +34,7 @@ export const VIDEO_COPY = {
   aboutLink: (name: string) => `About ${name}`,
   aboutReply: (hours: number) => `Answers within ${hours} hours`,
   aboutChecks: 'Checks every new and rebuilt training plan',
-  aboutAsk: (name: string) => `Ask ${name} a question`,
+  aboutAsk: (name: string) => `Tell ${name} from your plan`,
   aboutBack: 'Back to your questions',
   aboutRealPerson: 'Every answer is written by them, never by AI.',
 

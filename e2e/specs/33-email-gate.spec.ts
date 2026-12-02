@@ -36,7 +36,7 @@ test.describe('the email test', () => {
 
     const gate = page.locator('[data-stack-email-gate]')
     await expect(gate).toBeVisible({ timeout: 45_000 })
-    await expect(page.getByRole('heading', { name: 'Where should we send it?' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Pop your email in to see it' })).toBeVisible()
     await expect(page.locator('[data-box]')).toHaveCount(0)
     // News and offers: unticked.
     await expect(gate.getByRole('checkbox')).not.toBeChecked()

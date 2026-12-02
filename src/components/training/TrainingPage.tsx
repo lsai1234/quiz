@@ -172,6 +172,7 @@ export function TrainingPage() {
             send={send}
             onClose={() => setWorkoutId(null)}
             programmes={Boolean(state.coaching?.programmes)}
+            waitingFeedback={state.feedback?.exercises ?? []}
           />
         ) : null
       })()}

@@ -10,8 +10,14 @@ import { listNotifications } from '@/lib/notify/outbox'
 import { saveServiceSettings } from '@/lib/offer/store'
 import { MOCK_CATALOGUE } from '@/lib/catalogue'
 import { POST } from '@/app/api/checkin/[token]/route'
+import { setEmailsOffForTests } from '@/lib/notify/switched'
 
 process.env.NOTIFY_TEST_ALLOWLIST = '@example.com'
+
+// These prove each email works for the day it's switched back on
+// (`lib/notify/switched`); while it's off, nothing is sent (see below).
+beforeAll(() => setEmailsOffForTests([]))
+afterAll(() => setEmailsOffForTests(null))
 
 const products = [
   { id: 'a', short: 'Creatine', trainingDays: false },
@@ -71,6 +77,11 @@ describe('Amp’s check-ins: about the box, never the body', () => {
     expect(record?.nextDue).toBe('2026-11-18')
 
     expect((await sweepCheckIns(new Date('2026-11-10T07:00:00Z'))).sent).toBe(0)
+    // Check-in emails switched off for now (the real list): none goes, and the box's check-in isn't used up.
+    setEmailsOffForTests(null)
+    expect((await sweepCheckIns(new Date('2026-11-18T07:00:00Z'))).sent).toBe(0)
+    expect((await getCheckIns(t))?.nextDue).toBe('2026-11-18')
+    setEmailsOffForTests([])
     expect((await sweepCheckIns(new Date('2026-11-18T07:00:00Z'))).sent).toBeGreaterThanOrEqual(1)
     expect((await getCheckIns(t))?.nextDue).toBe('2026-12-02')
     // Same day again: nothing new for this box.

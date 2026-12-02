@@ -9,6 +9,8 @@ import { kvDelete, kvGet, kvListPrefix, kvSet } from '@/lib/db/kv'
 import { cleanTutorialUrl } from '@/lib/training/tutorials'
 import { MEMBER_MAX, TRAINER_MAX } from './copy'
 import { TRIAGE_TAGS, type InboxRow, type MessageContext, type TriageTag, type TrainerMessage, type TrainerThread, type TrainerVideo } from './types'
+import { FEEDBACK_COPY } from './feedback-copy'
+import { aboutOf, type FeedbackReason, type FeedbackTarget, type PlanFeedback } from './feedback'
 
 const PREFIX = 'trainer-thread:'
 const key = (userId: string) => PREFIX + userId
@@ -117,6 +119,82 @@ export async function askTrainer(
   return { thread: await save(thread), message }
 }
 
+/**
+ * "Not liking this?": a member's feedback on an exercise or their plan, the
+ * only way to reach the trainer now. Throws `TrainerError` for nothing said
+ * (no reason, no words), a long comment, or past today's limit.
+ */
+export async function sendFeedback(
+  who: { id: string; email: string; firstName: string | null },
+  input: { target: FeedbackTarget; reasons: FeedbackReason[]; comment?: unknown },
+  dailyLimit: number,
+  now = new Date(),
+): Promise<{ thread: TrainerThread; message: TrainerMessage }> {
+  const comment = cleanText(input.comment)
+  if (!comment && !input.reasons.length) throw new TrainerError('empty')
+  if (comment.length > MEMBER_MAX) throw new TrainerError('too-long')
+  const had = await getThread(who.id)
+  if (askedToday(had, now) >= dailyLimit) throw new TrainerError('limit')
+  const at = now.toISOString()
+  const words = input.reasons.map((r) => FEEDBACK_COPY.reasons[r]).join(', ')
+  const feedback: PlanFeedback = { target: input.target, reasons: input.reasons, comment: comment || null, state: 'waiting' }
+  const message: TrainerMessage = { id: id(), from: 'member', text: comment || words, at, about: aboutOf(input.target), video: null, kind: 'feedback', feedback }
+  const thread: TrainerThread = had ?? { v: 1, userId: who.id, email: who.email, firstName: who.firstName, messages: [], waiting: false, lastAt: at, memberReadAt: null, trainerReadAt: null }
+  thread.email = who.email
+  thread.firstName = who.firstName ?? thread.firstName
+  thread.messages.push(message)
+  thread.waiting = true
+  thread.lastAt = at
+  thread.memberReadAt = at
+  return { thread: await save(thread), message }
+}
+
+/**
+ * The founders' answer to feedback: the plan changed (approved or amended),
+ * or kept as it was, with a note under the trainer's name. Null when there's
+ * no such feedback still waiting.
+ */
+export async function resolveFeedback(
+  userId: string,
+  messageId: string,
+  input: { state: 'changed' | 'kept'; text: unknown; by: string },
+  now = new Date(),
+): Promise<{ thread: TrainerThread; message: TrainerMessage } | null> {
+  const thread = await getThread(userId)
+  const asked = thread?.messages.find((m) => m.id === messageId && m.from === 'member' && m.feedback?.state === 'waiting')
+  if (!thread || !asked?.feedback) return null
+  const text = cleanText(input.text)
+  if (!text) throw new TrainerError('empty')
+  if (text.length > TRAINER_MAX) throw new TrainerError('too-long')
+  const at = now.toISOString()
+  asked.feedback = { ...asked.feedback, state: input.state }
+  const message: TrainerMessage = {
+    id: id(),
+    from: 'trainer',
+    text,
+    at,
+    about: asked.about,
+    video: null,
+    by: input.by.slice(0, 120),
+    ...(input.state === 'changed' ? { kind: 'change' as const } : {}),
+    answers: messageId,
+  }
+  thread.messages.push(message)
+  thread.waiting = thread.messages.some((m) => m.feedback?.state === 'waiting')
+  thread.lastAt = at
+  thread.trainerReadAt = at
+  return { thread: await save(thread), message }
+}
+
+/** Feedback still with the trainer: on which exercises, and on the plan as a whole. */
+export function waitingFeedback(t: TrainerThread | null): { exercises: string[]; plan: boolean } {
+  const open = (t?.messages ?? []).filter((m) => m.feedback?.state === 'waiting').map((m) => m.feedback!.target)
+  return {
+    exercises: open.flatMap((x) => (x.kind === 'exercise' ? [`${x.sessionId}:${x.exerciseId}`] : [])),
+    plan: open.some((x) => x.kind === 'plan'),
+  }
+}
+
 /** A founder's answer. Throws `TrainerError` for an empty or long one, or a video link we wouldn't show. */
 export async function answerMember(
   userId: string,
@@ -196,6 +274,7 @@ export async function listInbox(limit = 500, which: 'real' | 'samples' = 'real')
         preview: last.text.slice(0, 140),
         messages: t.messages.length,
         unread: t.messages.some((m) => m.from === 'member' && Date.parse(m.at) > seen),
+        feedback: t.messages.some((m) => m.feedback?.state === 'waiting'),
       }
     })
   return rows.sort((a, b) => {
