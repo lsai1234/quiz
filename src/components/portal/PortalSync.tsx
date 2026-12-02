@@ -6,6 +6,7 @@ import { setPricingOverrides } from '@/lib/stack-blueprint/pricing'
 import { PRICING_SYNCED_EVENT } from '@/lib/pricing/sync-event'
 import { setQuizArm } from '@/lib/experiments/client'
 import { isConsultVersion, isHeroOffer } from '@/lib/experiments/consult'
+import { parseEmailGateGroup } from '@/lib/experiments/email-gate'
 import { setMetaPixelId } from '@/lib/analytics/meta-pixel'
 import type { QuizArm, QuizExperimentConfig } from '@/lib/experiments/assignment'
 
@@ -33,6 +34,7 @@ export function PortalSync() {
         heroOffer?: unknown
         consultAi?: unknown
         consultVersion?: unknown
+        emailGate?: unknown
         metaPixelId?: string | null
       }) => {
         setMetaPixelId(typeof data.metaPixelId === 'string' ? data.metaPixelId : null)
@@ -49,6 +51,7 @@ export function PortalSync() {
             ...(isHeroOffer(data.heroOffer) ? { heroOffer: data.heroOffer } : {}),
             ...(typeof data.consultAi === 'boolean' ? { consultAi: data.consultAi } : {}),
             ...(isConsultVersion(data.consultVersion) ? { consultVersion: data.consultVersion } : {}),
+            emailGate: parseEmailGateGroup(data.emailGate),
           })
         }
       })

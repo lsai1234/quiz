@@ -1,10 +1,11 @@
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import {
-  getConsultRollout, getDataSourceSetting, getLiveMetaPixelId, getPortalPricingOverrides, getQuizExperiment,
+  getConsultRollout, getDataSourceSetting, getEmailGate, getLiveMetaPixelId, getPortalPricingOverrides, getQuizExperiment,
   syncPortalRuntime,
 } from '@/lib/portal/store'
 import { CONSULT_ARM_COOKIE, heroOfferFor, parseConsultArm } from '@/lib/experiments/consult'
+import { EMAIL_GATE_COOKIE, emailGateGroup, parseEmailGateGroup } from '@/lib/experiments/email-gate'
 import { getPaymentSource } from '@/lib/payments'
 import { armFor, parseArm, parseBucket, ARM_COOKIE, BUCKET_COOKIE } from '@/lib/experiments/assignment'
 
@@ -14,7 +15,7 @@ export const dynamic = 'force-dynamic'
 
 export async function GET() {
   await syncPortalRuntime()
-  const [jar, experiment, consultRollout] = await Promise.all([cookies(), getQuizExperiment(), getConsultRollout()])
+  const [jar, experiment, consultRollout, emailGate] = await Promise.all([cookies(), getQuizExperiment(), getConsultRollout(), getEmailGate()])
 
   /**
    * Which quiz this visitor gets.
@@ -66,6 +67,15 @@ export async function GET() {
     consultAi: consultRollout.ai,
     /** Which consult a fresh one starts as: classic, or pattern-led. */
     consultVersion: consultRollout.version,
+    /**
+     * The email test: 'asked' (email before the stack), 'open' (straight to
+     * it), or null while the test is off. Only the group, never the share.
+     */
+    emailGate: emailGateGroup(
+      parseBucket(jar.get(BUCKET_COOKIE)?.value),
+      emailGate,
+      parseEmailGateGroup(jar.get(EMAIL_GATE_COOKIE)?.value),
+    ),
     /**
      * The Meta Pixel to load, or null. Not a secret — a Pixel id is in the page
      * source of every site that runs one. The browser still loads nothing until

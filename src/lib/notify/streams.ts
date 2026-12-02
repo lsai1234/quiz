@@ -84,6 +84,7 @@ const STREAM_FOR_TEMPLATE: Record<TemplateId, MailStream> = {
   'order-confirmation': 'orders',
   'stack-guide': 'orders',
   'check-in': 'orders',
+  'stack-copy': 'orders',
   'deal-open': 'orders',
   'order-link-code': 'account',
   'trainer-reply': 'orders',

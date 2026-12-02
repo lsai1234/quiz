@@ -231,6 +231,13 @@ export async function deleteAccount(userId: string): Promise<DeletionResult> {
   const { deleteCheckInsFor } = await import('@/lib/checkin/store')
   if ((await deleteCheckInsFor(userId)) > 0) deleted.push('check-ins (answers and address)')
 
+  // The email test: an address they gave to see a stack, kept by address (no account then).
+  const account = await db.get<{ email: string | null }>('SELECT email FROM users WHERE id = ?', [userId])
+  if (account?.email) {
+    await (await import('@/lib/stack-emails/store')).eraseStackEmails(account.email)
+    deleted.push('emails given to see a stack')
+  }
+
   // The training plan, its setup and the readiness record; its live calendar
   // address and its training emails' stop link go with it.
   const { deleteTraining, getTraining } = await import('@/lib/training/store')

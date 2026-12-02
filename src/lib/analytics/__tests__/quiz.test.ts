@@ -80,6 +80,8 @@ describe('funnel', () => {
     funnel.deepDiveAccept()
     funnel.complete({ track: null, goalCount: 1, budget: null, msTotal: 1 })
     funnel.abandon({ lastStepId: 'diet', index: 3, msTotal: 1 })
+    funnel.stackGate('asked')
+    funnel.stackEmail()
     funnel.revealView({ slotCount: 3, oneOff: 40, sub: 30, plan: 'oneoff' })
     funnel.stackSwap({ slotId: 's', to: 'p' })
     funnel.stackAdd({ productId: 'p' })

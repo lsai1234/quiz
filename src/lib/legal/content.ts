@@ -396,6 +396,8 @@ export const RETENTION = {
   abandonedAccountDays: 90,
   /** A form-check clip a member sends the trainer (`lib/media/store`). */
   formCheckDays: 30,
+  /** An email address given to see a stack, before ordering (`lib/stack-emails`). */
+  stackEmailDays: 365,
 } as const
 
 export function getPrivacyDocument(entity = LEGAL_ENTITY): LegalDocument {
@@ -422,6 +424,7 @@ export function getPrivacyDocument(entity = LEGAL_ENTITY): LegalDocument {
         body: [
           'From the quiz: your goals, your training and diet, your daily routine, your age band, sex and weight band, your first name if you give it, and what supplements you already take. Answering is how the plan gets built.',
           'From the safety screen: whether you are pregnant or breastfeeding, whether you take prescription medication, and whether you have a shellfish allergy. This is health information and we treat it differently from everything else — see the next section.',
+          `If we ask for your email to show you your stack: your email address, which quiz you took, and whether you ticked the box for news and offers. We use it to send you a copy of your stack, and news and offers only if you ticked the box. We keep it for ${RETENTION.stackEmailDays / 365 === 1 ? 'a year' : `${RETENTION.stackEmailDays} days`}, and it goes if you delete your account.`,
           'When you subscribe: your email address, your delivery address and phone number, and your payment details. Payment card details go straight to Stripe and never reach our systems.',
           'While you are a member: your plan and how you change it, your order history, the emails we have sent you, and any check-ins you write.',
           'If you use the training plan in your member hub: its setup, the sessions you tick off, the weights you log and how they felt, and any questions you send our trainer with their answers. If you say yes to sharing an answer, the question and answer can be shown on our site without your name, and they come down if you change your mind.',

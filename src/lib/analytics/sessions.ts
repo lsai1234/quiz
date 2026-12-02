@@ -48,6 +48,12 @@ export interface SessionRow {
   basket_at: string | null
   checkout_at: string | null
   purchase_at: string | null
+  /** The email test: 'asked' or 'open', when the test was on for this visit. Absent on rows from before it. */
+  email_gate?: string | null
+  /** When the visit reached the point its stack would show (both groups). */
+  gate_at?: string | null
+  /** When it gave an email to see its stack. */
+  email_at?: string | null
   purchase_pence: number | null
   subscribed: number | null
   quiz_ms: number | null
@@ -94,6 +100,10 @@ const MERGE: Record<keyof SessionPatch, Merge> = {
   basket_at: 'min',
   checkout_at: 'min',
   purchase_at: 'min',
+  // The email test: the group a visit was in, and when it reached the gate and gave an email.
+  email_gate: 'first',
+  gate_at: 'min',
+  email_at: 'min',
   // Two orders in one visit are two orders' worth of money.
   purchase_pence: 'sum',
   subscribed: 'max',
@@ -206,6 +216,13 @@ export function patchFromEvent(input: {
       break
     case 'stack_reveal_view':
       patch.results_at = at
+      break
+    case 'stack_gate':
+      patch.email_gate = props.group === 'asked' || props.group === 'open' ? props.group : null
+      patch.gate_at = at
+      break
+    case 'stack_email':
+      patch.email_at = at
       break
     case 'add_to_basket':
       patch.basket_at = at

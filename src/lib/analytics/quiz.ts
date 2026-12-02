@@ -95,6 +95,16 @@ export const funnel = {
     track('quiz_abandon', { lastStepId: p.lastStepId, index: p.index, msTotal: p.msTotal })
   },
 
+  // ── The email test (`lib/experiments/email-gate.ts`) ──
+  /** The point the stack would show was reached, in either group. */
+  stackGate(group: 'asked' | 'open') {
+    track('stack_gate', { group })
+  },
+  /** An email was given to see the stack. */
+  stackEmail() {
+    track('stack_email')
+  },
+
   // ── Reveal / built-bundle screen ──
   revealView(p: { slotCount: number; oneOff: number; sub: number; plan: string }) {
     track('stack_reveal_view', { slotCount: p.slotCount, oneOff: p.oneOff, sub: p.sub, plan: p.plan })

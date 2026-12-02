@@ -17,6 +17,7 @@ import { useSyncExternalStore } from 'react'
 import type { QuizArm, QuizExperimentConfig } from './assignment'
 import { DEFAULT_QUIZ_EXPERIMENT } from './assignment'
 import type { ConsultVersion, HeroOffer } from './consult'
+import type { EmailGateGroup } from './email-gate'
 
 interface ArmState {
   arm: QuizArm
@@ -31,6 +32,8 @@ interface ArmState {
   consultAi: boolean
   /** Which consult a fresh one starts as. Classic until the server says otherwise. */
   consultVersion: ConsultVersion
+  /** The email test: 'asked' (email before the stack), 'open', or null while it's off. Off until the server says otherwise. */
+  emailGate: EmailGateGroup | null
 }
 
 let state: ArmState = {
@@ -41,6 +44,7 @@ let state: ArmState = {
   heroOffer: 'quiz-only',
   consultAi: false,
   consultVersion: 'classic',
+  emailGate: null,
 }
 
 const listeners = new Set<() => void>()
@@ -77,6 +81,7 @@ const SERVER_SNAPSHOT: ArmState = {
   heroOffer: 'quiz-only',
   consultAi: false,
   consultVersion: 'classic',
+  emailGate: null,
 }
 
 export function useQuizArmState(): ArmState {

@@ -1,4 +1,5 @@
 import { CONSULT_ARM_COOKIE, parseConsultArm } from '@/lib/experiments/consult'
+import { EMAIL_GATE_COOKIE, parseEmailGateGroup } from '@/lib/experiments/email-gate'
 import { NextResponse, type NextRequest } from 'next/server'
 import {
   ARM_COOKIE, BUCKET_COOKIE, mintBucket, parseArm, parseBucket,
@@ -56,7 +57,7 @@ const PLAUSIBLE = /^[A-Za-z0-9-]{2,32}$/
  * to `/quiz` with everything they carried; a plain `/` is the shop. A code on
  * a shop link is `/shop?ref=…`, which stays in the shop.
  */
-const QUIZ_PARAMS = ['ref', 'then', 'test', 'quizArm', 'consultArm', 'person', 'track']
+const QUIZ_PARAMS = ['ref', 'then', 'test', 'quizArm', 'consultArm', 'emailGate', 'person', 'track']
 
 export function proxy(req: NextRequest) {
   const toQuiz = req.nextUrl.pathname === '/' && QUIZ_PARAMS.some((k) => req.nextUrl.searchParams.has(k))
@@ -101,6 +102,18 @@ export function proxy(req: NextRequest) {
   const consultPinned = parseConsultArm(req.nextUrl.searchParams.get('consultArm'))
   if (consultPinned) {
     response.cookies.set(CONSULT_ARM_COOKIE, consultPinned, {
+      maxAge: NINETY_DAYS_SECONDS,
+      path: '/',
+      sameSite: 'lax',
+      httpOnly: false,
+    })
+  }
+
+  // `?emailGate=asked|open` pins a group in the email test, for QA and founder
+  // review. No effect while the test is off.
+  const gatePinned = parseEmailGateGroup(req.nextUrl.searchParams.get('emailGate'))
+  if (gatePinned) {
+    response.cookies.set(EMAIL_GATE_COOKIE, gatePinned, {
       maxAge: NINETY_DAYS_SECONDS,
       path: '/',
       sameSite: 'lax',

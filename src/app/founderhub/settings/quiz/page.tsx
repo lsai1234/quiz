@@ -1,5 +1,6 @@
 import { QuizExperimentSettings } from '@/components/portal/QuizExperimentSettings'
 import { ConsultRolloutSettings } from '@/components/portal/ConsultRolloutSettings'
+import { EmailGateSettings } from '@/components/portal/EmailGateSettings'
 import { SettingsDetail, sectionBySlug } from '@/components/portal/SettingsNav'
 
 const SECTION = sectionBySlug('quiz')!
@@ -23,6 +24,7 @@ export default function QuizExperimentSettingsPage() {
         </p>
         <div style={{ display: 'grid', gap: 'var(--space-6)' }}>
           <ConsultRolloutSettings />
+          <EmailGateSettings />
           <QuizExperimentSettings />
         </div>
       </section>

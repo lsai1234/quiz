@@ -203,6 +203,9 @@ export async function runDailyJob(dryRun = false): Promise<DailyRunResult> {
     console.error('[daily] check-in sweep failed:', err)
   }
 
+  // The email test: an address given to see a stack is kept a year. Never throws.
+  await (await import('@/lib/stack-emails/store')).purgeStackEmails()
+
   // Member deals that opened today: one email each, to anyone who hasn't
   // stopped them. Never allowed to fail the rest of the job.
   let dealEmails = { sent: 0 }

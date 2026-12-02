@@ -15,6 +15,7 @@
  */
 
 import { DEFAULT_CONSULT_ROLLOUT, normaliseConsultRollout, type ConsultRollout } from '@/lib/experiments/consult'
+import { DEFAULT_EMAIL_GATE, normaliseEmailGate, type EmailGateSettings } from '@/lib/experiments/email-gate'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
 import type { DataSourceMode } from '@/lib/data-source'
 import { getDataSourceMode, setDataSourceOverride } from '@/lib/data-source'
@@ -89,6 +90,8 @@ interface PersistedSettings {
    *  `lib/experiments/assignment.ts`. Absent = off, everyone gets v1. */
   quizExperiment?: QuizExperimentConfig
   consultRollout?: ConsultRollout
+  /** The email test: a share of visitors asked for their email before their stack. See `lib/experiments/email-gate.ts`. Absent = off. */
+  emailGate?: EmailGateSettings
   /** The Meta (Facebook/Instagram) Pixel. See `lib/analytics/meta-pixel.ts`. */
   metaPixel?: MetaPixelSettings
 }
@@ -290,6 +293,16 @@ export async function getConsultRollout(): Promise<ConsultRollout> {
 }
 export async function setConsultRollout(rollout: ConsultRollout): Promise<void> {
   await saveSettings({ consultRollout: normaliseConsultRollout(rollout) })
+}
+
+// ── The email test ──
+// Off unless a founder switches it on. Normalised both ways, like the rollout.
+export async function getEmailGate(): Promise<EmailGateSettings> {
+  const settings = await loadSettings()
+  return normaliseEmailGate(settings.emailGate ?? DEFAULT_EMAIL_GATE)
+}
+export async function setEmailGate(gate: EmailGateSettings): Promise<void> {
+  await saveSettings({ emailGate: normaliseEmailGate(gate) })
 }
 
 // ── Supplier (PowerBody) ──

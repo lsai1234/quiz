@@ -27,6 +27,8 @@ export type TemplateId =
   | 'stack-guide'
   /** Every two weeks after an order: Amp's check-in (Option 2). */
   | 'check-in'
+  /** The email test: the copy of their stack, sent because they gave their email to see it. */
+  | 'stack-copy'
   /** A member's deal has opened in their hub (soft opt-in, with a way to stop). */
   | 'deal-open'
   /** A 6-digit code to join an order placed under another email to the account. */

@@ -1,7 +1,13 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
 import { StackReviewPage } from '@/components/stack-review/StackReviewPage'
 import { SceneRail, SCENE_RAIL_RESERVE } from '@/components/stack-review/SceneRail'
+import { StackEmailGate } from '@/components/stack-review/StackEmailGate'
+import { getQuizArmState } from '@/lib/experiments/client'
+import type { EmailGateGroup } from '@/lib/experiments/email-gate'
+import { emailGiven } from '@/lib/stack-emails/client'
+import { funnel } from '@/lib/analytics/quiz'
 
 interface Props {
   reducedMotion: boolean
@@ -15,8 +21,32 @@ interface Props {
  * included, because the You scene lists the stack on screen (the depth chosen,
  * swaps and add-ons included) and that is worked out there. Nothing here waits
  * for an AI identity any more: the page renders whenever there is a stack.
+ *
+ * The email test (`lib/experiments/email-gate.ts`) sits in front of it: a
+ * visitor in the asked group gives their email first, and the page mounts only
+ * once they're through, so "saw their stack" means they did. The group is
+ * decided once, when the results first appear. A visit whose group isn't known
+ * yet then (only a reload straight onto the results, before the config has
+ * answered) sees its stack straight away and is left out of the test, rather
+ * than wait, or be shown a stack that's then taken away.
  */
 export function Act4Reveal({ reducedMotion }: Props) {
+  const [group] = useState<EmailGateGroup | null>(() => {
+    const arm = getQuizArmState()
+    return arm.resolved ? arm.emailGate : null
+  })
+  const [given, setGiven] = useState(() => (typeof window === 'undefined' ? false : emailGiven()))
+
+  // The point the stack would show, in either group: once a visit.
+  const logged = useRef(false)
+  useEffect(() => {
+    if (logged.current || !group) return
+    logged.current = true
+    funnel.stackGate(group)
+  }, [group])
+
+  const asked = group === 'asked' && !given
+
   return (
     /*
       The top padding is the space the You · Stack · Plan bar takes, so the
@@ -27,11 +57,17 @@ export function Act4Reveal({ reducedMotion }: Props) {
     <div
       data-reveal-shell
       className="bg-[#F5F5F0] min-h-screen"
-      style={{ paddingTop: SCENE_RAIL_RESERVE }}
+      style={{ paddingTop: asked ? undefined : SCENE_RAIL_RESERVE }}
     >
-      {/* Pinned wayfinding: You · Stack · Plan */}
-      <SceneRail />
-      <StackReviewPage reducedMotion={reducedMotion} />
+      {asked ? (
+        <StackEmailGate onDone={() => setGiven(true)} />
+      ) : (
+        <>
+          {/* Pinned wayfinding: You · Stack · Plan */}
+          <SceneRail />
+          <StackReviewPage reducedMotion={reducedMotion} />
+        </>
+      )}
     </div>
   )
 }

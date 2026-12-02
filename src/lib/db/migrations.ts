@@ -916,6 +916,32 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE competition_entries ADD COLUMN follow_entries INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE competition_entries ADD COLUMN followed_at TEXT;
   `,
+
+  // v28 — the email test: a share of visitors give their email before their
+  // stack shows (`lib/experiments/email-gate.ts`).
+  //
+  // `stack_emails` is one row per address given: where it came from (which
+  // quiz, which visit, so the hub can join it to the visit's funnel), whether
+  // they ticked news and offers, and when. Kept a year (`lib/stack-emails`),
+  // and gone with the account on erasure.
+  //
+  // The visit gets the test's own columns: its group, when it reached the
+  // point the stack would show (both groups), and when it gave an email.
+  `
+  CREATE TABLE stack_emails (
+    id               TEXT PRIMARY KEY,
+    email            TEXT NOT NULL,
+    session_id       TEXT,
+    quiz             TEXT NOT NULL,
+    marketing_opt_in INTEGER NOT NULL DEFAULT 0,
+    created_at       TEXT NOT NULL
+  );
+  CREATE INDEX stack_emails_email ON stack_emails(email);
+  CREATE INDEX stack_emails_created ON stack_emails(created_at);
+  ALTER TABLE analytics_sessions ADD COLUMN email_gate TEXT;
+  ALTER TABLE analytics_sessions ADD COLUMN gate_at TEXT;
+  ALTER TABLE analytics_sessions ADD COLUMN email_at TEXT;
+  `,
 ]
 
 /**

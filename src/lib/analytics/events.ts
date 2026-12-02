@@ -129,6 +129,9 @@ export const QUIZ_EVENTS = [
   'quiz_complete',
   'quiz_abandon',
   'stack_reveal_view',
+  /** The email test: the point the stack would show was reached ({ group: 'asked' | 'open' }), and an email given to see it. */
+  'stack_gate',
+  'stack_email',
   'stack_swap',
   'stack_add',
   'stack_remove',
