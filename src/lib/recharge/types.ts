@@ -1,6 +1,6 @@
 import type { GuideSeed } from '@/lib/guide/build'
 import type { SwapGroup, StackSlot, DietaryTag, SafetyFlag } from '@/lib/catalogue/types'
-import type { UsageLevel } from '@/lib/stack-blueprint/pricing'
+import type { Usage } from '@/lib/stack-blueprint/pricing'
 import type { SupplierAddress } from '@/lib/supplier/types'
 import type { Ingredient } from '@/lib/consult/circuit'
 import type { AsNeededFrequency, TrainingFrequency, WeightBand } from '@/lib/types'
@@ -150,7 +150,7 @@ export interface MemberSubscriptionLine {
    * How much the member gets through, on the friendly journey scale. Drives the
    * quantity + cadence above (we do the maths). Defaults to 'standard'.
    */
-  usageLevel?: UsageLevel
+  usageLevel?: Usage
   /** Amount billed each delivery. */
   pricePerDelivery: number
   swapGroup: SwapGroup

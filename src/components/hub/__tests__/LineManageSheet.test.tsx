@@ -64,7 +64,7 @@ describe('LineManageSheet', () => {
     expect(review).toBeEnabled()
 
     await userEvent.click(review)
-    expect(onReviewChoice).toHaveBeenCalledWith(expect.objectContaining({ every: 2, quantity: 1, follows: false, usageLevel: 'standard' }))
+    expect(onReviewChoice).toHaveBeenCalledWith(expect.objectContaining({ every: 2, quantity: 1, follows: false, usageLevel: 1 }))
   })
 
   it('refines the estimate: how much they take changes how long one lasts and when it comes', async () => {
@@ -75,7 +75,7 @@ describe('LineManageSheet', () => {
     expect(screen.getByText(/One lasts you about 5 weeks: 2 scoops each training day/)).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /About every 5 weeks/ })).toBeChecked()
     await userEvent.click(screen.getByRole('button', { name: /Review change/ }))
-    expect(onReviewChoice).toHaveBeenCalledWith(expect.objectContaining({ usageLevel: 'heavy', every: 1.25, follows: true }))
+    expect(onReviewChoice).toHaveBeenCalledWith(expect.objectContaining({ usageLevel: 2, every: 1.25, follows: true }))
     await userEvent.click(screen.getByRole('button', { name: 'Change your routine' }))
     expect(onOpenRoutine).toHaveBeenCalled()
   })

@@ -12,7 +12,7 @@ import {
   addBoosterSlot,
   removeOptionalSlot,
 } from '@/lib/stack-blueprint/helpers'
-import { calculatePricing, buildSubscriptionPlan, formatGBP, getPricingConfig, getSubscriptionProduct, levelSubscriptionRate, planComparison, USAGE_SERVINGS_PER_OCCASION } from '@/lib/stack-blueprint/pricing'
+import { calculatePricing, buildSubscriptionPlan, formatGBP, getPricingConfig, getSubscriptionProduct, levelSubscriptionRate, planComparison, servingsEachTime } from '@/lib/stack-blueprint/pricing'
 import { planTiers, tierPlanFor, type TierPlan } from '@/lib/stack-blueprint/tier-plan'
 import { boxOn, levelForCount, startingBox } from '@/lib/offer/box'
 import { chargeView } from '@/lib/offer/levels'
@@ -1281,9 +1281,10 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
   )
   const routine = useMemo(() => {
     const onProducts = activeSlots.flatMap((s) => products.filter((p) => p.id === s.selectedProductId))
-    const servings = Object.fromEntries(Object.entries(subscriptionUsage ?? {}).map(([id, level]) => [id, USAGE_SERVINGS_PER_OCCASION[level] ?? 1]))
+    // How much each time, as everything else sizes it (`servingsEachTime`).
+    const servings = Object.fromEntries(onProducts.map((p) => [p.id, servingsEachTime(p, subscriptionUsage?.[p.id], answers)]))
     return routineFor(onProducts, routineDay, servings)
-  }, [activeSlots, products, routineDay, subscriptionUsage])
+  }, [activeSlots, products, routineDay, subscriptionUsage, answers])
   const [detailSlotId, setDetailSlotId] = useState<string | null>(null)
   const detailSlot = detailSlotId ? blueprint.slots.find((s) => s.slotId === detailSlotId) ?? null : null
   const detailProduct = detailSlot ? products.find((p) => p.id === detailSlot.selectedProductId) : undefined

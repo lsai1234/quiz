@@ -45,10 +45,9 @@ import { servingsForVariant } from '@/lib/shop/per-serving'
 import {
   getPricingConfig,
   occasionsPerMonthFor,
-  proteinWeightFactor,
-  USAGE_SERVINGS_PER_OCCASION,
+  servingsEachTime,
   type PricingConfig,
-  type UsageLevel,
+  type Usage,
 } from '@/lib/stack-blueprint/pricing'
 import { offerProductFor, quoteOffer, type OfferQuote } from './economics'
 
@@ -76,7 +75,7 @@ export interface PickContext {
   /** The goal that matters most — `answers.primaryGoal`, else the blueprint's. */
   primaryGoal?: Goal | null
   /** The member's usage choices from the plan journey. */
-  usage?: Record<string, UsageLevel>
+  usage?: Record<string, Usage>
 }
 
 /**
@@ -128,12 +127,12 @@ export function packMonthsFor(
   product: CatalogueProduct,
   variant: CatalogueVariant,
   answers: QuizAnswers | null,
-  usage: UsageLevel = 'standard',
+  usage: Usage = 'standard',
 ): number | null {
   const servings = knownServings(product, variant)
   if (!servings || servings <= 0) return null
   const perMonth =
-    occasionsPerMonthFor(product, answers) * USAGE_SERVINGS_PER_OCCASION[usage] * proteinWeightFactor(product, answers)
+    occasionsPerMonthFor(product, answers) * servingsEachTime(product, usage, answers)
   if (!(perMonth > 0)) return null
   return Math.round((servings / perMonth) * 10) / 10
 }

@@ -1412,38 +1412,96 @@ export function occasionsPerMonthFor(product: CatalogueProduct, answers?: QuizAn
   return daysPerWeek >= 7 ? DAYS_PER_MONTH : Math.round(daysPerWeek * WEEKS_PER_MONTH)
 }
 
-// ─── Usage levels (the customisation journey's sliders) ──────────────────────
-// A member dials in how much they get through on a friendly, no-maths scale.
-// Each level is a multiplier on servings-per-occasion: 'light' = fewer servings
-// per day/workout (a tub lasts longer, ships less often), 'heavy' = more.
-// 'standard' is the suggested default — what the engine picks automatically.
+// ─── How much each time ──────────────────────────────────────────────────────
+// One place decides how many servings someone takes each time, and everything
+// that sizes, prices or words a product asks it (`servingsEachTime`).
+//
+//   The founders set it, per product (`consumption`): how many at a time
+//   (`perTake`, 1 when unset), the most a member can choose (`maxPerTake`,
+//   twice that when unset), and whether it follows body weight
+//   (`scalesWithWeight`, off unless ticked). Nothing is multiplied behind
+//   their back: a protein bar is one bar, whatever someone weighs.
+//
+//   A member's own choice is a number of servings each time, in steps the
+//   product can be taken in: halves for a powder or a liquid, whole ones for
+//   everything else (half a bar or half a capsule is nobody's dose).
+//
+//   Plans made before held one of three levels. They keep their meaning:
+//   'standard' is the founders' amount, 'heavy' twice it (within the maximum),
+//   'light' half of it where the product can be split.
 
 export const USAGE_LEVELS = ['light', 'standard', 'heavy'] as const
 export type UsageLevel = (typeof USAGE_LEVELS)[number]
-
-/** Servings consumed per occasion (per day for daily, per session for per-workout). */
-export const USAGE_SERVINGS_PER_OCCASION: Record<UsageLevel, number> = {
-  light: 0.5,
-  standard: 1,
-  heavy: 2,
-}
+/** What a member chose: servings each time. Plans from before hold one of the three levels. */
+export type Usage = number | UsageLevel
 
 export const DEFAULT_USAGE_LEVEL: UsageLevel = 'standard'
 
+export const isUsageLevel = (v: unknown): v is UsageLevel => typeof v === 'string' && (USAGE_LEVELS as readonly string[]).includes(v)
+/** A usage from outside (a browser, a stored plan): a level, a positive number, or nothing. */
+export function cleanUsage(v: unknown): Usage | undefined {
+  if (isUsageLevel(v)) return v
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 20 ? v : undefined
+}
+
+/** Whether a product can be taken in halves: a powder or a liquid can, a bar or a capsule can't. */
+export function canSplit(product: Pick<CatalogueProduct, 'formats'>): boolean {
+  return (product.formats ?? []).some((f) => /powder|liquid|drink|gel/i.test(f))
+}
+
 /**
- * Weight-sensitive serving multiplier. Protein needs scale with body mass, so
- * heavier bands take more per day (a tub runs out sooner → tighter cadence).
- * Only protein-slot products are affected; everything else — and an unset
- * weight — stays at 1, so nothing changes for users who skip the weight band.
+ * Body weight, for a product the founders have ticked to follow it (protein
+ * powder, say): heavier bands take more each time. Nothing else changes with
+ * weight, and an unset weight is the founders' amount.
  */
-export function proteinWeightFactor(product: CatalogueProduct, answers?: QuizAnswers | null): number {
-  if (!product.stackSlots.includes('protein')) return 1
+export function bodyWeightFactor(answers?: Pick<QuizAnswers, 'weightBand'> | null): number {
   switch (answers?.weightBand) {
     case 'under-60': return 0.8
     case '90-105': return 1.5
     case '105-plus': return 1.75
     default: return 1 // 60–75, 75–90, or unset
   }
+}
+
+/** The founders' settings for a product's amount, with the defaults filled in. */
+export function takeSettings(product: Pick<CatalogueProduct, 'consumption' | 'formats'>): { perTake: number; maxPerTake: number; step: number; scalesWithWeight: boolean } {
+  const step = canSplit(product) ? 0.5 : 1
+  const c = product.consumption
+  const perTake = c?.perTake && c.perTake > 0 ? roundTo(c.perTake, step) : 1
+  const maxPerTake = Math.max(perTake, c?.maxPerTake && c.maxPerTake > 0 ? roundTo(c.maxPerTake, step) : perTake * 2)
+  return { perTake, maxPerTake, step, scalesWithWeight: Boolean(c?.scalesWithWeight) }
+}
+
+function roundTo(n: number, step: number): number {
+  return Math.max(step, Math.round(n / step) * step)
+}
+
+/** The amounts a member can pick from: from one step up to the founders' maximum. */
+export function takeSteps(product: Pick<CatalogueProduct, 'consumption' | 'formats'>): number[] {
+  const { maxPerTake, step } = takeSettings(product)
+  const out: number[] = []
+  for (let n = step; n <= maxPerTake + 1e-9; n += step) out.push(Math.round(n * 100) / 100)
+  return out
+}
+
+/** The founders' amount for this person: their `perTake`, by body weight only where they ticked it, within the maximum. */
+export function defaultTake(product: Pick<CatalogueProduct, 'consumption' | 'formats'>, answers?: Pick<QuizAnswers, 'weightBand'> | null): number {
+  const { perTake, maxPerTake, step, scalesWithWeight } = takeSettings(product)
+  return Math.min(maxPerTake, roundTo(perTake * (scalesWithWeight ? bodyWeightFactor(answers) : 1), step))
+}
+
+/** Servings each time, for this product, person and choice. The one place this is decided. */
+export function servingsEachTime(
+  product: Pick<CatalogueProduct, 'consumption' | 'formats'>,
+  usage?: Usage | null,
+  answers?: Pick<QuizAnswers, 'weightBand'> | null,
+): number {
+  const { maxPerTake, step } = takeSettings(product)
+  const base = defaultTake(product, answers)
+  if (typeof usage === 'number' && Number.isFinite(usage) && usage > 0) return Math.min(maxPerTake, roundTo(usage, step))
+  if (usage === 'heavy') return Math.min(maxPerTake, base * 2)
+  if (usage === 'light') return step < 1 ? roundTo(base / 2, step) : base
+  return base
 }
 
 /** How a product is sized into a subscription line: cadence + ship schedule. */
@@ -1453,8 +1511,8 @@ export interface LineSizing {
   servingsPerUnit: number
   /** Times taken per month (~30 daily, training sessions/month per-workout). */
   occasionsPerMonth: number
-  /** The usage level applied (member-chosen, defaults to 'standard'). */
-  usageLevel: UsageLevel
+  /** The member's choice applied (servings each time, or a level from an older plan; 'standard' when unset). */
+  usageLevel: Usage
   /** Units sent each shipment. */
   unitsPerShipment: number
   /** Ship cadence in months. */
@@ -1481,12 +1539,12 @@ export function sizeConsumption(
   product: CatalogueProduct,
   answers?: QuizAnswers | null,
   config = getPricingConfig(),
-  usageLevel: UsageLevel = DEFAULT_USAGE_LEVEL,
+  usageLevel: Usage = DEFAULT_USAGE_LEVEL,
   occasionsOverride?: number,
 ): LineSizing {
   const { cadence, servingsPerUnit } = resolveConsumption(product)
   const occasionsPerMonth = occasionsOverride ?? occasionsPerMonthFor(product, answers)
-  const servingsPerOccasion = (USAGE_SERVINGS_PER_OCCASION[usageLevel] ?? 1) * proteinWeightFactor(product, answers)
+  const servingsPerOccasion = servingsEachTime(product, usageLevel, answers)
   const servingsPerMonth = occasionsPerMonth * servingsPerOccasion
   const monthsOneUnitLasts = servingsPerMonth > 0 ? servingsPerUnit / servingsPerMonth : config.maxDeliveryMonths
 
@@ -1540,8 +1598,8 @@ export interface SubscriptionLine {
   occasionsPerMonth: number
   /** Servings in one container. */
   servingsPerUnit: number
-  /** The member's chosen usage level for this line (defaults to 'standard'). */
-  usageLevel: UsageLevel
+  /** The member's choice for this line: servings each time, or a level from an older plan ('standard' when unset). */
+  usageLevel: Usage
   /** Units sent each shipment. */
   unitsPerShipment: number
   /** Ship cadence in months (e.g. 2 = one unit every two months). */
@@ -1760,7 +1818,7 @@ interface RawSubLine {
   cadence: ConsumptionCadence
   occasionsPerMonth: number
   servingsPerUnit: number
-  usageLevel: UsageLevel
+  usageLevel: Usage
   unitsPerShipment: number
   shipEveryMonths: number
   monthlyUnits: number
@@ -1773,7 +1831,7 @@ interface RawSubLine {
 /** Options for building/pricing a subscription plan. */
 export interface SubscriptionPlanOptions {
   /** Per-product usage level chosen in the customisation journey. */
-  usageByProductId?: Record<string, UsageLevel>
+  usageByProductId?: Record<string, Usage>
   /** The bundle/stack level, for the fixed subscribe-&-save rate. */
   level?: StackLevel
   /**
@@ -2192,41 +2250,43 @@ export function calculatePricing(
   }
 }
 
-// ─── Usage clamp (keeps the journey's sliders profitable) ────────────────────
+// ─── Amount clamp (keeps the journey's choices profitable) ───────────────────
 
 /**
- * The usage levels a product may be set to in the customisation journey without
- * dropping the whole plan below the minimum monthly order value. Heavier usage
- * only ever raises revenue, so the cap is the *lighter* end; combined with the
- * per-unit margin floor (`discountWithFloor`) and the `maxDeliveryMonths` cadence
- * cap, this is what stops a member dialling the subscription into the red.
+ * The amounts each time a product may be set to in the plan journey without
+ * dropping the whole plan below the minimum monthly order value: the steps the
+ * founders allow (`takeSteps`), less any that would. More only ever raises
+ * revenue, so the cap is the lighter end; combined with the per-unit margin
+ * floor (`discountWithFloor`) and the `maxDeliveryMonths` cadence cap, this is
+ * what stops a member dialling the subscription into the red.
  */
-export function allowedUsageLevels(
+export function allowedTakes(
   blueprint: StackBlueprint,
   catalogue: CatalogueProduct[],
   answers: QuizAnswers | null | undefined,
   productId: string,
-  usageByProductId: Record<string, UsageLevel>,
+  usageByProductId: Record<string, Usage>,
   config = getPricingConfig(),
-): UsageLevel[] {
-  const allowed = USAGE_LEVELS.filter((level) => {
-    const trial = { ...usageByProductId, [productId]: level }
+): number[] {
+  const product = catalogue.find((p) => p.id === productId)
+  if (!product) return []
+  const allowed = takeSteps(product).filter((n) => {
+    const trial = { ...usageByProductId, [productId]: n }
     const total = calculatePricing(blueprint, catalogue, answers, config, { usageByProductId: trial }).subscriptionTotal
     return total >= config.minSubscriptionMonthly
   })
-  // The suggested level is ALWAYS offered, even when it leaves the plan under
-  // the subscription minimum.
+  // The founders' own amount is ALWAYS offered, even when it leaves the plan
+  // under the subscription minimum.
   //
   // Otherwise this turns into a nudge: raising `minSubscriptionMonthly` can
-  // leave a small plan qualifying only at 'heavy', and the member is quietly
-  // funnelled into getting through product faster in order to be allowed to
-  // subscribe at all. Whether a plan is big enough to subscribe is a separate
-  // question with its own answer (`subscriptionMinOrderMet`) — the usage slider
-  // is for how much they actually use, and it should not be doing commercial
-  // work behind their back.
-  return allowed.includes(DEFAULT_USAGE_LEVEL) ? allowed : [...allowed, DEFAULT_USAGE_LEVEL].sort(
-    (a, b) => USAGE_LEVELS.indexOf(a) - USAGE_LEVELS.indexOf(b),
-  )
+  // leave a small plan qualifying only at more than they take, and the member
+  // is quietly funnelled into getting through product faster in order to be
+  // allowed to subscribe at all. Whether a plan is big enough to subscribe is a
+  // separate question with its own answer (`subscriptionMinOrderMet`): this
+  // choice is for how much they actually take, and it should not be doing
+  // commercial work behind their back.
+  const base = defaultTake(product, answers)
+  return allowed.includes(base) ? allowed : [...allowed, base].sort((a, b) => a - b)
 }
 
 // ─── Formatting ───────────────────────────────────────────────────────────────

@@ -21,7 +21,7 @@ import {
   getPricingConfig,
   getSubscriptionProduct,
   sizeConsumption,
-  type UsageLevel,
+  type Usage,
   type SubscriptionPlanOptions,
 } from '@/lib/stack-blueprint/pricing'
 import { basisForProduct } from '@/lib/feedback'
@@ -656,7 +656,7 @@ export function setLineSchedule(
 /** The product sheet's whole choice for one product. */
 export interface LineChoice {
   /** How much they take each time (half, one or two servings). */
-  usageLevel: UsageLevel
+  usageLevel: Usage
   /** How many come each time. */
   quantity: number
   /** How often, in months (a fraction for a rhythm such as every 2½ months). */
@@ -731,7 +731,7 @@ export function setLineUsage(
   sub: MemberSubscription,
   lineId: string,
   product: CatalogueProduct,
-  usageLevel: UsageLevel,
+  usageLevel: Usage,
   answers?: QuizAnswers | null,
   config = getPricingConfig(),
 ): MemberSubscription {
@@ -756,7 +756,7 @@ export function computeUsageImpact(
   sub: MemberSubscription,
   lineId: string,
   product: CatalogueProduct,
-  usageLevel: UsageLevel,
+  usageLevel: Usage,
   answers?: QuizAnswers | null,
   config = getPricingConfig(),
 ): PlanChangeImpact {

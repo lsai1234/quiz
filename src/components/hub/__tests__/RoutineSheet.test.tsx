@@ -30,10 +30,18 @@ describe('RoutineSheet', () => {
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ trainingFrequency: '5-6x', weightBand: null, source: 'member' }))
   })
 
-  it('takes weight as optional, and sizes protein by it', async () => {
-    render(<RoutineSheet subscription={plan()} catalogue={MOCK_CATALOGUE} onConfirm={jest.fn()} onClose={jest.fn()} />)
+  it('takes weight as optional, and sizes only what the founders set to follow it', async () => {
+    // Whey set to follow body weight, as a founder would tick it.
+    const catalogue = MOCK_CATALOGUE.map((p) => (p.title.includes('Whey Protein') ? { ...p, consumption: { cadence: 'daily' as const, servingsPerUnit: p.servings, scalesWithWeight: true } } : p))
+    render(<RoutineSheet subscription={createMockSubscription(catalogue, 'member@example.com')} catalogue={catalogue} onConfirm={jest.fn()} onClose={jest.fn()} />)
     expect(screen.getByRole('radio', { name: 'Rather not say' })).toBeChecked()
+    expect(screen.getByText(/It only changes how much CHRGD Whey Protein you take each time/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: '90–105kg' }))
     expect(document.querySelector('[data-routine-preview]')).toHaveTextContent(/Whey Protein: every month → 2 at a time, about every 6 weeks/)
+  })
+
+  it('doesn’t ask for weight when nothing on the plan follows it', () => {
+    render(<RoutineSheet subscription={plan()} catalogue={MOCK_CATALOGUE} onConfirm={jest.fn()} onClose={jest.fn()} />)
+    expect(screen.queryByRole('radio', { name: '90–105kg' })).toBeNull()
   })
 })

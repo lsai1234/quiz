@@ -14,6 +14,7 @@ import { RateCard } from '@/components/portal/pricing/RateCard'
 import { CustomerRates } from '@/components/portal/pricing/CustomerRates'
 import { deriveFreeDeliveryThreshold } from '@/lib/pricing/delivery'
 import { VatPanel } from '@/components/portal/pricing/VatPanel'
+import { ServingsCheck } from '@/components/portal/pricing/ServingsCheck'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
 import type { Budget, StackLevel } from '@/lib/types'
 import { Badge, Button, Card, Input, Select, Tabs } from '@/components/system'
@@ -154,6 +155,8 @@ export default function PricingPage() {
     ),
     products: (
         <div className="space-y-4">
+          {/* What a typical month of each product comes to, flagged where it would fill a box. */}
+          {catalogue.length > 0 && <ServingsCheck catalogue={catalogue} config={draft} />}
           {products && <ProductTable review={products} />}
 
           <Card>

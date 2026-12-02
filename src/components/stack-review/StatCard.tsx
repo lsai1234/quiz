@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import type { StackSlotEntry } from '@/lib/stack-blueprint'
 import type { SlotType } from '@/lib/stack-blueprint/factory'
-import type { UsageLevel } from '@/lib/stack-blueprint/pricing'
+import type { Usage } from '@/lib/stack-blueprint/pricing'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
 import type { QuizAnswers } from '@/lib/types'
 import type { PlanType } from '@/lib/store'
@@ -23,7 +23,7 @@ interface Props {
   /** Their quiz answers: pick the claim, and size the pack length to them. */
   answers?: QuizAnswers | null
   /** Usage chosen in the plan journey, by product id. Standard when absent. */
-  usage?: Record<string, UsageLevel>
+  usage?: Record<string, Usage>
   onChangeProduct?: (slotId: string) => void
   onChangeVariant?: (slotId: string, variantId: string) => void
   onRemove?: (slotId: string) => void

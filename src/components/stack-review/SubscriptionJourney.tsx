@@ -8,13 +8,15 @@ import type { QuizAnswers, StackLevel } from '@/lib/types'
 import {
   buildSubscriptionPlan,
   calculatePricing,
-  allowedUsageLevels,
+  allowedTakes,
   cadenceLine,
   formatGBP,
-  USAGE_LEVELS,
-  type UsageLevel,
+  servingsEachTime,
+  takeSteps,
+  type Usage,
   type SubscriptionLine,
 } from '@/lib/stack-blueprint/pricing'
+import { takeWords } from '@/lib/catalogue/take-words'
 import { ChangePolicyChoice } from '@/components/subscription/ChangePolicyChoice'
 import { describeConstraints, safetyConstraintsFrom } from '@/lib/changes/safety'
 import type { ChangePolicy } from '@/lib/recharge/types'
@@ -22,7 +24,6 @@ import { TIER_META } from '@/lib/quiz-core'
 
 const ACCENT = '#00D4FF'
 
-const USAGE_LABEL: Record<UsageLevel, string> = { light: 'A little', standard: 'As recommended', heavy: 'A lot' }
 const FREQ_OPTIONS: { id: NonNullable<QuizAnswers['trainingFrequency']>; label: string }[] = [
   { id: '1-2x', label: '1–2× a week' },
   { id: '3-4x', label: '3–4× a week' },
@@ -47,8 +48,8 @@ interface Props {
   products: CatalogueProduct[]
   answers: QuizAnswers | null
   level: StackLevel
-  usage: Record<string, UsageLevel>
-  onUsageChange: (usage: Record<string, UsageLevel>) => void
+  usage: Record<string, Usage>
+  onUsageChange: (usage: Record<string, Usage>) => void
   onTrainingFrequencyChange: (freq: NonNullable<QuizAnswers['trainingFrequency']>) => void
   changePolicy: ChangePolicySelection
   onChangePolicyChange: (selection: ChangePolicySelection) => void
@@ -93,8 +94,8 @@ export function SubscriptionJourney({
   // do for them rather than a generic "closest match".
   const constraintsLabel = useMemo(() => describeConstraints(safetyConstraintsFrom(answers)), [answers])
 
-  function setUsage(productId: string, levelChoice: UsageLevel) {
-    onUsageChange({ ...usage, [productId]: levelChoice })
+  function setUsage(productId: string, take: number) {
+    onUsageChange({ ...usage, [productId]: take })
   }
 
   /** Plan-wide choice. Clears per-product overrides so the answer stays honest —
@@ -158,12 +159,11 @@ export function SubscriptionJourney({
           </div>
         )}
 
-        {/* Per-product usage sliders */}
+        {/* How much each time, per product: the founders' steps ("1 bar", "½ scoop"), never into the red. */}
         <div className="space-y-3">
           {plan.map((line) => {
-            const allowed = allowedUsageLevels(blueprint, products, answers, line.product.id, usage)
-            const current = usage[line.product.id] ?? 'standard'
-            const idx = USAGE_LEVELS.indexOf(current)
+            const allowed = allowedTakes(blueprint, products, answers, line.product.id, usage)
+            const current = servingsEachTime(line.product, usage[line.product.id], answers)
             return (
               <div key={line.product.id} className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
                 <div className="flex items-start justify-between gap-3 mb-3">
@@ -175,29 +175,29 @@ export function SubscriptionJourney({
                     <p className="text-sm font-black" style={{ color: ACCENT, fontFamily: 'var(--font-display)' }}>{formatGBP(line.monthlyPrice)}/mo</p>
                   </div>
                 </div>
-                {/* 3-stop usage slider */}
-                <input
-                  type="range" min={0} max={2} step={1} value={idx}
-                  onChange={(e) => {
-                    const choice = USAGE_LEVELS[Number(e.target.value)]
-                    if (allowed.includes(choice)) setUsage(line.product.id, choice)
-                  }}
-                  className="w-full accent-[var(--color-accent)]"
-                  style={{ accentColor: ACCENT }}
-                />
-                <div className="flex justify-between mt-1">
-                  {USAGE_LEVELS.map((lvl) => {
-                    const disabled = !allowed.includes(lvl)
-                    const active = current === lvl
+                <div role="group" aria-label={`How much ${line.product.title} each time`} className="flex flex-wrap gap-2" data-take-choices>
+                  {takeSteps(line.product).map((n) => {
+                    const on = Math.abs(current - n) < 1e-9
                     return (
-                      <button key={lvl} disabled={disabled} onClick={() => setUsage(line.product.id, lvl)}
-                        className="text-[10px] font-semibold transition-colors disabled:opacity-30"
-                        style={{ color: active ? ACCENT : 'var(--color-muted)' }}>
-                        {USAGE_LABEL[lvl]}
+                      <button
+                        key={n}
+                        type="button"
+                        aria-pressed={on}
+                        disabled={!allowed.includes(n)}
+                        onClick={() => setUsage(line.product.id, n)}
+                        className="min-h-[44px] rounded-full border px-3.5 text-[13px] font-semibold transition-colors disabled:opacity-30"
+                        style={{
+                          borderColor: on ? ACCENT : 'var(--color-border)',
+                          color: on ? 'var(--color-text)' : 'var(--color-muted)',
+                          background: on ? 'rgba(0,212,255,0.12)' : 'transparent',
+                        }}
+                      >
+                        {takeWords(line.product, n)}
                       </button>
                     )
                   })}
                 </div>
+                <p className="text-[11px] text-[var(--color-muted)] mt-2">Each time you take it. Change it any time in your hub.</p>
               </div>
             )
           })}

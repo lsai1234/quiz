@@ -20,7 +20,7 @@ import { shortNameOf } from '@/lib/catalogue/short-name'
 import { offerProductFor, quoteOffer, type OfferQuote } from '@/lib/last-chance/economics'
 import { knownServings, packMonthsFor, pickHeroOffer } from '@/lib/last-chance/pick'
 import { customerDeliveryCharge } from '@/lib/pricing/delivery'
-import { getPricingConfig, type PricingConfig, type UsageLevel } from '@/lib/stack-blueprint/pricing'
+import { getPricingConfig, type PricingConfig, type Usage } from '@/lib/stack-blueprint/pricing'
 import type { TierPlan } from '@/lib/stack-blueprint/tier-plan'
 import type { StackSlotEntry } from '@/lib/stack-blueprint/types'
 import type { Goal, QuizAnswers, StackLevel } from '@/lib/types'
@@ -94,7 +94,7 @@ export function coreOffer(input: {
   catalogue: readonly CatalogueProduct[]
   answers: QuizAnswers | null
   primaryGoal?: Goal | null
-  usage?: Record<string, UsageLevel>
+  usage?: Record<string, Usage>
   /** This browser has already bought on the deal. */
   dealUsed?: boolean
   config?: PricingConfig

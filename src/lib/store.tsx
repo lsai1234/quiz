@@ -8,7 +8,7 @@ import type { QuizAnswers, StackIdentity, Product, StackLevel } from './types'
 import type { DynamicQuestion } from '@/lib/ai-questions'
 import type { StackBlueprint } from '@/lib/stack-blueprint'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
-import type { UsageLevel } from '@/lib/stack-blueprint/pricing'
+import type { Usage } from '@/lib/stack-blueprint/pricing'
 import { MOCK_PRODUCTS } from './mock-products'
 import type { ConsultExclusions } from './consult/exclusions'
 
@@ -24,7 +24,7 @@ interface QuizStore {
   planType: PlanType
   // Per-product usage level chosen in the subscription customisation journey
   // (productId → 'light' | 'standard' | 'heavy'). Drives ship cadence + quantity.
-  subscriptionUsage: Record<string, UsageLevel>
+  subscriptionUsage: Record<string, Usage>
   // True once the member has been through the subscription customisation journey.
   subscriptionCustomised: boolean
   // The first-month intro discount (0–1) the member revealed by scratching their
@@ -78,7 +78,7 @@ interface QuizStore {
   setStackLevel: (level: StackLevel) => void
   setSelectedProducts: (products: Product[]) => void
   setPlanType: (plan: PlanType) => void
-  setSubscriptionUsage: (usage: Record<string, UsageLevel>) => void
+  setSubscriptionUsage: (usage: Record<string, Usage>) => void
   setSubscriptionCustomised: (done: boolean) => void
   setRevealedIntroDiscount: (rate: number) => void
   setAiStackMeta: (reasons: Record<string, string>, personalised: boolean) => void

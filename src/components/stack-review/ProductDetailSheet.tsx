@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { StackSlotEntry } from '@/lib/stack-blueprint'
 import type { SlotType } from '@/lib/stack-blueprint/factory'
-import { formatGBP, PRICING_CONFIG, type UsageLevel } from '@/lib/stack-blueprint/pricing'
+import { formatGBP, PRICING_CONFIG, type Usage } from '@/lib/stack-blueprint/pricing'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
 import type { QuizAnswers } from '@/lib/types'
 import type { PlanType } from '@/lib/store'
@@ -31,7 +31,7 @@ interface Props {
   /** Their quiz answers. Without them there is no "Why it's in your stack". */
   answers?: QuizAnswers | null
   /** Usage chosen in the plan journey, by product id. Standard when absent. */
-  usage?: Record<string, UsageLevel>
+  usage?: Record<string, Usage>
   onChangeVariant?: (slotId: string, variantId: string) => void
   /** Fired when the user taps "Swap product" — the card closes the sheet then opens the swap modal. */
   onSwap?: () => void

@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Card, Modal, ModalBody, ModalHeader, Note, Segmented } from '@/components/system'
 import { Icon } from '@/components/ui/Icon'
-import { formatGBP, USAGE_LEVELS, type UsageLevel } from '@/lib/stack-blueprint/pricing'
+import { formatGBP, servingsEachTime, takeSteps } from '@/lib/stack-blueprint/pricing'
+import { takeWords } from '@/lib/catalogue/take-words'
 import { computeRemoveImpact, lineMonthly, MAX_LINE_UNITS, setLineChoice, type LineChoice } from '@/lib/recharge/mock'
-import { routineRhythmFor, rhythmFor, servingsPerTime, usageWords } from '@/lib/recharge/routine'
+import { answersFor, routineRhythmFor, rhythmFor, usageWords } from '@/lib/recharge/routine'
 import { planRateChange, ratePct, withPlanRate } from '@/lib/recharge/plan-rate'
 import { upcomingBoxesForLine } from '@/lib/recharge/schedule'
 import { boxDateLabel, everyLabel, lastsLabel, rhythmLabel, supplyFit, supplyFitSentence } from '@/lib/hub/line-facts'
@@ -50,16 +51,6 @@ interface Props {
   onClose: () => void
 }
 
-/** "½ scoop", "1 scoop", "1½ scoops": an amount to choose. */
-function servingsLabel(n: number, product: CatalogueProduct): string {
-  const quarters = Math.max(1, Math.round(n * 4))
-  const whole = Math.floor(quarters / 4)
-  const part = ['', '¼', '½', '¾'][quarters % 4]
-  const powder = (product.formats ?? []).some((f) => f.toLowerCase().includes('powder'))
-  const noun = powder ? 'scoop' : 'serving'
-  return `${whole === 0 ? part : `${whole}${part}`} ${n > 1 ? `${noun}s` : noun}`
-}
-
 /** What the server says one more in the next box costs, or why it can't go in. */
 type Quote = { price: number; date: string } | { refusal: string } | null
 
@@ -70,9 +61,10 @@ const meta = { fontSize: 'var(--text-meta)', lineHeight: 'var(--leading-snug)', 
 export function LineManageSheet({ subscription, line, product, catalogue = [], onReviewChoice, onOpenRoutine, onSkip, onAddToNextBox, onRemove, onSetChangePolicy, onClose }: Props) {
   const config = usePricingConfig()
   const maxEvery = Math.max(1, config.maxDeliveryMonths)
-  const startUsage: UsageLevel = line.usageLevel ?? 'standard'
+  // How much they take each time, as a number of servings (`servingsEachTime`): an older plan's level reads as one.
+  const startUsage = product ? servingsEachTime(product, line.usageLevel, answersFor(subscription.routine)) : 1
   const follows = line.rhythm !== 'chosen'
-  const [usage, setUsage] = useState<UsageLevel>(startUsage)
+  const [usage, setUsage] = useState<number>(startUsage)
   const [quantity, setQuantity] = useState(line.quantity)
   // 'routine' is "when you'd run out", whatever that works out at; a number is a rhythm they chose.
   const [choice, setChoice] = useState<'routine' | number>(follows ? 'routine' : Math.min(maxEvery, Math.max(1, Math.round(line.deliveryIntervalMonths))))
@@ -190,7 +182,7 @@ export function LineManageSheet({ subscription, line, product, catalogue = [], o
               <div style={{ marginTop: 'var(--space-2)' }}>
                 <Segmented
                   label="How much you take each time"
-                  columns={3}
+                  columns={Math.min(4, Math.max(2, takeSteps(product).length)) as 2 | 3 | 4}
                   value={usage}
                   onChange={(v) => {
                     setUsage(v)
@@ -198,7 +190,8 @@ export function LineManageSheet({ subscription, line, product, catalogue = [], o
                     const resized = routineRhythmFor(line, product, subscription.routine, v, config)
                     setQuantity(resized.quantity)
                   }}
-                  options={USAGE_LEVELS.map((lvl) => ({ value: lvl, label: servingsLabel(servingsPerTime(product, subscription.routine, lvl), product) }))}
+                  // The steps the founders allow: halves for a powder, whole ones for a bar or capsule, up to their maximum.
+                  options={takeSteps(product).map((n) => ({ value: n, label: takeWords(product, n) }))}
                 />
               </div>
               {onOpenRoutine && (

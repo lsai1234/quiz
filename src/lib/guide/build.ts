@@ -18,7 +18,8 @@ import { CLAIMS, claimsFor, type Claim } from '@/lib/consult/claims'
 import { productClaim } from '@/lib/results/goal-claims'
 import { normaliseDay, routineFor, type Routine, type RoutineDay } from '@/lib/routine'
 import { spokenClock } from '@/lib/routine/ring'
-import { USAGE_SERVINGS_PER_OCCASION, type UsageLevel } from '@/lib/stack-blueprint/pricing'
+import { servingsEachTime, type Usage } from '@/lib/stack-blueprint/pricing'
+import type { WeightBand } from '@/lib/types'
 import { normaliseTrainingSeed, type TrainingSeed } from '@/lib/training/seed'
 
 /** What the checkout carries for the guide. Checked before use. */
@@ -67,7 +68,9 @@ export interface StackGuide {
 
 export interface GuideLine {
   productId: string
-  usage?: UsageLevel | null
+  usage?: Usage | null
+  /** For a product the founders set to follow body weight: the plan's weight. */
+  weightBand?: WeightBand | null
 }
 
 const MAX_PRODUCTS = 16
@@ -125,14 +128,15 @@ export function buildGuide(input: {
 }): StackGuide {
   const byId = new Map(input.catalogue.map((p) => [p.id, p]))
   const seen = new Set<string>()
-  const picked: { product: CatalogueProduct; usage: UsageLevel | null }[] = []
+  const picked: { product: CatalogueProduct; usage: Usage | null; weightBand: WeightBand | null }[] = []
   for (const line of input.lines) {
     const product = byId.get(line.productId)
     if (!product || seen.has(product.id) || picked.length >= MAX_PRODUCTS) continue
     seen.add(product.id)
-    picked.push({ product, usage: line.usage ?? null })
+    picked.push({ product, usage: line.usage ?? null, weightBand: line.weightBand ?? null })
   }
-  const servings = Object.fromEntries(picked.map(({ product, usage }) => [product.id, usage ? USAGE_SERVINGS_PER_OCCASION[usage] ?? 1 : 1]))
+  // How much each time: the founders' amount, or what the member chose (`servingsEachTime`).
+  const servings = Object.fromEntries(picked.map(({ product, usage, weightBand }) => [product.id, servingsEachTime(product, usage, { weightBand: weightBand ?? undefined })]))
   const routine = routineFor(picked.map((p) => p.product), input.seed.day, servings)
   const products: GuideProduct[] = picked.map(({ product }) => {
     const item = routine.items.find((i) => i.productId === product.id)!

@@ -7,7 +7,7 @@ import type { MemberSubscription, PlanRoutine } from '@/lib/recharge/types'
 import type { TrainingFrequency, WeightBand } from '@/lib/types'
 import { applyRoutine, rhythmChanges, TRAINING_CHOICES, WEIGHT_CHOICES } from '@/lib/recharge/routine'
 import { planRateChange, ratePct, withPlanRate } from '@/lib/recharge/plan-rate'
-import { formatGBP } from '@/lib/stack-blueprint/pricing'
+import { formatGBP, takeSettings } from '@/lib/stack-blueprint/pricing'
 
 /**
  * "Your routine": how many days a week they train and (optionally) their
@@ -43,6 +43,11 @@ export function RoutineSheet({
   const changes = rhythmChanges(subscription, after)
   const rate = planRateChange(subscription, after, catalogue)
   const changed = training !== (start?.trainingFrequency ?? null) || weight !== (start?.weightBand ?? null)
+  // Weight only changes products the founders set to follow it: asked only when the plan has one, which it names.
+  const byWeight = subscription.lines
+    .map((l) => catalogue.find((p) => p.id === l.productId))
+    .filter((p): p is CatalogueProduct => Boolean(p && takeSettings(p).scalesWithWeight))
+    .map((p) => p.title)
 
   return (
     <Modal onClose={onClose} presentation="sheet">
@@ -66,9 +71,10 @@ export function RoutineSheet({
           </div>
         </div>
 
+        {byWeight.length > 0 && (
         <div>
           <p style={label}>Your weight</p>
-          <p style={{ ...body, marginTop: 'var(--space-1)' }}>Optional. It only sizes protein, and stays in your hub.</p>
+          <p style={{ ...body, marginTop: 'var(--space-1)' }}>Optional. It only changes how much {listOf(byWeight)} you take each time, and stays in your hub.</p>
           <div style={{ marginTop: 'var(--space-2)' }}>
             <Segmented
               label="Your weight"
@@ -79,6 +85,7 @@ export function RoutineSheet({
             />
           </div>
         </div>
+        )}
 
         {/* What it changes, before anything does. */}
         <div aria-live="polite" data-routine-preview>
@@ -112,4 +119,8 @@ export function RoutineSheet({
       </ModalFooter>
     </Modal>
   )
+}
+
+function listOf(items: string[]): string {
+  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
 }

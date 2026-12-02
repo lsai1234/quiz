@@ -264,6 +264,15 @@ export interface ProductConsumption {
   asNeededTrigger?: AsNeededTrigger
   /** When to drink it — feeds the Pour Plan protocol note. */
   anchor?: PourAnchor
+  /**
+   * How many servings at a time (1 bar, 1 scoop, 2 capsules). 1 when unset.
+   * Founder-set; nothing multiplies it behind their back (`servingsEachTime`).
+   */
+  perTake?: number
+  /** The most a member can choose at a time. Twice `perTake` when unset. */
+  maxPerTake?: number
+  /** Ticked: heavier people take more each time (protein powder, say). Off unless ticked. */
+  scalesWithWeight?: boolean
 }
 
 // ─── Effect onset ──────────────────────────────────────────────────────────────

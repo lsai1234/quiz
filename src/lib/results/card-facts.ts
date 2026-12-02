@@ -14,7 +14,7 @@
 import type { CatalogueProduct, CatalogueVariant } from '@/lib/catalogue/types'
 import type { Goal, QuizAnswers } from '@/lib/types'
 import type { Claim } from '@/lib/consult/claims'
-import type { UsageLevel } from '@/lib/stack-blueprint/pricing'
+import type { Usage } from '@/lib/stack-blueprint/pricing'
 import { knownServings, packMonthsFor } from '@/lib/last-chance/pick'
 import { productClaim } from './goal-claims'
 import type { ProductExplanation } from './explain'
@@ -49,10 +49,10 @@ export function selectedVariantOf(
  * than the product on the card, so both ids are tried.
  */
 export function usageFor(
-  usage: Record<string, UsageLevel> | null | undefined,
+  usage: Record<string, Usage> | null | undefined,
   product: Pick<CatalogueProduct, 'id'>,
   subscriptionProduct?: Pick<CatalogueProduct, 'id'> | null,
-): UsageLevel | undefined {
+): Usage | undefined {
   if (!usage) return undefined
   return usage[product.id] ?? (subscriptionProduct ? usage[subscriptionProduct.id] : undefined)
 }
@@ -61,7 +61,7 @@ export function cardFacts(input: {
   product: CatalogueProduct
   selectedVariantId?: string | null
   answers?: QuizAnswers | null
-  usage?: UsageLevel
+  usage?: Usage
 }): CardFacts {
   const { product } = input
   const variant = selectedVariantOf(product, input.selectedVariantId)

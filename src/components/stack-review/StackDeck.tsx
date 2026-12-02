@@ -7,7 +7,7 @@ import type { StackSlotEntry } from '@/lib/stack-blueprint'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
 import type { PlanType } from '@/lib/store'
 import type { QuizAnswers } from '@/lib/types'
-import { getSubscriptionProduct, type UsageLevel } from '@/lib/stack-blueprint/pricing'
+import { getSubscriptionProduct, type Usage } from '@/lib/stack-blueprint/pricing'
 import { StatCard } from './StatCard'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -26,7 +26,7 @@ interface Props {
    */
   answers?: QuizAnswers | null
   /** Usage chosen in the plan journey, by product id. Standard when absent. */
-  usage?: Record<string, UsageLevel>
+  usage?: Record<string, Usage>
   onChangeProduct?: (slotId: string) => void
   onChangeVariant?: (slotId: string, variantId: string) => void
   onRemove?: (slotId: string) => void

@@ -52,11 +52,17 @@ describe('a shop basket bought every month', () => {
     // About three training days a week: a 30-serving tub lasts 2½ months.
     expect(estimate.subscription.routine?.source).toBe('estimate')
     expect(every(estimate, pre.id).deliveryIntervalMonths).toBe(2.5)
-    // Five or six: about every 5½ weeks. At 90–105kg, 1½ scoops of whey a day: two tubs about every 6 weeks.
+    // Five or six: about every 5½ weeks. Weight changes nothing the founders haven't set to follow it: one scoop of whey a day.
     expect(every(trains, pre.id).deliveryIntervalMonths).toBe(1.25)
-    expect(every(trains, whey.id).quantity).toBe(2)
-    expect(every(trains, whey.id).deliveryIntervalMonths).toBeCloseTo(1.33, 2)
+    expect(every(trains, whey.id).quantity).toBe(1)
+    expect(every(trains, whey.id).deliveryIntervalMonths).toBe(1)
     expect(trains.subscription.routine).toEqual({ trainingFrequency: '5-6x', weightBand: '90-105', source: 'member' })
+    // Ticked to follow body weight: at 90–105kg, 1½ scoops a day, two tubs about every 6 weeks.
+    const ticked = MOCK_CATALOGUE.map((p) => (p.id === whey.id ? { ...p, consumption: { cadence: 'daily' as const, servingsPerUnit: p.servings, scalesWithWeight: true } } : p))
+    const heavier = buildShopPlan([lineFor(pre), lineFor(whey)], ticked, config, new Date(), { trainingFrequency: '5-6x', weightBand: '90-105', source: 'member' })
+    if (!heavier.ok) throw new Error('expected a plan')
+    expect(every(heavier, whey.id).quantity).toBe(2)
+    expect(every(heavier, whey.id).deliveryIntervalMonths).toBeCloseTo(1.33, 2)
   })
 
   it('says where the next saving starts, from a figure people can compare', () => {

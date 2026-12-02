@@ -2,7 +2,7 @@
 
 import { create } from 'zustand'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
-import type { UsageLevel } from '@/lib/stack-blueprint/pricing'
+import type { Usage } from '@/lib/stack-blueprint/pricing'
 import type { ChangePolicy, MemberSubscription, PlanRoutine } from '@/lib/recharge/types'
 import { withPlanRate } from '@/lib/recharge/plan-rate'
 import { applyRoutine } from '@/lib/recharge/routine'
@@ -277,7 +277,7 @@ interface HubStore {
   /** "Not for me" to a product offered to try: it isn't suggested again. */
   dismissTry: (productId: string) => void
   setLineQuantity: (lineId: string, quantity: number) => void
-  setLineUsage: (lineId: string, product: CatalogueProduct, usageLevel: UsageLevel) => void
+  setLineUsage: (lineId: string, product: CatalogueProduct, usageLevel: Usage) => void
   /**
    * Allow / disallow a same-category substitution for a line if it goes out of stock.
    * @deprecated Use `setLineChangePolicy` — this only speaks the old boolean.

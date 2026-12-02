@@ -20,14 +20,15 @@ import type { CatalogueProduct } from '@/lib/catalogue/types'
 import type { QuizAnswers, TrainingFrequency, WeightBand } from '@/lib/types'
 import {
   getPricingConfig,
-  proteinWeightFactor,
   resolveConsumption,
+  servingsEachTime,
   sizeConsumption,
-  USAGE_SERVINGS_PER_OCCASION,
+  takeSettings,
   type LineSizing,
   type PricingConfig,
-  type UsageLevel,
+  type Usage,
 } from '@/lib/stack-blueprint/pricing'
+import { takeWords } from '@/lib/catalogue/take-words'
 import type { MemberSubscription, MemberSubscriptionLine, PlanRoutine } from './types'
 import { nextBoxCycle, withInterval } from './clock'
 import { everyLabel, rhythmLabel } from '@/lib/hub/line-facts'
@@ -83,7 +84,7 @@ export function cleanRoutine(raw: unknown): PlanRoutine | null {
 }
 
 /** A product sized to a routine, at a usage level. */
-export function sizeFor(product: CatalogueProduct, routine: PlanRoutine | null | undefined, usage: UsageLevel = 'standard', config: PricingConfig = getPricingConfig()): LineSizing {
+export function sizeFor(product: CatalogueProduct, routine: PlanRoutine | null | undefined, usage: Usage = 'standard', config: PricingConfig = getPricingConfig()): LineSizing {
   return sizeConsumption(product, answersFor(routine), config, usage)
 }
 
@@ -95,20 +96,6 @@ export function rhythmFor(lastsMonths: number, quantity: number, config: Pricing
 
 // ─── Words ──────────────────────────────────────────────────────────────────
 
-function servingNoun(product: CatalogueProduct, count: number): string {
-  const powder = (product.formats ?? []).some((f) => f.toLowerCase().includes('powder'))
-  const noun = powder ? 'scoop' : 'serving'
-  return count > 1 ? `${noun}s` : noun
-}
-
-/** "½", "1", "1½", "¾": an amount people say. */
-function amount(n: number): string {
-  const quarters = Math.max(1, Math.round(n * 4))
-  const whole = Math.floor(quarters / 4)
-  const part = ['', '¼', '½', '¾'][quarters % 4]
-  return whole === 0 ? part : `${whole}${part}`
-}
-
 const TRAINING_WORDS: Record<TrainingFrequency, string> = {
   '1-2x': '1–2 days a week',
   '3-4x': '3–4 days a week',
@@ -116,9 +103,9 @@ const TRAINING_WORDS: Record<TrainingFrequency, string> = {
   daily: 'every day',
 }
 
-/** How much they take each time, for this product and routine. */
-export function servingsPerTime(product: CatalogueProduct, routine: PlanRoutine | null | undefined, usage: UsageLevel = 'standard'): number {
-  return (USAGE_SERVINGS_PER_OCCASION[usage] ?? 1) * proteinWeightFactor(product, answersFor(routine))
+/** How much they take each time, for this product and routine (`servingsEachTime`). */
+export function servingsPerTime(product: CatalogueProduct, routine: PlanRoutine | null | undefined, usage: Usage = 'standard'): number {
+  return servingsEachTime(product, usage, answersFor(routine))
 }
 
 /**
@@ -126,12 +113,13 @@ export function servingsPerTime(product: CatalogueProduct, routine: PlanRoutine 
  * about 3 days a week (our estimate)", "1 serving a day", "1 serving when you
  * need it, sometimes".
  */
-export function usageWords(product: CatalogueProduct, routine: PlanRoutine | null | undefined, usage: UsageLevel = 'standard'): string {
+export function usageWords(product: CatalogueProduct, routine: PlanRoutine | null | undefined, usage: Usage = 'standard'): string {
   const per = servingsPerTime(product, routine, usage)
-  const each = `${amount(per)} ${servingNoun(product, per > 1 ? 2 : 1)}`
+  const each = takeWords(product, per)
   const { cadence } = resolveConsumption(product)
   const c = product.consumption?.cadence ?? cadence
-  const forWeight = routine?.weightBand && proteinWeightFactor(product, answersFor(routine)) !== 1 ? ' for your weight' : ''
+  // Only where the founders have set it to follow body weight, and only when it did.
+  const forWeight = routine?.weightBand && takeSettings(product).scalesWithWeight && per !== takeSettings(product).perTake && usage === 'standard' ? ' for your weight' : ''
   if (c === 'per-workout') {
     const days = routine?.trainingFrequency ? TRAINING_WORDS[routine.trainingFrequency] : 'about 3 days a week (our estimate)'
     return `${each} each training day, ${days}${forWeight}`
@@ -152,11 +140,11 @@ export function routineWords(routine: PlanRoutine | null | undefined): string {
   return weight ? `${training} · ${weight}` : training
 }
 
-/** Whether a plan has anything a routine changes: training-day, protein or when-needed products. */
+/** Whether a plan has anything a routine changes: training-day or when-needed products, or one that follows body weight. */
 export function routineMatters(products: readonly CatalogueProduct[]): boolean {
   return products.some((p) => {
     const c = p.consumption?.cadence ?? resolveConsumption(p).cadence
-    return c !== 'daily' || p.stackSlots.includes('protein')
+    return c !== 'daily' || takeSettings(p).scalesWithWeight
   })
 }
 
@@ -220,7 +208,7 @@ export function routineRhythmFor(
   line: Pick<MemberSubscriptionLine, 'productId' | 'usageLevel'>,
   product: CatalogueProduct,
   routine: PlanRoutine | null | undefined,
-  usage: UsageLevel = line.usageLevel ?? 'standard',
+  usage: Usage = line.usageLevel ?? 'standard',
   config: PricingConfig = getPricingConfig(),
 ): { every: number; quantity: number; lastsMonths: number; label: string } {
   const sizing = sizeFor(product, routine, usage, config)

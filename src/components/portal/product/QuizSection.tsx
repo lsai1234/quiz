@@ -17,6 +17,8 @@ import { GOAL_LABELS } from '@/lib/quiz-goals'
 import { liveServings } from '@/lib/catalogue/servings'
 import { masterVariant } from '@/lib/catalogue/master'
 import { labelsOf } from '@/lib/catalogue/line-variant'
+import { takeWords } from '@/lib/catalogue/take-words'
+import { canSplit, getPricingConfig, resolveConsumption, sizeConsumption, takeSettings } from '@/lib/stack-blueprint/pricing'
 import { Outcome, ReviewMark, Section, EYEBROW, META, errorText, fillOutcome, postProduct, useDraft, type FillReport, type Payload } from './shared'
 
 const CADENCE_LABEL = { daily: 'Every day', 'per-workout': 'On training days', 'as-needed': 'When needed' } as const
@@ -47,6 +49,10 @@ function seedFor(p: CatalogueProduct) {
     anchor: (plan?.anchor ?? '') as string,
     // Blank = follows the master SKU's servings; a number = the founder's own.
     planServings: plan && plan.servingsPerUnit !== liveServings(p) ? String(plan.servingsPerUnit) : '',
+    // How much at a time: blank is one; the most a member can choose, blank is twice that.
+    perTake: plan?.perTake ? String(plan.perTake) : '',
+    maxPerTake: plan?.maxPerTake ? String(plan.maxPerTake) : '',
+    scalesWithWeight: Boolean(plan?.scalesWithWeight),
     subscriptionProductId: p.subscriptionProductId ?? '',
     isSubscriptionOnly: p.isSubscriptionOnly ?? false,
     minSubscriptionMonths: p.minSubscriptionMonths != null ? String(p.minSubscriptionMonths) : '',
@@ -61,7 +67,19 @@ function seedFor(p: CatalogueProduct) {
   }
 }
 
-const CONSUMPTION_KEYS = ['cadence', 'daysPerWeek', 'trigger', 'anchor', 'planServings']
+const CONSUMPTION_KEYS = ['cadence', 'daysPerWeek', 'trigger', 'anchor', 'planServings', 'perTake', 'maxPerTake', 'scalesWithWeight']
+
+/** The amount fields as the product would hold them, with blanks left out. */
+function amountOf(draft: { perTake: string; maxPerTake: string; scalesWithWeight: boolean }) {
+  const n = (v: string) => (v.trim() && Number(v) > 0 ? Number(v) : null)
+  const perTake = n(draft.perTake)
+  const maxPerTake = n(draft.maxPerTake)
+  return {
+    ...(perTake && perTake !== 1 ? { perTake } : {}),
+    ...(maxPerTake ? { maxPerTake } : {}),
+    ...(draft.scalesWithWeight ? { scalesWithWeight: true } : {}),
+  }
+}
 
 /**
  * Quiz & subscription — who the quiz recommends this to, and how a monthly plan
@@ -153,12 +171,16 @@ export function QuizSection({
     if (changed.some((k) => CONSUMPTION_KEYS.includes(k))) {
       // "Auto" really clears it: the plan is then worked out from the stack
       // slot and the master's servings, which is what Auto has always meant.
-      if (!draft.cadence) fields.consumption = null
+      const amount = amountOf(draft)
+      // Auto with an amount of its own keeps how often as Auto works it out today, so the amount has somewhere to live.
+      const cadence = draft.cadence || (Object.keys(amount).length ? resolveConsumption({ ...product, consumption: undefined }).cadence : '')
+      if (!cadence) fields.consumption = null
       else {
         const servings = draft.planServings.trim() ? Number(draft.planServings) : liveServings(product)
         fields.consumption = {
-          cadence: draft.cadence,
+          cadence,
           servingsPerUnit: servings,
+          ...amount,
           ...(draft.cadence === 'daily' && Number(draft.daysPerWeek) !== 7 ? { daysPerWeek: Number(draft.daysPerWeek) } : {}),
           ...(draft.cadence === 'as-needed' && draft.trigger ? { asNeededTrigger: draft.trigger } : {}),
           ...(draft.anchor ? { anchor: draft.anchor } : {}),
@@ -323,6 +345,29 @@ export function QuizSection({
             </Select>
           )}
         </div>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(12rem, 1fr))' }} data-amount-fields>
+          <Input
+            label="At a time"
+            inputMode="decimal"
+            value={draft.perTake}
+            placeholder="1"
+            onChange={(e) => set('perTake', e.target.value)}
+            hint={`How many servings each time: 1 bar, 1 scoop, 2 capsules.${canSplit(product) ? ' Halves are fine for a powder.' : ''}`}
+          />
+          <Input
+            label="Most a member can choose"
+            inputMode="decimal"
+            value={draft.maxPerTake}
+            placeholder={String(takeSettings({ ...product, consumption: { ...(product.consumption ?? { cadence: 'daily', servingsPerUnit: shelf }), ...amountOf({ ...draft, maxPerTake: '' }) } }).maxPerTake)}
+            onChange={(e) => set('maxPerTake', e.target.value)}
+            hint="Each time, in the hub and on the results page. Blank is twice the amount above."
+          />
+          <div style={{ paddingTop: 'var(--space-5)' }}>
+            <Checkbox label="Follows body weight" checked={draft.scalesWithWeight} onChange={(e) => set('scalesWithWeight', e.target.checked)} />
+            <p style={META}>Heavier people take more each time (protein powder, say). Off: everyone takes the amount above.</p>
+          </div>
+        </div>
+        <TypicalMonth product={product} draft={draft} shelf={shelf} />
         <p style={META}>
           The shelf shows {shelf} servings — the master SKU{master ? ` (${labelsOf(master)[0]})` : ''}’s own count; change it under
           Flavours & sizes. A monthly plan is sized on {plan} servings
@@ -479,4 +524,35 @@ export function QuizSection({
   )
 }
 
-
+/**
+ * What a typical month of it comes to with the settings on screen, before they
+ * are saved: someone training about three days a week, at the amount above.
+ * The quickest way to see a product that would fill a box (twelve bars a week).
+ */
+function TypicalMonth({ product, draft, shelf }: { product: CatalogueProduct; draft: { cadence: string; daysPerWeek: string; trigger: string; planServings: string; perTake: string; maxPerTake: string; scalesWithWeight: boolean }; shelf: number }) {
+  const amount = amountOf(draft)
+  const base = resolveConsumption({ ...product, consumption: undefined })
+  const cadence = (draft.cadence || base.cadence) as typeof base.cadence
+  const trial: CatalogueProduct = {
+    ...product,
+    consumption: {
+      cadence,
+      servingsPerUnit: draft.planServings.trim() && Number(draft.planServings) > 0 ? Number(draft.planServings) : shelf,
+      ...(cadence === 'daily' && Number(draft.daysPerWeek) !== 7 ? { daysPerWeek: Number(draft.daysPerWeek) } : {}),
+      ...(cadence === 'as-needed' && draft.trigger ? { asNeededTrigger: draft.trigger as never } : {}),
+      ...amount,
+    },
+  }
+  const config = getPricingConfig()
+  const sized = sizeConsumption(trial, null, config)
+  const perMonth = Math.round(sized.occasionsPerMonth * takeSettings(trial).perTake)
+  const packs = Math.round(sized.monthlyUnits * 10) / 10
+  const price = product.basePrice * sized.monthlyUnits
+  const heavy = sized.monthlyUnits > 1.5
+  return (
+    <p style={{ ...META, color: heavy ? 'var(--tone-attention)' : META.color }} data-typical-month={heavy ? 'heavy' : 'ok'}>
+      A typical month: about {perMonth} {takeWords(trial, perMonth).replace(/^\S+\s/, '')}, so {packs} {packs === 1 ? 'pack' : 'packs'} a month, about £{price.toFixed(2)} before plan savings.
+      {heavy ? ' That’s more than one pack a month: check the amount and how often.' : ''}
+    </p>
+  )
+}

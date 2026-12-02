@@ -102,7 +102,7 @@ export async function issueGuideForOrder(order: Order): Promise<string | null> {
 export async function issueGuideForSubscription(userId: string, sub: MemberSubscription, email: string | null): Promise<string | null> {
   try {
     if (sub.guideToken) return sub.guideToken
-    const lines = sub.lines.map((l) => ({ productId: l.productId, usage: l.usageLevel ?? null }))
+    const lines = sub.lines.map((l) => ({ productId: l.productId, usage: l.usageLevel ?? null, weightBand: sub.routine?.weightBand ?? null }))
     const guide = await makeGuide('subscription', lines, sub.guideSeed)
     if (!guide) return null
     const { getSubscription, saveSubscription } = await import('@/lib/db/hub-data')

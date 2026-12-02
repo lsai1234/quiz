@@ -77,20 +77,31 @@ describe('no strong match', () => {
   })
 })
 
-describe('bodyweight dosing', () => {
-  const proteinLine = (a: QuizAnswers) => {
-    const bp = buildStackBlueprint(a, MOCK_CATALOGUE)
-    const plan = buildSubscriptionPlan(bp, MOCK_CATALOGUE, a)
+describe('bodyweight dosing: only where the founders tick it', () => {
+  const proteinLine = (a: QuizAnswers, catalogue = MOCK_CATALOGUE) => {
+    const bp = buildStackBlueprint(a, catalogue)
+    const plan = buildSubscriptionPlan(bp, catalogue, a)
     return plan.find((l) => l.product.stackSlots.includes('protein'))
   }
+  // Every protein product set to follow body weight, as a founder would tick it.
+  const ticked = MOCK_CATALOGUE.map((p) =>
+    p.stackSlots.includes('protein') ? { ...p, consumption: { ...(p.consumption ?? { cadence: 'daily' as const, servingsPerUnit: p.servings }), scalesWithWeight: true } } : p,
+  )
 
-  it('a heavier band consumes more protein per month than a lighter one', () => {
+  it('ticked: a heavier band takes more protein a month than a lighter one', () => {
     const base = { track: 'performance' as const, goals: ['muscle'] as QuizAnswers['goals'], trainingFrequency: '5-6x' as const, trainingType: ['strength'] as QuizAnswers['trainingType'], trainingFocus: 'hypertrophy', caffeineLevel: 'high' as const }
-    const light = proteinLine(A({ ...base, weightBand: '60-75' }))
-    const heavy = proteinLine(A({ ...base, weightBand: '105-plus' }))
+    const light = proteinLine(A({ ...base, weightBand: '60-75' }), ticked)
+    const heavy = proteinLine(A({ ...base, weightBand: '105-plus' }), ticked)
     expect(light).toBeDefined()
     expect(heavy).toBeDefined()
     expect(heavy!.monthlyUnits).toBeGreaterThan(light!.monthlyUnits)
+  })
+
+  it('not ticked: the founders’ amount whatever someone weighs, so nothing is multiplied behind their back', () => {
+    const base = { track: 'performance' as const, goals: ['muscle'] as QuizAnswers['goals'], trainingFrequency: '5-6x' as const, trainingType: ['strength'] as QuizAnswers['trainingType'], trainingFocus: 'hypertrophy', caffeineLevel: 'high' as const }
+    const light = proteinLine(A({ ...base, weightBand: '60-75' }))
+    const heavy = proteinLine(A({ ...base, weightBand: '105-plus' }))
+    expect(heavy!.monthlyUnits).toBe(light!.monthlyUnits)
   })
 
   it('leaves non-protein and unset-weight users unchanged', () => {

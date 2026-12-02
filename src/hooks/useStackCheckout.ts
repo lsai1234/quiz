@@ -11,7 +11,7 @@ import type { CheckoutLineItem, ValidationError, SubscriptionCheckout } from '@/
 import type { StackBlueprint } from '@/lib/stack-blueprint'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
 import type { QuizAnswers, StackLevel } from '@/lib/types'
-import type { UsageLevel } from '@/lib/stack-blueprint/pricing'
+import type { Usage } from '@/lib/stack-blueprint/pricing'
 import type { PlanType } from '@/lib/store'
 import { buildMemberSubscription } from '@/lib/recharge/mock'
 import { safetyConstraintsFrom } from '@/lib/changes/safety'
@@ -179,7 +179,7 @@ export function useStackCheckout() {
       planType: PlanType = 'oneoff',
       answers?: QuizAnswers | null,
       subOpts: {
-        usageByProductId?: Record<string, UsageLevel>
+        usageByProductId?: Record<string, Usage>
         level?: StackLevel
         introDiscountOverride?: number | null
         /** The member's "what if this becomes unavailable?" answer from the journey. */

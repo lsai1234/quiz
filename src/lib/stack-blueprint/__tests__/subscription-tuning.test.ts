@@ -2,12 +2,11 @@ import {
   sizeConsumption,
   levelSubscriptionRate,
   stackLevelOf,
-  allowedUsageLevels,
+  allowedTakes,
   calculatePricing,
   buildSubscriptionPlan,
   getPricingConfig,
-  USAGE_LEVELS,
-  type UsageLevel,
+  takeSteps,
 } from '../pricing'
 import type { StackBlueprint } from '../types'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
@@ -97,22 +96,22 @@ describe('usage-rate sizing', () => {
   })
 })
 
-describe('usage clamp keeps the plan profitable', () => {
-  it('always offers at least standard and never an out-of-range level', () => {
+describe('the amount clamp keeps the plan profitable', () => {
+  it('always offers the founders’ amount, and only the steps they allow', () => {
     const p = daily()
     const bp = blueprintOf(['whey'], 'performance')
-    const allowed = allowedUsageLevels(bp, [p], answers('daily'), 'whey', {})
-    expect(allowed).toContain('standard')
-    expect(allowed.every((l: UsageLevel) => USAGE_LEVELS.includes(l))).toBe(true)
+    const allowed = allowedTakes(bp, [p], answers('daily'), 'whey', {})
+    expect(allowed).toContain(1)
+    expect(allowed.every((n) => takeSteps(p).includes(n))).toBe(true)
   })
 
-  it('disallows usage levels that would drop the plan below the minimum monthly', () => {
-    // A low-priced single product: at light usage it ships rarely → flat monthly
+  it('disallows amounts that would drop the plan below the minimum monthly', () => {
+    // A low-priced single product: at half a scoop it ships rarely → flat monthly
     // can fall under minSubscriptionMonthly, which the clamp forbids.
     const cheap = daily({ id: 'cheap', servings: 90, basePrice: 12, cost: 4, variants: [{ id: 'cv', title: 'x', flavour: null, size: null, price: 12, compareAtPrice: null, available: true }] })
     const bp = blueprintOf(['cheap'], 'essentials')
-    const allowed = allowedUsageLevels(bp, [cheap], answers('daily'), 'cheap', {})
-    expect(allowed).toContain('standard')
-    expect(allowed.length).toBeLessThanOrEqual(USAGE_LEVELS.length)
+    const allowed = allowedTakes(bp, [cheap], answers('daily'), 'cheap', {})
+    expect(allowed).toContain(1)
+    expect(allowed.length).toBeLessThanOrEqual(takeSteps(cheap).length)
   })
 })
