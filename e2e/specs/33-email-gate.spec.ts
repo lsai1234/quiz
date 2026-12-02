@@ -81,4 +81,27 @@ test.describe('the email test', () => {
     const shots = process.env.ROUND_SHOTS
     if (shots) await panel.screenshot({ path: path.join(shots, 'email-gate-panel.png') })
   })
+
+  test('and compare them step by step in Analytics', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await founderSessionViaApi(page)
+    await page.goto('/founderhub/analytics?range=24h&tab=tests')
+    // The visits above are minutes old: count again rather than read a cached report.
+    await page.getByRole('button', { name: 'Recount' }).click()
+    const test = page.locator('[data-compare="email"]')
+    await expect(test).toBeVisible({ timeout: 60_000 })
+    await expect(test).toContainText('On · 25% asked')
+    const groups = test.locator('[data-compare-groups]')
+    await expect(groups).toContainText('Asked')
+    await expect(groups).toContainText('Straight to it')
+    await expect(test.locator('[data-compare-step]')).toHaveCount(4)
+    await expect(test.locator('[data-compare-step="Gave an email"]')).toContainText('Not asked')
+
+    await test.getByRole('radio', { name: /Lost at each step/ }).click()
+    await expect(test.getByRole('radio', { name: /Lost at each step/ })).toHaveAttribute('aria-checked', 'true')
+    await expect(page.locator('[data-brought-in]')).toContainText('Money per visit')
+    await expect(page).toHaveURL(/tab=tests/)
+    const shots = process.env.ROUND_SHOTS
+    if (shots) await page.screenshot({ path: path.join(shots, 'email-gate-analytics.png'), fullPage: true })
+  })
 })

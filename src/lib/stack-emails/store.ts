@@ -108,6 +108,18 @@ export async function compareEmailGate(since: string): Promise<EmailGateComparis
     [since],
   )
   const groups = funnelsFrom(rows)
+  const given = await emailsGivenSince(since)
+  groups.asked.laterOrders = given.laterOrders
+  return { since, groups, emails: given.emails, marketing: given.marketing }
+}
+
+/**
+ * The addresses given at the gate since `since`: how many, how many ticked news
+ * and offers, and the orders placed later under one of them. People rather
+ * than visits, so Analytics' visit filters don't narrow these.
+ */
+export async function emailsGivenSince(since: string): Promise<{ emails: number; marketing: number; laterOrders: number }> {
+  const db = await getEngine()
   const emails = await db.all<{ email: string; session_id: string | null; marketing_opt_in: number; created_at: string }>(
     'SELECT email, session_id, marketing_opt_in, created_at FROM stack_emails WHERE created_at >= ?',
     [since],
@@ -130,6 +142,5 @@ export async function compareEmailGate(since: string): Promise<EmailGateComparis
   } catch {
     // An orders table without an email column (an old database) just means none counted.
   }
-  groups.asked.laterOrders = later
-  return { since, groups, emails: emails.length, marketing: emails.filter((e) => Number(e.marketing_opt_in) === 1).length }
+  return { emails: emails.length, marketing: emails.filter((e) => Number(e.marketing_opt_in) === 1).length, laterOrders: later }
 }

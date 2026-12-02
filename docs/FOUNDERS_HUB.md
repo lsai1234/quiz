@@ -394,6 +394,34 @@ browsers named), channel, source, campaign or partner code, country, first page,
 day of week and hour. A "Show only" filter narrows every figure on the page to
 one group; the founders' own visits are left out unless ticked in.
 
+The page is a tab per question, under the one row of controls; the tab, the
+plotted figure and the controls are all in the URL (`?tab=`, `?plot=`), so a
+view can be bookmarked or sent:
+
+- **Overview**: the headline figures are buttons; the one picked is the one
+  plotted over time (the time-to-finish figure opens Quiz time instead). Under
+  the chart, "Worth a look" says where the biggest drop is and how the email
+  test stands, each with a button to its tab.
+- **Drop-off**: the funnel, shown as "Still with us" (share of everyone who
+  landed) or "Lost at each step"; then the quiz question by question, and the
+  question the people who left were on.
+- **Quiz time**: how long finishing takes, as figures and a spread.
+- **People**: the breakdowns, a group at a time (who, devices, where from,
+  when), on the measure picked: share, started, finished or bought. On a rate,
+  each bar has a line at everyone's rate, and each row says how far above or
+  below it is, in points; a row from under 10 visits says it is too few to read
+  much into.
+- **Tests**: each running test's two groups side by side, a step at a time,
+  "Still with us" or "Lost at each step", with the gap between them in points.
+  The email test (Settings → The quiz) runs from reaching the stack through
+  giving an email, seeing the stack and checkout to ordering, then what each
+  group brought in: orders, money per visit, and orders placed later under an
+  address given at the gate. The quiz versions show the same way, from starting
+  the quiz to buying, once both have visitors. The groups count the same visits
+  as the rest of the page; the addresses given and the later orders count
+  people, so the filters don't narrow those. A note says when either group is
+  under 100 visits and a few either way would swing it.
+
 How it is kept:
 
 - **`page_view`** (`components/analytics/PageViews.tsx`, root layout) is the top

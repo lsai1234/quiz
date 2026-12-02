@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { Card, Note, Segmented } from '@/components/system'
 import type { EmailGateSettings as Settings } from '@/lib/experiments/email-gate'
@@ -88,7 +89,10 @@ export function EmailGateSettings() {
         <p style={{ fontSize: 'var(--text-meta)', color: 'var(--ink-3)', margin: 'var(--space-1) 0 var(--space-3)' }}>
           Visits that reached their stack, your own left out. {comparison.emails} {comparison.emails === 1 ? 'email' : 'emails'} given,{' '}
           {comparison.marketing} with news and offers ticked.{' '}
-          {!readable && `Worth reading once each group has ${READABLE_AT} visits; until then, a few visits either way swing it.`}
+          {!readable && `Worth reading once each group has ${READABLE_AT} visits; until then, a few visits either way swing it.`}{' '}
+          <Link href="/founderhub/analytics?tab=tests" style={{ color: 'var(--ink-2)', textDecoration: 'underline' }} data-email-gate-analytics>
+            Compare them step by step in Analytics
+          </Link>
         </p>
         <div className="overflow-x-auto">
           <table className="w-full" style={{ fontSize: 'var(--text-meta)', borderCollapse: 'collapse' }}>

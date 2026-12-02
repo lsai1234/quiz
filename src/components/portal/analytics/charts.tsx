@@ -326,17 +326,40 @@ function roundedTop(x: number, y: number, w: number, h: number, r: number): stri
  * label and figures say what 100% is.
  */
 export function ShareBar({ value, label }: { value: number; label: string }) {
+  return <Bar value={value} label={label} />
+}
+
+const FILL = { accent: 'var(--accent)', neutral: 'var(--ink-3)', attention: 'var(--tone-attention)' } as const
+
+/**
+ * One horizontal bar, 0–1, on a faint track. `mark` draws a thin tick across
+ * it at a reference value (everyone's rate, say), so a row reads as above or
+ * below the rest at a glance; the label carries the same comparison in words.
+ * `neutral` is the comparison's baseline beside an accent bar: told apart by
+ * the name printed on each row, never by the colour alone.
+ */
+export function Bar({ value, label, tone = 'accent', mark = null }: { value: number; label: string; tone?: keyof typeof FILL; mark?: number | null }) {
+  const width = Math.max(value > 0 ? 1 : 0, Math.min(100, value * 100))
   return (
-    <div role="img" aria-label={label} style={{ height: 'var(--space-2)', width: '100%' }}>
+    <div role="img" aria-label={label} className="relative" style={{ height: 'var(--space-2)', width: '100%', background: 'var(--surface-2)', borderRadius: 'var(--chart-mark-radius)' }}>
       <div
-        style={{
-          height: '100%',
-          width: `${Math.max(value > 0 ? 1 : 0, Math.min(100, value * 100))}%`,
-          background: 'var(--accent)',
-          borderRadius: '0 var(--chart-mark-radius) var(--chart-mark-radius) 0',
-          transition: 'width var(--duration-slow) var(--ease-settle)',
-        }}
+        className="analytics-bar"
+        style={{ height: '100%', width: `${width}%`, background: FILL[tone], borderRadius: '0 var(--chart-mark-radius) var(--chart-mark-radius) 0' }}
       />
+      {mark !== null && Number.isFinite(mark) && (
+        <span
+          aria-hidden
+          className="absolute"
+          style={{
+            left: `calc(${Math.min(100, Math.max(0, mark * 100))}% - 1px)`,
+            top: 'calc(var(--space-1) * -1)',
+            bottom: 'calc(var(--space-1) * -1)',
+            width: '2px',
+            borderRadius: 'var(--radius-pill)',
+            background: 'var(--ink-1)',
+          }}
+        />
+      )}
     </div>
   )
 }

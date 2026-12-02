@@ -1,7 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Badge, Button, Card, ChargeMeter, Checkbox, Disclosure, EmptyState, Note, Segmented, Select, Skeleton, Tabs } from '@/components/system'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Badge, Button, Card, ChargeMeter, Checkbox, EmptyState, Note, Segmented, Select, Skeleton, Tabs } from '@/components/system'
 import { Icon } from '@/components/ui/Icon'
 import type { AnalyticsPayload, Ladder } from '@/lib/analytics/report-cache'
 import {
@@ -12,17 +12,22 @@ import {
   type RangeKey,
   type Segment,
   type SeriesPoint,
+  type SegmentRow,
   type Totals,
 } from '@/lib/analytics/report'
-import { ColumnChart, ShareBar, TrendChart } from './charts'
+import { Bar, ColumnChart, ShareBar, TrendChart } from './charts'
 import { change, count, date, duration, money, pct } from './format'
+import { Gap, Section, TableView, cardTitle, figure, meta, nums, rowLabel } from './parts'
+import { TestsPanel } from './TestsPanel'
 
 /**
  * The Founders Hub's Analytics page.
  *
- * Ordered by the questions in the order they get asked: how many people came,
- * is that going up, where do they fall off, how long does the quiz take them,
- * and who — on what, from where — is doing better or worse than the rest.
+ * One question per tab rather than one long scroll: the overview (how many
+ * came, and is that going up — pick a figure to plot it), where they leave,
+ * how long the quiz takes, who they are (and which of them do better than the
+ * rest, on the measure you pick), and the tests, side by side. The tab, the
+ * plotted figure and the controls all live in the URL.
  *
  * Every figure counts visits, and every figure on the page is scoped by the one
  * row of controls at the top: the period, the founders' own visits in or out,
@@ -57,6 +62,16 @@ const METRICS: { value: Metric; label: string; title: string }[] = [
   { value: 'purchased', label: 'Bought', title: 'Bought after the quiz' },
 ]
 
+type TabId = 'overview' | 'journey' | 'time' | 'people' | 'tests'
+
+const TABS: { id: TabId; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'journey', label: 'Drop-off' },
+  { id: 'time', label: 'Quiz time' },
+  { id: 'people', label: 'People' },
+  { id: 'tests', label: 'Tests' },
+]
+
 const GROUPS: { id: string; label: string; dims: DimensionKey[] }[] = [
   { id: 'people', label: 'Who', dims: ['age_bracket', 'gender', 'track', 'primary_goal', 'arm', 'door'] },
   { id: 'devices', label: 'Devices', dims: ['device', 'os', 'browser'] },
@@ -64,37 +79,43 @@ const GROUPS: { id: string; label: string; dims: DimensionKey[] }[] = [
   { id: 'when', label: 'When', dims: ['weekday', 'hour'] },
 ]
 
-const eyebrow = {
-  fontSize: 'var(--text-micro)',
-  fontWeight: 'var(--weight-strong)',
-  fontFamily: 'var(--font-display)',
-  letterSpacing: 'var(--tracking-eyebrow)',
-  textTransform: 'uppercase',
-  color: 'var(--ink-3)',
-} as const
-
-const meta = { fontSize: 'var(--text-meta)', lineHeight: 'var(--leading-snug)', color: 'var(--ink-3)' } as const
-
-const cardTitle = {
-  fontSize: 'var(--text-body)',
-  fontWeight: 'var(--weight-strong)',
-  fontFamily: 'var(--font-display)',
-  color: 'var(--ink-1)',
-} as const
-
-function readUrl(): { range: RangeKey; filters: string[]; internal: boolean } {
-  const fallback = { range: '30d' as RangeKey, filters: [] as string[], internal: false }
-  if (typeof window === 'undefined') return fallback
-  const q = new URLSearchParams(window.location.search)
-  const range = RANGE_OPTIONS.find((o) => o.value === q.get('range'))?.value ?? fallback.range
-  return { range, filters: q.getAll('f'), internal: q.get('internal') === '1' }
+interface View {
+  range: RangeKey
+  filters: string[]
+  internal: boolean
+  tab: TabId
+  metric: Metric
 }
 
+const DEFAULT_METRIC: Metric = 'started'
+
+function readUrl(): View {
+  const fallback: View = { range: '30d', filters: [], internal: false, tab: 'overview', metric: DEFAULT_METRIC }
+  if (typeof window === 'undefined') return fallback
+  const q = new URLSearchParams(window.location.search)
+  return {
+    range: RANGE_OPTIONS.find((o) => o.value === q.get('range'))?.value ?? fallback.range,
+    filters: q.getAll('f'),
+    internal: q.get('internal') === '1',
+    tab: TABS.find((t) => t.id === q.get('tab'))?.id ?? fallback.tab,
+    metric: METRICS.find((m) => m.value === q.get('plot'))?.value ?? fallback.metric,
+  }
+}
+
+/** What the report is asked for: the slice every figure is counted from. */
 function query(range: RangeKey, filters: string[], internal: boolean, fresh = false): string {
   const q = new URLSearchParams({ range })
   for (const f of filters) q.append('f', f)
   if (internal) q.set('internal', '1')
   if (fresh) q.set('fresh', '1')
+  return q.toString()
+}
+
+/** The page's own address: the slice, plus where the founder is looking. */
+function pageQuery(v: View): string {
+  const q = new URLSearchParams(query(v.range, v.filters, v.internal))
+  if (v.tab !== 'overview') q.set('tab', v.tab)
+  if (v.metric !== DEFAULT_METRIC) q.set('plot', v.metric)
   return q.toString()
 }
 
@@ -106,18 +127,26 @@ export function AnalyticsPage() {
   const [data, setData] = useState<AnalyticsPayload | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [metric, setMetric] = useState<Metric>('started')
+  const [metric, setMetric] = useState<Metric>(DEFAULT_METRIC)
+  const [tab, setTab] = useState<TabId>('overview')
   const request = useRef(0)
 
   // The view lives in the URL, so a founder can bookmark "last 7 days, phones
-  // only" or send it to the other one. Read once on arrival.
+  // only, the tests" or send it to the other one. Read once on arrival.
   useEffect(() => {
     const u = readUrl()
     setRange(u.range)
     setFilters(u.filters)
     setInternal(u.internal)
+    setTab(u.tab)
+    setMetric(u.metric)
     setReady(true)
   }, [])
+
+  useEffect(() => {
+    if (!ready) return
+    window.history.replaceState(null, '', `${window.location.pathname}?${pageQuery({ range, filters, internal, tab, metric })}`)
+  }, [ready, range, filters, internal, tab, metric])
 
   const load = useCallback(
     (fresh = false) => {
@@ -125,7 +154,6 @@ export function AnalyticsPage() {
       setLoading(true)
       setError(null)
       const qs = query(range, filters, internal, fresh)
-      window.history.replaceState(null, '', `${window.location.pathname}?${query(range, filters, internal)}`)
       fetch(`/api/portal/analytics?${qs}`)
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
         .then((d: AnalyticsPayload) => {
@@ -247,20 +275,29 @@ export function AnalyticsPage() {
                 : 'Visits appear here as soon as people open the site — counted from our own events, with no third-party tracking.'}
             </EmptyState>
           ) : (
-            <>
-              <Kpis
-                totals={data.report.totals}
-                previous={data.report.previous}
-                range={range}
-                trackingSince={data.report.contextSince}
-                previousFrom={data.report.range.previousFrom}
-              />
-              <Trend series={data.report.series} metric={metric} onMetric={setMetric} totals={data.report.totals} />
-              <Funnel data={data} />
-              <Questions ladders={data.ladders} leftAt={data.report.leftAt} sampled={data.ladderSampled} />
-              <TimeOnQuiz data={data} />
-              <Breakdowns segments={data.report.segments} onFilter={addFilter} active={filters} />
-            </>
+            <Tabs
+              label="Analytics views"
+              value={tab}
+              onChange={(id) => setTab(id as TabId)}
+              tabs={TABS.map((t) => ({
+                id: t.id,
+                label: t.label,
+                content: (
+                  <div data-analytics-tab={t.id}>
+                    {t.id === 'overview' && <Overview data={data} range={range} metric={metric} onMetric={setMetric} onTab={setTab} />}
+                    {t.id === 'journey' && (
+                      <div className="flex flex-col" style={{ gap: 'var(--space-8)' }}>
+                        <Funnel data={data} />
+                        <Questions ladders={data.ladders} leftAt={data.report.leftAt} sampled={data.ladderSampled} />
+                      </div>
+                    )}
+                    {t.id === 'time' && <TimeOnQuiz data={data} />}
+                    {t.id === 'people' && <Breakdowns segments={data.report.segments} onFilter={addFilter} active={filters} />}
+                    {t.id === 'tests' && <TestsPanel data={data} />}
+                  </div>
+                ),
+              }))}
+            />
           )}
         </div>
       )}
@@ -284,8 +321,8 @@ function Header() {
         Analytics
       </h1>
       <p style={{ fontSize: 'var(--text-body)', lineHeight: 'var(--leading-loose)', color: 'var(--ink-3)', marginTop: 'var(--space-2)', maxWidth: '42rem' }}>
-        How many people come, where they fall off, how long the quiz takes them, and who they are — from our own
-        anonymous events, a visit at a time.
+        How many people come, where they leave, how long the quiz takes them, who they are and how the tests are
+        going — from our own anonymous events, a visit at a time.
       </p>
     </div>
   )
@@ -355,7 +392,39 @@ function Notices({ data }: { data: AnalyticsPayload }) {
   )
 }
 
-// ─── Headline figures ───────────────────────────────────────────────────────
+// ─── Overview ───────────────────────────────────────────────────────────────
+
+function Overview({
+  data,
+  range,
+  metric,
+  onMetric,
+  onTab,
+}: {
+  data: AnalyticsPayload
+  range: RangeKey
+  metric: Metric
+  onMetric: (m: Metric) => void
+  onTab: (t: TabId) => void
+}) {
+  const { report } = data
+  return (
+    <div className="flex flex-col" style={{ gap: 'var(--space-6)' }}>
+      <Kpis
+        totals={report.totals}
+        previous={report.previous}
+        range={range}
+        trackingSince={report.contextSince}
+        previousFrom={report.range.previousFrom}
+        metric={metric}
+        onMetric={onMetric}
+        onTab={onTab}
+      />
+      <Trend series={report.series} metric={metric} totals={report.totals} />
+      <WorthALook data={data} onTab={onTab} />
+    </div>
+  )
+}
 
 function Kpis({
   totals,
@@ -363,12 +432,18 @@ function Kpis({
   range,
   trackingSince,
   previousFrom,
+  metric,
+  onMetric,
+  onTab,
 }: {
   totals: Totals
   previous: Totals | null
   range: RangeKey
   trackingSince: string | null
   previousFrom: string | null
+  metric: Metric
+  onMetric: (m: Metric) => void
+  onTab: (t: TabId) => void
 }) {
   const vs = PREVIOUS[range]
   // Page views began with this page. Before then a visit was only seen if it
@@ -376,11 +451,23 @@ function Kpis({
   // landing views on paper than it had — and "up 40%" would be the tracking,
   // not the traffic.
   const sinceTracking = !trackingSince || (previousFrom !== null && previousFrom < trackingSince) ? trackingSince ?? '' : null
-  const tiles: { label: string; value: string; sub?: string; now: number; before?: number; neutral?: boolean; countedFrom?: string | null }[] = [
-    { label: 'Visits', value: count(totals.visits), now: totals.visits, before: previous?.visits, sub: `${count(totals.shopVisits)} looked at the shop`, countedFrom: sinceTracking },
-    { label: 'Opened the landing page', value: count(totals.landing), now: totals.landing, before: previous?.landing, countedFrom: sinceTracking },
+  const tiles: {
+    label: string
+    value: string
+    sub?: string
+    now: number
+    before?: number
+    neutral?: boolean
+    countedFrom?: string | null
+    /** The figure the tile plots, or the tab it opens. */
+    plots?: Metric
+    opens?: TabId
+  }[] = [
+    { label: 'Visits', plots: 'visits', value: count(totals.visits), now: totals.visits, before: previous?.visits, sub: `${count(totals.shopVisits)} looked at the shop`, countedFrom: sinceTracking },
+    { label: 'Opened the landing page', plots: 'landing', value: count(totals.landing), now: totals.landing, before: previous?.landing, countedFrom: sinceTracking },
     {
       label: 'Started the quiz',
+      plots: 'started',
       value: count(totals.started),
       now: totals.started,
       before: previous?.started,
@@ -388,6 +475,7 @@ function Kpis({
     },
     {
       label: 'Finished it',
+      plots: 'finished',
       value: count(totals.finished),
       now: totals.finished,
       before: previous?.finished,
@@ -395,6 +483,7 @@ function Kpis({
     },
     {
       label: 'Bought',
+      plots: 'purchased',
       value: count(totals.purchased),
       now: totals.purchased,
       before: previous?.purchased,
@@ -402,6 +491,7 @@ function Kpis({
     },
     {
       label: 'Time to finish',
+      opens: 'time',
       value: duration(totals.medianQuizSeconds),
       now: totals.medianQuizSeconds ?? 0,
       before: previous?.medianQuizSeconds ?? undefined,
@@ -413,33 +503,45 @@ function Kpis({
 
   return (
     <section aria-label="Headline figures">
+      <p style={{ ...meta, marginBottom: 'var(--space-3)' }}>Pick a figure to plot it below.</p>
       <div className="grid grid-cols-2 sm:grid-cols-3" style={{ gap: 'var(--space-3)' }}>
-        {tiles.map((t) => (
-          <Card key={t.label} elevation={1} padding="tight">
-            <p style={meta}>{t.label}</p>
-            <p
-              style={{
-                fontSize: 'var(--text-title)',
-                fontWeight: 'var(--weight-display)',
-                fontFamily: 'var(--font-display)',
-                letterSpacing: 'var(--tracking-title)',
-                color: 'var(--ink-1)',
-                marginTop: 'var(--space-1)',
-              }}
+        {tiles.map((t) => {
+          const on = t.plots === metric
+          return (
+            <Button
+              key={t.label}
+              layout="stack"
+              fullWidth
+              aria-pressed={t.plots ? on : undefined}
+              onClick={() => (t.plots ? onMetric(t.plots) : t.opens && onTab(t.opens))}
+              data-kpi={t.plots ?? t.opens}
             >
-              {t.value}
-            </p>
-            {t.sub && <p style={{ ...meta, marginTop: 'var(--space-1)' }}>{t.sub}</p>}
-            {range !== 'all' &&
-              (t.countedFrom !== undefined && t.countedFrom !== null ? (
-                <p style={{ ...meta, marginTop: 'var(--space-1)' }}>
-                  {t.countedFrom ? `Counted from ${date(t.countedFrom)} — no fair comparison yet` : 'Counted from now on'}
-                </p>
-              ) : (
-                <Delta value={change(t.now, t.before)} vs={vs} neutral={t.neutral} />
-              ))}
-          </Card>
-        ))}
+              {/* The plotted tile wears the accent filament and a chart glyph:
+                  a shape as well as a colour, and aria-pressed for a reader. */}
+              <span
+                aria-hidden
+                style={{ height: '2px', borderRadius: 'var(--radius-pill)', background: on ? 'var(--fill-accent)' : 'transparent', marginBottom: 'var(--space-1)' }}
+              />
+              <span className="flex items-start justify-between" style={{ gap: 'var(--space-2)' }}>
+                <span style={{ ...meta, fontFamily: 'var(--font-body)', fontWeight: 'var(--weight-body)', letterSpacing: 'normal' }}>{t.label}</span>
+                {on && <Icon name="activity" size={14} />}
+                {t.opens && <Icon name="arrow-right" size={14} />}
+              </span>
+              <span className="block" style={{ ...figure, marginTop: 'var(--space-1)' }}>
+                {t.value}
+              </span>
+              {t.sub && <span className="block" style={{ ...meta, fontFamily: 'var(--font-body)', fontWeight: 'var(--weight-body)', letterSpacing: 'normal', marginTop: 'var(--space-1)' }}>{t.sub}</span>}
+              {range !== 'all' &&
+                (t.countedFrom !== undefined && t.countedFrom !== null ? (
+                  <span className="block" style={{ ...meta, fontFamily: 'var(--font-body)', fontWeight: 'var(--weight-body)', letterSpacing: 'normal', marginTop: 'var(--space-1)' }}>
+                    {t.countedFrom ? `Counted from ${date(t.countedFrom)} — no fair comparison yet` : 'Counted from now on'}
+                  </span>
+                ) : (
+                  <Delta value={change(t.now, t.before)} vs={vs} neutral={t.neutral} />
+                ))}
+            </Button>
+          )
+        })}
       </div>
       {totals.allPurchases > totals.purchased && (
         <p style={{ fontSize: 'var(--text-meta)', color: 'var(--ink-2)', marginTop: 'var(--space-2)' }}>
@@ -453,44 +555,87 @@ function Kpis({
 
 /** Up or down against the period before — with an arrow and a sign, never colour alone. */
 function Delta({ value, vs, neutral }: { value: number | null; vs: string; neutral?: boolean }) {
+  const text = { ...meta, fontFamily: 'var(--font-body)', fontWeight: 'var(--weight-body)', letterSpacing: 'normal', marginTop: 'var(--space-1)' } as const
   if (value === null) {
-    return <p style={{ ...meta, marginTop: 'var(--space-1)' }}>Nothing to compare with yet</p>
+    return <span className="block" style={text}>Nothing to compare with yet</span>
   }
   const flat = Math.abs(value) < 0.005
   const up = value > 0
   const colour = flat || neutral ? 'var(--ink-3)' : up ? 'var(--tone-positive)' : 'var(--tone-attention)'
   return (
-    <p className="flex items-center" style={{ ...meta, color: colour, gap: 'var(--space-1)', marginTop: 'var(--space-1)' }}>
+    <span className="flex items-center" style={{ ...text, color: colour, gap: 'var(--space-1)' }}>
       {!flat && <Icon name={up ? 'trending-up' : 'trending-down'} size={12} />}
       <span>
         {flat ? 'No change' : `${up ? '+' : '−'}${pct(Math.abs(value))}`} on {vs}
       </span>
-    </p>
+    </span>
   )
 }
 
-// ─── Over time ──────────────────────────────────────────────────────────────
-
-function Trend({ series, metric, onMetric, totals }: { series: SeriesPoint[]; metric: Metric; onMetric: (m: Metric) => void; totals: Totals }) {
+function Trend({ series, metric, totals }: { series: SeriesPoint[]; metric: Metric; totals: Totals }) {
   const m = METRICS.find((x) => x.value === metric)!
   const points = series.map((p) => ({ label: p.label, title: p.title, value: p[metric] }))
   const total = metric === 'purchased' ? totals.purchased : totals[metric]
   return (
     <Section title="Over time">
       <Card elevation={1}>
-        <div className="flex flex-col" style={{ gap: 'var(--space-4)' }}>
-          <Segmented label="What to plot" options={METRICS.map(({ value, label }) => ({ value, label }))} value={metric} onChange={onMetric} />
+        <div className="flex flex-col" style={{ gap: 'var(--space-4)' }} data-trend={metric}>
           <div className="flex items-baseline justify-between flex-wrap" style={{ gap: 'var(--space-2)' }}>
             <p style={cardTitle}>{m.title}</p>
             <p style={meta}>{count(total)} in this period</p>
           </div>
           <TrendChart points={points} format={(n) => count(Math.round(n))} label={`${m.title}, over time`} />
-          <TableView
-            head={['When', m.label]}
-            rows={series.map((p) => [p.title, count(p[metric])])}
-          />
+          <TableView head={['When', m.label]} rows={series.map((p) => [p.title, count(p[metric])])} />
         </div>
       </Card>
+    </Section>
+  )
+}
+
+/**
+ * The two or three things on the other tabs most worth a look, each with the
+ * way there: the biggest drop, and the email test while it has groups.
+ */
+function WorthALook({ data, onTab }: { data: AnalyticsPayload; onTab: (t: TabId) => void }) {
+  const stages = data.report.funnel
+  const worst = stages.slice(1).reduce<(typeof stages)[number] | null>((w, s) => (s.dropped > 0 && (!w || s.dropped > w.dropped) ? s : w), null)
+  const worstIndex = worst ? stages.indexOf(worst) : -1
+  const test = data.emailTest
+  const groups = test && test.groups.asked.reached + test.groups.open.reached > 0 ? test.groups : null
+  if (!worst && !groups) return null
+
+  return (
+    <Section title="Worth a look">
+      <div className="grid sm:grid-cols-2" style={{ gap: 'var(--space-3)' }}>
+        {worst && (
+          <Card tone="attention" padding="normal">
+            <p style={{ fontSize: 'var(--text-body-sm)', lineHeight: 'var(--leading-loose)', color: 'var(--ink-1)' }}>
+              The biggest drop is between <strong>{stages[worstIndex - 1].label.toLowerCase()}</strong> and{' '}
+              <strong>{worst.label.toLowerCase()}</strong>: {count(worst.dropped)} people, {pct(1 - worst.fromPrevious)} of everyone who got
+              that far.
+            </p>
+            <div style={{ marginTop: 'var(--space-3)' }}>
+              <Button size="sm" iconRight="arrow-right" onClick={() => onTab('journey')} data-go="journey">
+                See where they leave
+              </Button>
+            </div>
+          </Card>
+        )}
+        {groups && (
+          <Card elevation={1} padding="normal">
+            <p style={{ fontSize: 'var(--text-body-sm)', lineHeight: 'var(--leading-loose)', color: 'var(--ink-1)' }}>
+              The email test: <strong>{pct(groups.asked.reached ? groups.asked.ordered / groups.asked.reached : 0)}</strong> of those asked ordered,
+              against <strong>{pct(groups.open.reached ? groups.open.ordered / groups.open.reached : 0)}</strong> of those who went straight to
+              their stack ({count(groups.asked.reached)} and {count(groups.open.reached)} visits).
+            </p>
+            <div style={{ marginTop: 'var(--space-3)' }}>
+              <Button size="sm" iconRight="arrow-right" onClick={() => onTab('tests')} data-go="tests">
+                Compare the groups
+              </Button>
+            </div>
+          </Card>
+        )}
+      </div>
     </Section>
   )
 }
@@ -498,6 +643,7 @@ function Trend({ series, metric, onMetric, totals }: { series: SeriesPoint[]; me
 // ─── The funnel ─────────────────────────────────────────────────────────────
 
 function Funnel({ data }: { data: AnalyticsPayload }) {
+  const [view, setView] = useState<'kept' | 'lost'>('kept')
   const stages = data.report.funnel
   const worst = stages.slice(1).reduce<(typeof stages)[number] | null>((w, s) => (s.dropped > 0 && (!w || s.dropped > w.dropped) ? s : w), null)
   const worstIndex = worst ? stages.indexOf(worst) : -1
@@ -516,43 +662,66 @@ function Funnel({ data }: { data: AnalyticsPayload }) {
         </div>
       )}
       <Card elevation={1}>
-        <ol className="flex flex-col" style={{ gap: 'var(--space-3)' }}>
-          {stages.map((s, i) => (
-            <li key={s.key}>
-              {i > 0 && s.dropped > 0 && (
-                <p
-                  className="flex items-center"
-                  style={{
-                    ...meta,
-                    gap: 'var(--space-1)',
-                    marginBottom: 'var(--space-2)',
-                    color: i === worstIndex ? 'var(--tone-attention)' : 'var(--ink-3)',
-                  }}
-                >
-                  <Icon name="trending-down" size={12} />
-                  {count(s.dropped)} left here ({pct(1 - s.fromPrevious)})
-                </p>
-              )}
-              <div className="flex items-baseline justify-between" style={{ gap: 'var(--space-2)', marginBottom: 'var(--space-2)' }}>
-                <span style={{ fontSize: 'var(--text-body-sm)', fontWeight: 'var(--weight-strong)', color: 'var(--ink-1)' }}>{s.label}</span>
-                <span className="whitespace-nowrap" style={{ ...meta, fontVariantNumeric: 'tabular-nums' }}>
-                  <strong style={{ color: 'var(--ink-1)' }}>{count(s.sessions)}</strong> · {pct(s.ofTop)}
-                </span>
-              </div>
-              <ChargeMeter
-                value={Math.max(s.sessions > 0 ? 2 : 0, s.ofTop * 100)}
-                label={`${s.label}: ${s.sessions} visits, ${pct(s.ofTop)} of everyone who opened the landing page`}
-                tone={i === worstIndex ? 'attention' : 'accent'}
-                size="sm"
-                showValue={false}
-              />
-            </li>
-          ))}
+        <Segmented
+          label="Show"
+          columns={2}
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'kept', label: 'Still with us', sub: 'share of everyone who landed' },
+            { value: 'lost', label: 'Lost at each step', sub: 'share who went at that step' },
+          ]}
+        />
+        <ol className="flex flex-col" style={{ gap: 'var(--space-4)', marginTop: 'var(--space-5)' }} data-funnel={view}>
+          {stages.map((s, i) => {
+            const lostRate = i === 0 ? 0 : 1 - s.fromPrevious
+            const isWorst = i === worstIndex
+            return (
+              <li key={s.key} data-stage={s.key}>
+                <div className="flex items-baseline justify-between" style={{ gap: 'var(--space-2)', marginBottom: 'var(--space-2)' }}>
+                  <span style={rowLabel}>{s.label}</span>
+                  <span className="whitespace-nowrap" style={{ ...meta, ...nums }}>
+                    {view === 'kept' ? (
+                      <>
+                        <strong style={{ color: 'var(--ink-1)' }}>{count(s.sessions)}</strong> · {pct(s.ofTop)}
+                      </>
+                    ) : i === 0 ? (
+                      <>
+                        <strong style={{ color: 'var(--ink-1)' }}>{count(s.sessions)}</strong> to begin with
+                      </>
+                    ) : (
+                      <span style={{ color: isWorst ? 'var(--tone-attention)' : undefined }}>
+                        <strong style={{ color: isWorst ? 'var(--tone-attention)' : 'var(--ink-1)' }}>{pct(lostRate)}</strong> left · {count(s.dropped)}
+                      </span>
+                    )}
+                  </span>
+                </div>
+                {(view === 'kept' || i > 0) && (
+                  <ChargeMeter
+                    value={view === 'kept' ? Math.max(s.sessions > 0 ? 2 : 0, s.ofTop * 100) : Math.max(s.dropped > 0 ? 2 : 0, lostRate * 100)}
+                    label={
+                      view === 'kept'
+                        ? `${s.label}: ${s.sessions} visits, ${pct(s.ofTop)} of everyone who opened the landing page`
+                        : `${s.label}: ${s.dropped} left at this step, ${pct(lostRate)} of those who got that far`
+                    }
+                    tone={isWorst ? 'attention' : 'accent'}
+                    size="sm"
+                    showValue={false}
+                  />
+                )}
+                {isWorst && <span className="sr-only"> The biggest drop.</span>}
+              </li>
+            )
+          })}
         </ol>
+        <TableView
+          head={['Step', 'Visits', 'Of everyone', 'Left at this step']}
+          rows={stages.map((s, i) => [s.label, count(s.sessions), pct(s.ofTop), i === 0 ? '—' : `${count(s.dropped)} · ${pct(1 - s.fromPrevious)}`])}
+        />
       </Card>
       <p style={{ ...meta, marginTop: 'var(--space-2)' }}>
         Each visit counts at the furthest step it reached. Visits that went straight to the shop are left out here and
-        counted in Visits above.
+        counted in Visits on the overview.
       </p>
     </Section>
   )
@@ -692,30 +861,54 @@ function TimeOnQuiz({ data }: { data: AnalyticsPayload }) {
 
 // ─── Breakdowns ─────────────────────────────────────────────────────────────
 
+type Measure = 'share' | 'started' | 'finished' | 'bought'
+
+const MEASURES: { value: Measure; label: string; title: string }[] = [
+  { value: 'share', label: 'Share', title: 'Share of everyone counted' },
+  { value: 'started', label: 'Started', title: 'Started the quiz, of their visits' },
+  { value: 'finished', label: 'Finished', title: 'Finished the quiz, of those who started' },
+  { value: 'bought', label: 'Bought', title: 'Bought, of those who started' },
+]
+
+/** Which measures mean something for a breakdown: a count of starters can't show who started. */
+const MEASURES_FOR: Record<Segment['base'], Measure[]> = {
+  visits: ['share', 'started', 'finished', 'bought'],
+  starters: ['share', 'finished', 'bought'],
+  finishers: ['share', 'bought'],
+}
+
+/** A row's rate on a measure, as the part and the whole it is counted from. */
+function partOf(r: Pick<SegmentRow, 'visits' | 'started' | 'finished' | 'purchased'>, m: Measure): { n: number; of: number } {
+  if (m === 'started') return { n: r.started, of: r.visits }
+  if (m === 'finished') return { n: r.finished, of: r.started }
+  if (m === 'bought') return { n: r.purchased, of: r.started }
+  return { n: r.visits, of: 0 }
+}
+
+/** Below this many in a row's whole, its rate is said to be from few visits. */
+const FEW = 10
+
 function Breakdowns({ segments, onFilter, active }: { segments: Segment[]; onFilter: (f: string) => void; active: string[] }) {
   const byKey = useMemo(() => new Map(segments.map((s) => [s.key, s])), [segments])
+  const [group, setGroup] = useState(GROUPS[0].id)
+  const [measure, setMeasure] = useState<Measure>('share')
+  const g = GROUPS.find((x) => x.id === group) ?? GROUPS[0]
+
   return (
     <Section title="Who, on what, from where">
-      <Tabs
-        label="Breakdowns"
-        tabs={GROUPS.map((g) => ({
-          id: g.id,
-          label: g.label,
-          content: (
-            <div className="grid sm:grid-cols-2" style={{ gap: 'var(--space-3)', marginTop: 'var(--space-3)' }}>
-              {g.dims.map((d) => {
-                const s = byKey.get(d)
-                if (!s) return null
-                return g.id === 'when' ? (
-                  <WhenCard key={d} segment={s} />
-                ) : (
-                  <BreakdownCard key={d} segment={s} onFilter={onFilter} active={active} />
-                )
-              })}
-            </div>
-          ),
-        }))}
-      />
+      <div className="flex flex-col" style={{ gap: 'var(--space-3)' }}>
+        <Segmented label="Break down by" columns={4} value={g.id} onChange={setGroup} options={GROUPS.map((x) => ({ value: x.id, label: x.label }))} />
+        {g.id !== 'when' && (
+          <Segmented label="Measure" columns={4} value={measure} onChange={setMeasure} options={MEASURES.map(({ value, label }) => ({ value, label }))} />
+        )}
+      </div>
+      <div className="grid sm:grid-cols-2" style={{ gap: 'var(--space-3)', marginTop: 'var(--space-4)' }} data-breakdown={g.id}>
+        {g.dims.map((d) => {
+          const s = byKey.get(d)
+          if (!s) return null
+          return g.id === 'when' ? <WhenCard key={d} segment={s} /> : <BreakdownCard key={d} segment={s} measure={measure} onFilter={onFilter} active={active} />
+        })}
+      </div>
     </Section>
   )
 }
@@ -726,26 +919,42 @@ const BASE_TEXT: Record<Segment['base'], (n: number) => string> = {
   finishers: (n) => `Of ${count(n)} people who finished the quiz`,
 }
 
-function BreakdownCard({ segment, onFilter, active }: { segment: Segment; onFilter: (f: string) => void; active: string[] }) {
+const ONLY_SHARE: Record<Segment['base'], string> = {
+  visits: '',
+  starters: 'Everyone counted here started the quiz, so this shows the share.',
+  finishers: 'Everyone counted here finished the quiz, so this shows the share.',
+}
+
+function BreakdownCard({ segment, measure, onFilter, active }: { segment: Segment; measure: Measure; onFilter: (f: string) => void; active: string[] }) {
   const rows = segment.rows.filter((r) => r.visits > 0)
   const people = segment.base !== 'visits'
+  const m: Measure = MEASURES_FOR[segment.base].includes(measure) ? measure : 'share'
+  const fellBack = m !== measure
+  // Everyone in this breakdown on the same measure: the line each bar is read against.
+  const all = rows.reduce((a, r) => ({ visits: a.visits + r.visits, started: a.started + r.started, finished: a.finished + r.finished, purchased: a.purchased + r.purchased }), { visits: 0, started: 0, finished: 0, purchased: 0 })
+  const whole = partOf(all, m)
+  const everyone = m === 'share' || whole.of === 0 ? null : whole.n / whole.of
+
   return (
     <Card elevation={1}>
-      <div className="flex items-baseline justify-between" style={{ gap: 'var(--space-2)' }}>
-        <p style={cardTitle}>{segment.label}</p>
-      </div>
+      <p style={cardTitle}>{segment.label}</p>
       <p style={{ ...meta, marginTop: 'var(--space-1)', marginBottom: 'var(--space-4)' }}>
         {rows.length === 0
           ? people
             ? 'Nobody has answered this yet in this period.'
             : 'Nothing recorded yet in this period.'
-          : BASE_TEXT[segment.base](segment.total)}
+          : m === 'share'
+            ? BASE_TEXT[segment.base](segment.total)
+            : `${MEASURES.find((x) => x.value === m)!.title}. Everyone: ${everyone === null ? '—' : pct(everyone)}, the line on each bar.`}
         {people && segment.unknown > 0 && rows.length > 0 && ` · ${count(segment.unknown)} left before answering`}
+        {fellBack && rows.length > 0 && ` ${ONLY_SHARE[segment.base]}`}
       </p>
       <ul className="flex flex-col" style={{ gap: 'var(--space-4)' }}>
         {rows.map((r) => {
           const f = formatFilter({ dim: segment.key, value: r.value })
           const filtered = active.includes(f)
+          const part = partOf(r, m)
+          const rate = m === 'share' ? r.share : part.of > 0 ? part.n / part.of : 0
           const rates = [
             segment.base === 'visits' ? `Started ${pct(r.startRate)}` : null,
             segment.base !== 'finishers' && r.started > 0 ? `Finished ${pct(r.finishRate)}` : null,
@@ -754,16 +963,40 @@ function BreakdownCard({ segment, onFilter, active }: { segment: Segment; onFilt
           return (
             <li key={String(r.value)}>
               <div className="flex items-baseline justify-between" style={{ gap: 'var(--space-3)', marginBottom: 'var(--space-1)' }}>
-                <span className="min-w-0 truncate" title={r.label} style={{ fontSize: 'var(--text-body-sm)', fontWeight: 'var(--weight-strong)', color: r.value === null ? 'var(--ink-3)' : 'var(--ink-1)' }}>
+                <span className="min-w-0 truncate" title={r.label} style={{ ...rowLabel, color: r.value === null ? 'var(--ink-3)' : 'var(--ink-1)' }}>
                   {r.label}
                 </span>
-                <span className="whitespace-nowrap shrink-0" style={{ ...meta, fontVariantNumeric: 'tabular-nums' }}>
-                  <strong style={{ color: 'var(--ink-1)' }}>{count(r.visits)}</strong> · {pct(r.share)}
+                <span className="whitespace-nowrap shrink-0" style={{ ...meta, ...nums }}>
+                  {m === 'share' ? (
+                    <>
+                      <strong style={{ color: 'var(--ink-1)' }}>{count(r.visits)}</strong> · {pct(r.share)}
+                    </>
+                  ) : part.of === 0 ? (
+                    '—'
+                  ) : (
+                    <>
+                      <strong style={{ color: 'var(--ink-1)' }}>{pct(rate)}</strong> · {count(part.n)} of {count(part.of)}
+                    </>
+                  )}
                 </span>
               </div>
-              <ShareBar value={r.share} label={`${r.label}: ${pct(r.share)}`} />
-              <div className="flex items-center justify-between" style={{ gap: 'var(--space-2)', marginTop: 'var(--space-1)' }}>
-                <span style={{ ...meta, fontVariantNumeric: 'tabular-nums' }}>{rates.join(' · ')}</span>
+              <Bar
+                value={part.of === 0 && m !== 'share' ? 0 : rate}
+                mark={everyone}
+                label={m === 'share' ? `${r.label}: ${pct(r.share)}` : `${r.label}: ${pct(rate)}, against ${everyone === null ? '—' : pct(everyone)} for everyone`}
+              />
+              <div className="flex items-center justify-between flex-wrap" style={{ gap: 'var(--space-2)', marginTop: 'var(--space-1)' }}>
+                <span style={{ ...meta, ...nums }}>
+                  {m === 'share' ? (
+                    rates.join(' · ')
+                  ) : part.of === 0 ? (
+                    'None yet'
+                  ) : part.of < FEW ? (
+                    `From ${count(part.of)} — too few to read much into`
+                  ) : everyone !== null ? (
+                    <Gap a={rate} b={everyone} than="everyone" />
+                  ) : null}
+                </span>
                 {r.value !== OTHER && !filtered && (
                   <Button size="sm" variant="ghost" onClick={() => onFilter(f)} aria-label={`Show only ${segment.label.toLowerCase()}: ${r.label}`}>
                     Only these
@@ -805,53 +1038,3 @@ function WhenCard({ segment }: { segment: Segment }) {
   )
 }
 
-// ─── Shared bits ────────────────────────────────────────────────────────────
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h2 style={{ ...eyebrow, marginBottom: 'var(--space-3)' }}>{title}</h2>
-      {children}
-    </section>
-  )
-}
-
-/** Every chart's numbers, as a table — the twin that needs neither a pointer nor eyesight. */
-function TableView({ head, rows }: { head: string[]; rows: string[][] }) {
-  return (
-    <div style={{ marginTop: 'var(--space-3)' }}>
-      <Disclosure summary={<span style={meta}>Show as a table</span>}>
-        <div className="overflow-x-auto" style={{ marginTop: 'var(--space-2)' }}>
-          <table className="w-full" style={{ fontSize: 'var(--text-meta)', color: 'var(--ink-2)', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums' }}>
-            <thead>
-              <tr>
-                {head.map((h, i) => (
-                  <th key={h} scope="col" style={{ textAlign: i === 0 ? 'left' : 'right', color: 'var(--ink-3)', fontWeight: 'var(--weight-strong)', padding: 'var(--space-1) var(--space-2)', borderBottom: '1px solid var(--edge)' }}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, ri) => (
-                <tr key={ri}>
-                  {r.map((c, i) =>
-                    i === 0 ? (
-                      <th key={i} scope="row" style={{ textAlign: 'left', fontWeight: 'var(--weight-body)', padding: 'var(--space-1) var(--space-2)', borderBottom: '1px solid var(--edge)' }}>
-                        {c}
-                      </th>
-                    ) : (
-                      <td key={i} style={{ textAlign: 'right', padding: 'var(--space-1) var(--space-2)', borderBottom: '1px solid var(--edge)' }}>
-                        {c}
-                      </td>
-                    ),
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Disclosure>
-    </div>
-  )
-}

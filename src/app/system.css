@@ -1312,3 +1312,17 @@ body:has([data-workout]) {
     transition: none;
   }
 }
+
+/* ── Analytics bars ───────────────────────────────────────────────────────
+   A bar eases to its new length when the figure behind it changes (another
+   period, another filter, another measure), so the eye can follow which way it
+   went. Reduced motion jumps straight there. */
+.analytics-bar {
+  transition: width var(--duration-slow) var(--ease-settle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analytics-bar {
+    transition: none;
+  }
+}

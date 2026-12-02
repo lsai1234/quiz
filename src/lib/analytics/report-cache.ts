@@ -2,9 +2,12 @@ import { kvGet, kvSet } from '@/lib/db/kv'
 import { QUIZ_STEPS } from '@/lib/quiz-flow'
 import { questionById } from '@/lib/quiz-v2/bank'
 import type { QuizArm } from '@/lib/experiments/assignment'
+import type { EmailGateGroup, EmailGateSettings } from '@/lib/experiments/email-gate'
+import { getEmailGate } from '@/lib/portal/store'
+import { emailsGivenSince, funnelsFrom, type GroupFunnel } from '@/lib/stack-emails/store'
 import { listEventsSince } from './repo'
 import { buildQuizFunnel, QUIZ_FUNNEL_EVENTS, type FunnelStep } from './funnel'
-import { backfillSessions, contextRecordedSince, earliestSession, listSessions, SESSION_CAP } from './sessions'
+import { backfillSessions, contextRecordedSince, earliestSession, listSessions, SESSION_CAP, type SessionRow } from './sessions'
 import {
   buildReport,
   keepRow,
@@ -41,9 +44,24 @@ export interface Ladder {
   steps: LadderStep[]
 }
 
+/**
+ * The email test (a share asked for their email before their stack shows), for
+ * the Tests tab: the two groups' funnels over the same visits as the rest of
+ * the page, the period, the filters and the founders' own visits included.
+ */
+export interface EmailTest {
+  settings: EmailGateSettings
+  groups: Record<EmailGateGroup, GroupFunnel>
+  /** Addresses given in the period and how many ticked news and offers: people, so not narrowed by the filters. */
+  emails: number
+  marketing: number
+}
+
 export interface AnalyticsPayload {
   asOf: string
   report: Report
+  /** Absent from a report cached before the test was added. */
+  emailTest?: EmailTest
   /** Question by question, one ladder per quiz version that had visitors. */
   ladders: Ladder[]
   /** The ladder's read reached its cap and covers the most recent visits only. */
@@ -129,9 +147,15 @@ export async function analyticsReport(options: {
     })
     .filter((l) => l.started > 0 || l.steps.length > 0)
 
+  const emailTest = await emailTestFor(
+    rows.filter((r) => keepRow(r, filters, includeInternal)),
+    fromIso ?? new Date(0).toISOString(),
+  )
+
   const payload: AnalyticsPayload = {
     asOf: new Date(now).toISOString(),
     report,
+    emailTest,
     ladders,
     ladderSampled: events.length >= LADDER_EVENT_CAP,
     importing: !history.done,
@@ -145,4 +169,24 @@ export async function analyticsReport(options: {
     }
   }
   return payload
+}
+
+/** The email test over the visits the page is counting; the addresses since the period began. */
+async function emailTestFor(rows: SessionRow[], since: string): Promise<EmailTest> {
+  const groups = funnelsFrom(
+    rows.map((r) => ({
+      email_gate: r.email_gate ?? null,
+      email_at: r.email_at ?? null,
+      results_at: r.results_at,
+      checkout_at: r.checkout_at,
+      purchase_at: r.purchase_at,
+      purchase_pence: r.purchase_pence,
+    })),
+  )
+  const [settings, given] = await Promise.all([
+    getEmailGate(),
+    emailsGivenSince(since).catch(() => ({ emails: 0, marketing: 0, laterOrders: 0 })),
+  ])
+  groups.asked.laterOrders = given.laterOrders
+  return { settings, groups, emails: given.emails, marketing: given.marketing }
 }
