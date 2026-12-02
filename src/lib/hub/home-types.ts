@@ -82,4 +82,9 @@ export interface HubHome {
   membership: HubPlanView | null
   /** While the hub is on sale on its own and theirs isn't open: an offer to join (£ a month). Never automatic. */
   joinOffer: { monthly: number } | null
+  /**
+   * "Set up your hub" (`/myhub/welcome`): `due` while there's something to set
+   * up and they haven't been through it, or said they'd do it themselves.
+   */
+  welcome: { due: boolean }
 }

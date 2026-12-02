@@ -16,7 +16,20 @@ export function completePrefs(d: PrefsDraft): TrainingPrefs | null {
 }
 
 /** The first setup, filled in from their answers; theirs to change before the first plan. */
-export function Setup({ draft, onBuild, busy, error }: { draft: PrefsDraft; onBuild: (p: TrainingPrefs) => void; busy: boolean; error: string | null }) {
+export function Setup({
+  draft,
+  onBuild,
+  busy,
+  error,
+  bare = false,
+}: {
+  draft: PrefsDraft
+  onBuild: (p: TrainingPrefs) => void
+  busy: boolean
+  error: string | null
+  /** Inside "Set up your hub": the step draws its own heading. */
+  bare?: boolean
+}) {
   const [value, setValue] = useState<PrefsDraft>(draft)
   const [slow, setSlow] = useState(false)
   const prefs = completePrefs(value)
@@ -32,11 +45,13 @@ export function Setup({ draft, onBuild, busy, error }: { draft: PrefsDraft; onBu
 
   return (
     <div style={stack('var(--stack)')} data-setup>
-      <header>
-        <p style={eyebrow}>{C.eyebrow}</p>
-        <h1 style={{ ...display, marginTop: 'var(--space-2)' }}>{C.setupTitle}</h1>
-        <p style={{ ...body, marginTop: 'var(--space-2)' }}>{C.setupBody}</p>
-      </header>
+      {!bare && (
+        <header>
+          <p style={eyebrow}>{C.eyebrow}</p>
+          <h1 style={{ ...display, marginTop: 'var(--space-2)' }}>{C.setupTitle}</h1>
+          <p style={{ ...body, marginTop: 'var(--space-2)' }}>{C.setupBody}</p>
+        </header>
+      )}
 
       <Card padding="roomy">
         <div style={stack('var(--space-6)')}>

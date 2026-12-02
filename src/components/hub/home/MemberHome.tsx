@@ -17,6 +17,7 @@ import { CheckInTile, DealsTile, TipsTile, WeekTile } from './Tiles'
 import { TodayCard } from './TodayCard'
 import { TrainerCard } from './TrainerCard'
 import { WhatYouHave } from './WhatYouHave'
+import { WelcomeCard } from '../welcome/WelcomeCard'
 import { col, Rise, SectionHead } from './ui'
 
 /**
@@ -40,7 +41,13 @@ type Arrival = 'joined' | 'arrived' | 'plan-exists'
  * The first thing someone sees after they arrive, in the words of how they
  * came: what they now have, when it comes, and where the rest is.
  */
-export function welcomeLine(arrival: Arrival, home: Pick<HubHome, 'plan' | 'access' | 'membership'>): string {
+export function welcomeLine(arrival: Arrival, home: Pick<HubHome, 'plan' | 'access' | 'membership'>, where: 'hub' | 'setup' = 'hub'): string {
+  const line = welcomeLineInHub(arrival, home)
+  // In "Set up your hub" there's nothing below: the rest is in the hub.
+  return where === 'setup' ? line.replace(', is below.', ', is in your hub.').replace('your guide below says', 'your guide says').replace(', below.', ', in your hub.').replace(' are all here.', ' are all in your hub.') : line
+}
+
+function welcomeLineInHub(arrival: Arrival, home: Pick<HubHome, 'plan' | 'access' | 'membership'>): string {
   if (arrival === 'joined') return HUB_PLAN_COPY.welcome
   if (arrival === 'plan-exists') return 'You already have a monthly plan, so we didn’t start a second one. Add to it, or put something in your next box, below.'
   const plan = home.plan
@@ -86,6 +93,12 @@ export function MemberHome({ name, plan, none, data }: { name: string | null; pl
     }
   }, [])
 
+  // Just arrived, with their hub still to set up: "Set up your hub" first, as its own experience.
+  const leaving = Boolean(home?.welcome?.due && (welcome === 'joined' || welcome === 'arrived'))
+  useEffect(() => {
+    if (leaving) window.location.replace(`/myhub/welcome?from=${welcome}`)
+  }, [leaving, welcome])
+
   if (failed && !home) {
     return (
       <div className="mx-auto max-w-2xl" style={col('var(--stack)')}>
@@ -95,7 +108,7 @@ export function MemberHome({ name, plan, none, data }: { name: string | null; pl
       </div>
     )
   }
-  if (!home) {
+  if (!home || leaving) {
     return (
       <div className="mx-auto max-w-2xl" style={col('var(--stack)')}>
         <div style={col('var(--stack)')} aria-busy="true" data-hub-loading>
@@ -168,6 +181,11 @@ export function MemberHome({ name, plan, none, data }: { name: string | null; pl
             {welcomeLine(welcome, home)}
           </Note>
         </div>
+      )}
+      {home.welcome?.due && (
+        <Rise i={0} className="hub-home-wide" style={at('welcome')}>
+          <WelcomeCard onDismissed={() => void load()} />
+        </Rise>
       )}
       <Rise i={0} className="hub-home-wide" style={at('hero')}>
         <HubHero home={home} name={name} />

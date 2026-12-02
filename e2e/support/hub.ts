@@ -58,3 +58,17 @@ export function monthlyTransition(body: string): { from: number; to: number } | 
   const m = body.match(/Monthly\s*£(\d+\.\d{2})\s*→\s*£(\d+\.\d{2})/)
   return m ? { from: Number(m[1]), to: Number(m[2]) } : null
 }
+
+/**
+ * Just arrived (after an order, a plan or joining): the hub sends a member
+ * with anything to set up into "Set up your hub" first. Checks the arrival's
+ * words there, then takes "Do this later" to the hub's home.
+ */
+export async function throughWelcome(page: Page, line?: RegExp | string) {
+  await page.waitForURL(/\/myhub\/welcome/, { timeout: 30_000 })
+  const flow = page.locator('[data-welcome-flow]')
+  await expect(flow).toHaveAttribute('data-welcome-step', 'hello', { timeout: 30_000 })
+  if (line) await expect(flow.locator('[data-hub-welcome]')).toContainText(line)
+  await flow.locator('[data-welcome-later]').first().click()
+  await page.waitForURL(/\/myhub$/)
+}

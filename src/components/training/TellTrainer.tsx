@@ -143,9 +143,11 @@ function FeedbackForm({ trainer, target, about, onCancel, onSent }: { trainer: P
         })}
       </div>
       {reasons.includes('hurts') && (
-        <Note tone="attention" icon="alert-triangle" data-feedback-hurts>
-          {F.hurtsNote}
-        </Note>
+        <div data-feedback-hurts>
+          <Note tone="attention" icon="alert-triangle">
+            {F.hurtsNote}
+          </Note>
+        </div>
       )}
       <Textarea
         label={F.commentLabel}

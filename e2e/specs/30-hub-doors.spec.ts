@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { addProductToBasket, openBasket, openProductSheet, openShop } from '../support/shop'
 import { newCustomer, signUpViaApi } from '../support/accounts'
+import { throughWelcome } from '../support/hub'
 
 /**
  * Every way into the hub, with no demo plan to hide behind.
@@ -21,7 +22,7 @@ const real = (tag: string) => {
 const basketDrawer = (page: Page) => page.getByRole('dialog', { name: 'Your basket' })
 
 /** A shop basket of one product, bought every month, signed in already. */
-async function startMonthlyBasket(page: Page, product: string) {
+async function startMonthlyBasket(page: Page, product: string, line?: RegExp) {
   await openShop(page)
   await addProductToBasket(page, product)
   await openBasket(page)
@@ -37,7 +38,8 @@ async function startMonthlyBasket(page: Page, product: string) {
   await terms.getByRole('button', { name: 'Continue to payment' }).click()
   await expect(drawer.getByText('Your monthly plan is set up.')).toBeVisible({ timeout: 30_000 })
   await drawer.getByRole('link', { name: 'Go to your hub' }).click()
-  await page.waitForURL(/\/myhub/)
+  // Arrived: "Set up your hub" first, in the words of how they came in.
+  await throughWelcome(page, line)
 }
 
 test('signed up, nothing bought: no plan, the ways in, and no plan for free', async ({ page }) => {
@@ -65,8 +67,7 @@ test('bought once: the order in the hub, with buy again and every month', async 
   await expect(page.getByRole('button', { name: 'Get these every month' })).toBeVisible({ timeout: 20_000 })
 
   await page.locator('[data-hub-ready]').click()
-  await page.waitForURL(/\/myhub/)
-  await expect(page.getByText(/Your order is on its way/)).toBeVisible({ timeout: 20_000 })
+  await throughWelcome(page, /Your order is on its way/)
   const have = page.locator('[data-what-you-have]')
   await expect(have.getByText('Bought once')).toBeVisible()
   await expect(have.locator('[data-have-order]').first()).toContainText('Whey Protein')
@@ -80,10 +81,8 @@ test('bought once: the order in the hub, with buy again and every month', async 
 
 test('a monthly shop basket: what’s on it, how to manage it, and adding to the next box from the shop', async ({ page }) => {
   await signUpViaApi(page, real('monthly'))
-  await startMonthlyBasket(page, 'Whey Protein')
-
   // Arrived: said in the words of how they came in.
-  await expect(page.getByText(/Your monthly basket is set up\. It comes on the \d+/)).toBeVisible({ timeout: 20_000 })
+  await startMonthlyBasket(page, 'Whey Protein', /Your monthly basket is set up\. It comes on the \d+/)
   const plan = page.locator('[data-have-plan]')
   await expect(plan.getByText('Your shop basket, every month')).toBeVisible()
   await expect(plan.getByText('Active')).toBeVisible()

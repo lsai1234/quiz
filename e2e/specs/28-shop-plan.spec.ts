@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { addProductToBasket, openBasket, openProductSheet, openShop } from '../support/shop'
 import { newCustomer, signUpViaApi } from '../support/accounts'
+import { throughWelcome } from '../support/hub'
 
 /**
  * A shop basket bought every month (`lib/checkout/shop-plan`): the same price
@@ -37,7 +38,7 @@ test.describe('the shop, every month', () => {
 
     await expect(drawer.getByText('Your monthly plan is set up.')).toBeVisible({ timeout: 30_000 })
     await drawer.getByRole('link', { name: 'Go to your hub' }).click()
-    await page.waitForURL(/\/myhub/)
+    await throughWelcome(page)
     await expect(page.getByText('YOUR SUBSCRIPTION')).toBeVisible({ timeout: 20_000 })
     await expect(page.getByText(/Whey Protein/).first()).toBeVisible()
   })

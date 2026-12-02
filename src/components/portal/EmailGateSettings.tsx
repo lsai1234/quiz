@@ -111,7 +111,7 @@ export function EmailGateSettings() {
                 <Td align="right">{open.reached ? gbp(open.revenuePence / open.reached) : '—'}</Td>
               </tr>
               <tr style={{ borderTop: '1px solid var(--edge)' }}>
-                <Td>Ordered later, from the email</Td>
+                <Td>Ordered later, under the email they gave</Td>
                 <Td align="right">{asked.laterOrders}</Td>
                 <Td align="right">—</Td>
               </tr>

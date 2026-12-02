@@ -534,3 +534,26 @@ lost — but nothing leaves until you take it off again.
 | The terms change materially | What changed, from when | No | `billing.noreply@` |
 | Someone forgets their password | A one-time link, good for 60 minutes | **Yes, always** | `account.noreply@` |
 | A password is changed | That it happened, and how to shout if it wasn't them | **Yes, always** | `account.noreply@` |
+
+## Switched off for now
+
+Only the emails above go out. Everything that isn't a receipt, a notice the
+terms promise, something about a member's money, or something they've just
+asked for is **switched off** in code (`EMAILS_OFF` in
+`src/lib/notify/switched.ts`):
+
+| Off | What it was |
+|---|---|
+| `stack-guide` | Their stack guide, by email (the guide is still in the hub) |
+| `check-in` | Amp's check-in every two weeks (check-ins are still in the hub) |
+| `deal-open` | A member price has opened |
+| `trainer-reply` | The trainer has replied |
+| `training-day` / `training-recap` | Training-day reminders and the first-week recap |
+| (the email test) | The copy of their stack after giving an email at the gate: no longer sent or promised |
+
+Off means never written and never sent: `queueNotification` answers `paused`
+and nothing is stored, so nothing piles up to go out by surprise later. The
+Founders Hub's Member emails page says so at the top. To turn one back on,
+take it out of `EMAILS_OFF`. Before you do, check the words that promise it
+(the guide's and the deals' screens, and the email test's gate) still match.
+The internal alert to the trainer that a member's message is waiting still goes.

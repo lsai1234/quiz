@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { founderSessionViaApi, newCustomer } from '../support/accounts'
+import { throughWelcome } from '../support/hub'
 import { answerAllQuestions } from '../support/quiz'
 
 /**
@@ -85,6 +86,7 @@ test('the hub on its own: shop, join, quiz, hub, cancel', async ({ page, browser
   // The hub, not the results page.
   await expect(page).toHaveURL(/\/myhub/, { timeout: 30_000 })
   await expect(page.locator('[data-hub-welcome]')).toContainText('Your hub is open')
+  await throughWelcome(page)
   const membership = page.locator('[data-membership]')
   await expect(membership).toHaveAttribute('data-membership-status', 'active')
   await expect(membership.locator('[data-membership-line]')).toContainText('£10 a month · next payment')
