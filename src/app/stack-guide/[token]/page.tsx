@@ -8,6 +8,8 @@ import { longDate } from '@/lib/guide/build'
 import { GUIDE_COPY } from '@/lib/guide/copy'
 import { ROUTINE_COPY } from '@/lib/routine/copy'
 import { spokenClock } from '@/lib/routine/ring'
+import { varies } from '@/lib/routine/week'
+import { WEEK_COPY } from '@/lib/routine/week-copy'
 import { NOT_MEDICAL_ADVICE_SENTENCE } from '@/lib/legal/content'
 
 /**
@@ -82,6 +84,11 @@ function GuideBody({ guide, training }: { guide: NonNullable<Awaited<ReturnType<
 
       <Card padding="roomy" glow="accent">
         <h2 style={eyebrow}>{GUIDE_COPY.routineHeading}</h2>
+        {varies(guide.routine.day) && (
+          <p style={{ marginTop: 'var(--space-2)', color: 'var(--ink-3)', fontSize: 'var(--text-meta)' }} data-guide-varies>
+            {WEEK_COPY.guideVaries}
+          </p>
+        )}
         <ol style={{ marginTop: 'var(--space-4)', display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
           {guide.routine.moments.map((m) => {
             const n = m.minutes === null ? null : timed.indexOf(m) + 1

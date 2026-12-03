@@ -245,3 +245,49 @@ test('the hero and the gift in a test view, and the sample inbox’s exchange ke
   const sample = (await (await page.request.get('/api/portal/trainer/content?samples=1')).json()) as { featured: unknown }
   expect(sample.featured).toBeNull()
 })
+
+test('the newer views: setting up the hub, weekends that differ, approved plan feedback, the email test, emails off', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await founderSessionViaApi(page)
+
+  // "Set up your hub" from the start, and left for later.
+  await page.goto('/api/portal/test-views/open?view=welcome-start')
+  await expect(page.locator('[data-welcome-flow]')).toHaveAttribute('data-welcome-step', 'hello', { timeout: 30_000 })
+  await shot(page, 'welcome-start')
+  await page.goto('/api/portal/test-views/open?view=welcome-later')
+  await expect(page.locator('[data-welcome-card]')).toBeVisible({ timeout: 30_000 })
+  // Everyone else has set theirs up: no card.
+  await page.goto('/api/portal/test-views/open?view=hub-day10')
+  await expect(page.locator('[data-hub-hero]')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('[data-welcome-card]')).toHaveCount(0)
+
+  // Weekends different: "Change your day" opens on the week, with the short-night note.
+  await page.goto('/api/portal/test-views/open?view=day-weekends')
+  const sheet = page.getByRole('dialog', { name: 'Your day' })
+  await expect(sheet).toBeVisible({ timeout: 30_000 })
+  await expect(sheet.locator('[data-day-fields]')).toHaveAttribute('data-day-pattern', 'weekend')
+  await expect(sheet.locator('[data-week-row]')).toHaveCount(2)
+  await expect(sheet.locator('[data-day-note="short-night"]')).toContainText('Sunday night')
+  await shot(page, 'day-weekends')
+
+  // Plan feedback, approved: the change and the trainer's note in their conversation.
+  await page.goto('/api/portal/test-views/open?view=trainer-approved-thread')
+  await expect(page.locator('[data-trainer-thread]')).toContainText(/Updated by/, { timeout: 30_000 })
+  await shot(page, 'trainer-approved')
+
+  // The email test's asked group, previewed: the stack waits for an email, and nothing is saved.
+  await page.goto('/api/portal/test-views/open?view=results-email-asked')
+  const gate = page.locator('[data-stack-email-gate]')
+  await expect(gate).toBeVisible({ timeout: 60_000 })
+  await shot(page, 'results-email-asked')
+  await gate.getByRole('textbox').fill('founder-preview@e2e.test')
+  await gate.locator('[data-stack-email-submit]').click()
+  await expect(page.getByRole('heading', { name: /here[’']s your stack/i })).toBeVisible({ timeout: 30_000 })
+
+  // Every email still drawn, the switched-off ones marked.
+  await page.goto('/founderhub/settings/test-views/emails')
+  await expect(page.locator('[data-test-email="order-confirmation"]')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('[data-test-email="order-confirmation"] [data-email-off]')).toHaveCount(0)
+  await expect(page.locator('[data-test-email="check-in"] [data-email-off]')).toBeVisible()
+  await page.locator('[data-test-view-banner] button').click()
+})

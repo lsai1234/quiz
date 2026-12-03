@@ -15,6 +15,7 @@ import type { Order, OrderLine } from '@/lib/orders/types'
 import type { MemberSubscription } from '@/lib/recharge/types'
 import type { GuideSeed } from '@/lib/guide/build'
 import type { TrainingPlan, TrainingPrefs } from '@/lib/training/types'
+import type { FeedbackReason, PlanChangeDraft } from '@/lib/trainer/feedback'
 import { sampleEmailFor } from './domain'
 import { registerSampleMember, sampleMembers, setSampleOrders, setSampleSubscription, SAMPLE_ORDER_PREFIX } from './registry'
 import type { SampleScenario } from './views'
@@ -112,7 +113,8 @@ async function clearSample(userId: string): Promise<void> {
   // Their clips (a video note).
   const { mediaOwnedBy, deleteMedia } = await import('@/lib/media/store')
   for (const m of await mediaOwnedBy(userId)) await deleteMedia(m.id)
-  await Promise.all([kvDelete(`hub-start:${userId}`), kvDelete(`hub-today:${userId}`), kvDelete(`hub-tips:${userId}`), kvDelete(`hub-seen:${userId}`)])
+  await Promise.all([kvDelete(`hub-start:${userId}`), kvDelete(`hub-today:${userId}`), kvDelete(`hub-tips:${userId}`), kvDelete(`hub-seen:${userId}`), kvDelete(`hub-welcome:${userId}`)])
+  await (await import('@/lib/trainer/feedback-draft')).deleteSuggestions(userId)
 }
 
 async function sampleAccount(scenario: SampleScenario): Promise<UserRecord> {
@@ -333,7 +335,30 @@ export async function buildSampleMember(scenario: SampleScenario, now = new Date
       }
       break
     }
+    case 'welcome-new':
+      // Just ordered, nothing set up yet: "Set up your hub" from the start.
+      await oneOff(0)
+      break
+    case 'welcome-later':
+      // Said "Do this later": the hub's home offers the rest.
+      await oneOff(2)
+      break
+    case 'day-weekends': {
+      // Up at 6:30 on weekdays; a lie-in and a 1am bedtime at the weekend, so Sunday night is short.
+      await oneOff(10)
+      await sampleTraining(user, now, { check: 'checked', doneUpTo: 7 })
+      const [{ getGuide, saveGuide }, { guideWithDay }] = await Promise.all([import('@/lib/guide/store'), import('@/lib/guide/day')])
+      const g = guide ? await getGuide(guide) : null
+      if (g) {
+        const weekday = { wake: 6 * 60 + 30, bed: 23 * 60 }
+        const weekend = { wake: 9 * 60 + 30, bed: 60 }
+        const week = [weekday, weekday, weekday, weekday, weekday, weekend, weekend]
+        await saveGuide(guideWithDay(g, { ...weekday, trainAt: 18 * 60, trainWeekdays: [0, 2, 4], trainDays: 3, pattern: 'weekend', week }, (await getResolvedCatalogue()).products))
+      }
+      break
+    }
     case 'trainer-waiting':
+    case 'trainer-approved':
     case 'trainer-answered': {
       await oneOff(14)
       const plan = await sampleTraining(user, now, { check: 'checked', doneUpTo: 7 })
@@ -342,14 +367,20 @@ export async function buildSampleMember(scenario: SampleScenario, now = new Date
       const lift = first && first.type === 'strength' ? first.exercises[0]?.id : null
       const { exerciseById } = await import('@/lib/training/library')
       const name = (lift && exerciseById(lift)?.name) || 'Goblet squat'
-      if (scenario === 'trainer-waiting') {
+      if (scenario === 'trainer-waiting' || scenario === 'trainer-approved') {
         // "Not liking this?": too hard, on their first lift, with the change suggested for the founders.
         const { sendFeedback } = await import('@/lib/trainer/store')
         const { makeSuggestion, saveSuggestion } = await import('@/lib/trainer/feedback-draft')
         const target = first && lift ? { kind: 'exercise' as const, sessionId: first.id, exerciseId: lift } : { kind: 'plan' as const }
         const comment = `The last set of the ${name.toLowerCase()} is a real struggle and my form goes.`
         const { message } = await sendFeedback({ id: user.id, email: user.email, firstName: 'Alex' }, { target, reasons: ['too-hard'], comment }, 5, ago(now, 1))
-        await saveSuggestion(user.id, await makeSuggestion({ plan, messageId: message.id, feedback: message.feedback!, comment, ai: false }, ago(now, 1)))
+        const suggestion = await makeSuggestion({ plan, messageId: message.id, feedback: message.feedback!, comment, ai: false }, ago(now, 1))
+        if (scenario === 'trainer-waiting') {
+          await saveSuggestion(user.id, suggestion)
+          break
+        }
+        // The founders approved it: made to the plan under the trainer's name, as the inbox does it.
+        await approveSample(user.id, message.id, message.feedback!.reasons, suggestion, new Date(now.getTime() - 5 * 3_600_000))
         break
       }
       await askTrainer({ id: user.id, email: user.email, firstName: 'Alex' }, { text: `My lower back feels tight at the bottom of the ${name.toLowerCase()}. Should I go lighter, or change how I set up?`, about: name }, 5, ago(now, 1))
@@ -368,7 +399,38 @@ export async function buildSampleMember(scenario: SampleScenario, now = new Date
       break
     }
   }
+  // Everyone else set up their hub long ago; only the two "Set up your hub" views haven't.
+  const { markWelcomeDone } = await import('@/lib/hub/welcome-store')
+  if (scenario !== 'welcome-new' && scenario !== 'welcome-later') await markWelcomeDone(user.id, 'finished', now)
   return { user, guide }
+}
+
+/** A sample's plan feedback, approved: the same steps as Founders Hub → Trainer's Approve. */
+async function approveSample(userId: string, messageId: string, reasons: FeedbackReason[], change: PlanChangeDraft, now: Date): Promise<void> {
+  const [{ getTraining, saveTraining }, { rollWeek }, { logChange }, { applyChange, describeChange }, { FEEDBACK_COPY: F }, { getLiveOfferSettings }, { resolveFeedback }] = await Promise.all([
+    import('@/lib/training/store'),
+    import('@/lib/training/edit'),
+    import('@/lib/training/changes'),
+    import('@/lib/trainer/feedback'),
+    import('@/lib/trainer/feedback-copy'),
+    import('@/lib/offer/store'),
+    import('@/lib/trainer/store'),
+  ])
+  const record = await getTraining(userId)
+  if (!record.plan) return
+  const name = (await getLiveOfferSettings()).trainer.name || 'Your trainer'
+  const current = rollWeek(record.plan, now)
+  const lines = describeChange(current, change)
+  const words = reasons.map((r) => F.reasons[r]).join(', ') || null
+  const changed = applyChange(current, change, { name, reason: F.afterFeedback(words), at: now.toISOString() }, now)
+  if (!changed) return
+  await saveTraining({ ...record, plan: logChange(changed, { by: 'trainer', name, text: F.logText(lines.length ? lines : [F.afterFeedback(words)]) }, now) })
+  await resolveFeedback(
+    userId,
+    messageId,
+    { state: 'changed', text: 'Good call. I’ve swapped in an easier version for now, so every set feels solid. We’ll build back up from there.', by: 'Sample trainer' },
+    now,
+  )
 }
 
 /** Every sample account there is, for the Test views page's reset. */

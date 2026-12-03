@@ -3,12 +3,16 @@
  * on their day, with an alert at the time. No SMS provider and no app needed:
  * Apple, Google and Outlook calendars all open an .ics.
  *
+ * When their times differ through the week, a moment repeats on the days it
+ * lands at each time (a later breakfast on Saturday and Sunday, say).
  * Products taken only on training days repeat on those weekdays when they said
  * which; otherwise they are left out of the calendar rather than guessed onto
  * days. The words are the guide's (`GUIDE_COPY`), and say only when and what.
  */
 import type { StackGuide } from './build'
 import { GUIDE_COPY } from './copy'
+import { minutesFor } from '@/lib/routine'
+import { dayOn, varies } from '@/lib/routine/week'
 
 const BYDAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']
 
@@ -36,22 +40,41 @@ export function guideCalendar(guide: StackGuide, now = new Date()): string {
   start.setUTCDate(start.getUTCDate() + 1)
   const date = `${start.getUTCFullYear()}${pad(start.getUTCMonth() + 1)}${pad(start.getUTCDate())}`
   const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
-  const weekdays = guide.routine.day.trainWeekdays
+  const day = guide.routine.day
+  const weekdays = day.trainWeekdays
+  const split = varies(day)
 
   const events: string[][] = []
   for (const moment of guide.routine.moments) {
     if (moment.minutes === null) continue
     const daily = moment.items.filter((i) => i.days === 'every-day' || i.days === 'most-days')
     const training = moment.items.filter((i) => i.days === 'training-days')
-    const groups: { items: typeof daily; rule: string }[] = []
-    if (daily.length) groups.push({ items: daily, rule: 'FREQ=DAILY' })
-    if (training.length && weekdays?.length) groups.push({ items: training, rule: `FREQ=WEEKLY;BYDAY=${weekdays.map((d) => BYDAY[d]).join(',')}` })
+    const groups: { items: typeof daily; rule: string; minutes: number; uid: string }[] = []
+    const base = { minutes: moment.minutes, uid: '' }
+    if (!split) {
+      if (daily.length) groups.push({ ...base, items: daily, rule: 'FREQ=DAILY' })
+      if (training.length && weekdays?.length) groups.push({ ...base, items: training, rule: `FREQ=WEEKLY;BYDAY=${weekdays.map((d) => BYDAY[d]).join(',')}` })
+    } else {
+      // Their times differ through the week: one event per time this moment lands at, on the days it lands then.
+      const anchor = moment.items[0].anchor
+      const byTime = (items: typeof daily, days: readonly number[]) => {
+        const at = new Map<number, number[]>()
+        for (const d of days) {
+          const m = minutesFor(anchor, dayOn(day, d))
+          if (m === null) continue
+          at.set(m, [...(at.get(m) ?? []), d])
+        }
+        for (const [m, ds] of at) groups.push({ items, minutes: m, uid: `-${m}`, rule: `FREQ=WEEKLY;BYDAY=${ds.map((d) => BYDAY[d]).join(',')}` })
+      }
+      if (daily.length) byTime(daily, [0, 1, 2, 3, 4, 5, 6])
+      if (training.length && weekdays?.length) byTime(training, weekdays)
+    }
     for (const [n, g] of groups.entries()) {
-      const time = `${pad(Math.floor(moment.minutes / 60))}${pad(moment.minutes % 60)}00`
+      const time = `${pad(Math.floor(g.minutes / 60))}${pad(g.minutes % 60)}00`
       const title = GUIDE_COPY.reminderTitle(moment.label, g.items.map((i) => i.title).join(', '))
       events.push([
         'BEGIN:VEVENT',
-        `UID:${guide.token}-${moment.minutes}-${n}@chrgd`,
+        `UID:${guide.token}-${moment.minutes}-${n}${g.uid}@chrgd`,
         `DTSTAMP:${stamp}`,
         `DTSTART;TZID=Europe/London:${date}T${time}`,
         'DURATION:PT10M',

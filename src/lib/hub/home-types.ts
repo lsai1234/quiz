@@ -6,6 +6,7 @@ import type { HubAccess } from './access'
 import type { HubPlanView } from '@/lib/hub-plan/plan'
 import type { Tip } from '@/lib/tips/library'
 import type { OrderSummary, PlanSummary } from './summary'
+import type { DayTimes, WeekPattern } from '@/lib/routine/week'
 
 export interface TodayItem {
   productId: string
@@ -48,7 +49,7 @@ export interface HubHome {
     stackName: string | null
     products: GuideProductLite[]
     /** The day the guide is timed around; `assumed` when they never said (they can set it). */
-    day: { wake: number; bed: number; trainAt: number | null; trainWeekdays: number[] | null; assumed: boolean }
+    day: { wake: number; bed: number; trainAt: number | null; trainWeekdays: number[] | null; assumed: boolean; pattern: WeekPattern; week: DayTimes[] | null }
   } | null
   checkIn: { token: string; nextDue: string | null; due: boolean; answered: number; stopped: boolean } | null
   tips: Tip[]

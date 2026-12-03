@@ -8,6 +8,8 @@ import type { UserRecord } from '@/lib/db/users'
 import { kvGet, kvSet } from '@/lib/db/kv'
 import type { StackGuide } from '@/lib/guide/build'
 import { spokenClock } from '@/lib/routine/ring'
+import { minutesFor } from '@/lib/routine'
+import { dayOn, varies } from '@/lib/routine/week'
 import type { PourAnchor, SwapGroup } from '@/lib/catalogue/types'
 import { pickTips } from '@/lib/tips/pick'
 import { hubAccess, isOpen } from './access'
@@ -47,22 +49,28 @@ export async function setTick(userId: string, today: string, productId: string, 
 export function todayFrom(guide: StackGuide, now: Date, done: readonly string[]): TodayItem[] {
   const weekday = (now.getUTCDay() + 6) % 7
   const training = guide.routine.day.trainWeekdays
+  // When their times aren't the same every day, today's are placed on today's day.
+  const today = varies(guide.routine.day) ? dayOn(guide.routine.day, weekday) : null
   const items: TodayItem[] = []
   for (const moment of guide.routine.moments) {
     for (const i of moment.items) {
       if (i.days === 'training-days' && training?.length && !training.includes(weekday)) continue
+      const minutes = today && i.minutes !== null ? minutesFor(i.anchor, today) : i.minutes
       items.push({
         productId: i.productId,
         title: i.title,
-        time: i.minutes === null ? null : spokenClock(i.minutes),
-        minutes: i.minutes,
+        time: minutes === null ? null : spokenClock(minutes),
+        minutes,
         moment: i.moment,
         amount: i.amount,
         done: done.includes(i.productId),
       })
     }
   }
-  return items
+  if (!today) return items
+  // A later start can't reorder a day, but keep the timed ones in the order of today's day all the same.
+  const fromWake = (m: number | null) => (m === null ? Infinity : (m - today.wake + 1440) % 1440)
+  return items.map((item, n) => ({ item, n })).sort((a, b) => fromWake(a.item.minutes) - fromWake(b.item.minutes) || a.n - b.n).map((x) => x.item)
 }
 
 /* ── Seen tips ──────────────────────────────────────────────────────────── */
@@ -237,6 +245,8 @@ export async function hubHome(user: Who, now = new Date()): Promise<HubHome> {
             trainAt: guide.routine.day.trainAt,
             trainWeekdays: guide.routine.day.trainWeekdays,
             assumed: guide.routine.day.assumed,
+            pattern: guide.routine.day.pattern ?? 'same',
+            week: guide.routine.day.week ?? null,
           },
           products: guide.products.map((p) => ({
             id: p.id,

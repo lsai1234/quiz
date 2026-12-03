@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, Modal, ModalBody, ModalFooter, ModalHeader, Note } from '@/components/system'
 import { DayFields, dayValue, saveDay, type Day, type DayValue } from './DayFields'
+import { DayStrip } from '@/components/hub/welcome/DayStrip'
 
 /**
  * "Set your day": when they get up, go to bed and train, so the guide's times
@@ -12,6 +13,14 @@ import { DayFields, dayValue, saveDay, type Day, type DayValue } from './DayFiel
  */
 export function SetYourDayButton({ day, onSaved }: { day: Day; onSaved: () => void }) {
   const [open, setOpen] = useState(false)
+  // `/myhub?set=day` (a test view, or a link to it) opens it straight away, once.
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('set') !== 'day') return
+    url.searchParams.delete('set')
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash)
+    setOpen(true)
+  }, [])
   return (
     <>
       <Button variant="ghost" size="sm" icon="clock" onClick={() => setOpen(true)} data-set-day>
@@ -50,6 +59,7 @@ function SetYourDaySheet({ day, onClose, onSaved }: { day: Day; onClose: () => v
       <ModalHeader eyebrow="Your guide" title="Your day" subtitle="Your guide times each product around it. Change it whenever your week changes." />
       <ModalBody>
         <div style={{ display: 'grid', gap: 'var(--space-4)' }} data-day-sheet>
+          <DayStrip value={value} />
           <DayFields value={value} onChange={setValue} />
           {error && (
             <Note tone="critical" live="assertive">

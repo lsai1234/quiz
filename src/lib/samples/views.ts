@@ -39,9 +39,13 @@ export type SampleScenario =
   | 'plan-waiting'
   | 'plan-midweek'
   | 'trainer-waiting'
+  | 'trainer-approved'
   | 'trainer-answered'
   | 'trainer-video'
   | 'plan-programme'
+  | 'welcome-new'
+  | 'welcome-later'
+  | 'day-weekends'
 
 export const SAMPLE_SCENARIOS: SampleScenario[] = [
   'none',
@@ -59,9 +63,13 @@ export const SAMPLE_SCENARIOS: SampleScenario[] = [
   'plan-waiting',
   'plan-midweek',
   'trainer-waiting',
+  'trainer-approved',
   'trainer-answered',
   'trainer-video',
   'plan-programme',
+  'welcome-new',
+  'welcome-later',
+  'day-weekends',
 ]
 
 /** The sample people on the results page. */
@@ -84,11 +92,16 @@ export const TEST_VIEWS: TestViewDef[] = [
   { id: 'results-wellbeing', group: 'Results page', label: 'Wellness first · one-off', note: 'Sleep, energy and focus on the wellness track', kind: 'link', href: results('wellbeing', 'oneoff') },
   { id: 'results-vegan', group: 'Results page', label: 'Vegan and caffeine-free · monthly', note: 'Dietary and stimulant exclusions at work', kind: 'link', href: results('vegan', 'monthly') },
   { id: 'results-consult', group: 'Results page', label: 'Consult stack with a pharmacist’s note', note: 'Sample consult answers on blood thinners', kind: 'link', href: results('consult', 'oneoff') },
+  { id: 'results-email-asked', group: 'Results page', label: 'Email test · asked for an email', note: 'The group that gives an email before their stack shows, on or off. In a test view nothing is saved', kind: 'link', href: `${results('gym', 'oneoff')}&emailGate=asked` },
 
   member('after-confirmation-oneoff', 'After ordering', 'Order confirmation · one-off', 'The page after paying for a one-off box', 'oneoff-day10', '/order/confirmation?order=sample_oneoff-day10_1'),
   member('after-confirmation-monthly', 'After ordering', 'Order confirmation · monthly', 'The page after the first monthly box', 'monthly-active', '/order/confirmation?order=sample_monthly-active_1'),
   member('after-guide', 'After ordering', 'Stack guide', 'The guide and its image, with reminders', 'oneoff-day10', '/stack-guide/{guide}'),
-  member('after-checkin', 'After ordering', 'Amp check-in', 'The two-weekly check-in', 'oneoff-day10', '/checkin/{guide}'),
+  member('after-checkin', 'After ordering', 'Amp check-in', 'The two-weekly check-in, from the hub (its email is switched off for now)', 'oneoff-day10', '/checkin/{guide}'),
+
+  member('welcome-start', 'Set up your hub', 'From the start', 'Just ordered: hello, their day, the questions and their week, Sam, then the charged cell. Steps follow what’s switched on', 'welcome-new', '/myhub/welcome?from=arrived'),
+  member('welcome-later', 'Set up your hub', 'Left for later', 'Said “Do this later”: the hub’s home offers the rest', 'welcome-later'),
+  member('day-weekends', 'Set up your hub', 'Your day · weekends different', 'A lie-in and a 1am bedtime at the weekend; “Change your day” opens with the week and the short-night note', 'day-weekends', '/myhub?set=day'),
 
   member('hub-none', 'Member hub', 'Never ordered', 'Signed in with no order yet', 'none'),
   member('hub-day10', 'Member hub', 'One-off buyer, day 10', 'Today, the guide, member prices coming, training', 'oneoff-day10'),
@@ -109,7 +122,9 @@ export const TEST_VIEWS: TestViewDef[] = [
   member('training-programme', 'Training and trainer', 'Programme, goal and a missed session', 'Programmes on: week 4 of 8 (lighter), a lift goal part-way', 'plan-programme', '/myhub/training'),
   member('training-progress', 'Training and trainer', 'Progress page', 'This month against last, personal bests, a line per lift, the body map', 'plan-programme', '/myhub/training/progress'),
   member('trainer-waiting', 'Training and trainer', 'Plan feedback waiting', 'Said a lift is too hard; a change is suggested for the founders to approve', 'trainer-waiting', '/myhub/trainer'),
-  member('trainer-answered', 'Training and trainer', 'An answer with a video', 'The trainer has replied', 'trainer-answered', '/myhub/trainer'),
+  member('trainer-approved', 'Training and trainer', 'Plan feedback approved', 'The founders approved the easier version: “Updated by” on the plan, and the note in their trainer page', 'trainer-approved', '/myhub/training'),
+  member('trainer-approved-thread', 'Training and trainer', 'Plan feedback approved · the conversation', 'What they said, and the change with the trainer’s note', 'trainer-approved', '/myhub/trainer'),
+  member('trainer-answered', 'Training and trainer', 'An earlier question, answered', 'Questions have closed; one asked before then stays to read, with its answer and video', 'trainer-answered', '/myhub/trainer'),
   member('trainer-video', 'Training and trainer', 'A video note', 'Video on: the trainer’s note on an earlier question, rated helpful and shared', 'trainer-video', '/myhub/trainer'),
   member('trainer-about', 'Training and trainer', 'About the trainer', 'Photo, qualifications, reply time and intro video', 'trainer-answered', '/myhub/trainer/about'),
 
@@ -118,8 +133,8 @@ export const TEST_VIEWS: TestViewDef[] = [
   member('shop-join-in', 'Shop', 'Hub join page · signed in', 'Ready to join, as a sample member', 'none', '/shop/hub'),
   member('shop-deal', 'Shop', 'Basket with a member price', 'Member prices open, ready to add', 'deals-open', '/myhub#deals'),
 
-  { id: 'emails', group: 'Emails', label: 'Every email', note: 'Drawn with sample data, never sent', kind: 'page', href: '/founderhub/settings/test-views/emails' },
-  { id: 'fh-trainer', group: 'Founders Hub', label: 'Trainer inbox with sample members', note: 'Sample questions and plans to check, in place of real ones', kind: 'page', href: '/founderhub/trainer?samples=1' },
+  { id: 'emails', group: 'Emails', label: 'Every email', note: 'Drawn with sample data, never sent. Those switched off for now say so', kind: 'page', href: '/founderhub/settings/test-views/emails' },
+  { id: 'fh-trainer', group: 'Founders Hub', label: 'Trainer inbox with sample members', note: 'Sample plan feedback to decide and plans to check, in place of real ones', kind: 'page', href: '/founderhub/trainer?samples=1' },
 ]
 
 export function testViewById(id: string): TestViewDef | null {

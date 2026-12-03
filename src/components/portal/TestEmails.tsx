@@ -2,11 +2,14 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { Card, Note, Skeleton } from '@/components/system'
+import { Badge, Card, Note, Skeleton } from '@/components/system'
+import { EMAILS_OFF_WORDS, emailSwitchedOn } from '@/lib/notify/switched'
+import type { TemplateId } from '@/lib/notify/types'
 
 /**
  * Settings → Test views → Every email: each one drawn with sample data, in a
- * frame of its own. Nothing is queued or sent.
+ * frame of its own. Nothing is queued or sent. Those switched off for now
+ * (`lib/notify/switched`) are still drawn, marked as off.
  */
 interface Row {
   template: string
@@ -34,12 +37,20 @@ export function TestEmails() {
           ← Test views
         </Link>
       </p>
+      <Note tone="neutral" icon="info">{EMAILS_OFF_WORDS}</Note>
       {failed && <Note tone="critical">Could not draw the emails. Reload the page to try again.</Note>}
       {!rows && !failed && <Skeleton width="100%" height="calc(var(--space-8) * 4)" radius="var(--radius-card)" />}
       {rows?.map((r) => (
         <Card key={r.template} elevation={1}>
           <div style={{ display: 'grid', gap: 'var(--space-2)' }} data-test-email={r.template}>
-            <h2 style={HEADING}>{r.label}</h2>
+            <div className="flex flex-wrap items-center" style={{ gap: 'var(--space-2)' }}>
+              <h2 style={HEADING}>{r.label}</h2>
+              {!emailSwitchedOn(r.template as TemplateId) && (
+                <Badge tone="neutral" dot>
+                  <span data-email-off>Off for now</span>
+                </Badge>
+              )}
+            </div>
             <p style={META}>Subject: {r.subject}</p>
             <iframe
               title={r.label}

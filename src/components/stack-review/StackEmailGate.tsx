@@ -20,7 +20,8 @@ const DISPLAY = 'var(--font-display)'
  *
  * On the results page's own light panel, in its palette.
  */
-export function StackEmailGate({ onDone }: { onDone: () => void }) {
+/** `preview`: a founders' test view. It checks the address as usual, then shows the stack without saving or counting anything. */
+export function StackEmailGate({ onDone, preview = false }: { onDone: () => void; preview?: boolean }) {
   const [email, setEmail] = useState('')
   const [marketing, setMarketing] = useState(false)
   const [state, setState] = useState<'idle' | 'sending' | 'invalid' | 'failed'>('idle')
@@ -40,6 +41,7 @@ export function StackEmailGate({ onDone }: { onDone: () => void }) {
       setState('invalid')
       return
     }
+    if (preview) return onDone()
     setState('sending')
     try {
       const r = await fetch('/api/stack-email', {

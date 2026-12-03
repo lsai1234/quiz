@@ -17,6 +17,7 @@
  * calendar reminders. It never says why: see `./copy`.
  */
 import type { CatalogueProduct, PourAnchor } from '@/lib/catalogue/types'
+import { normaliseWeek, type DayTimes, type WeekPattern } from './week'
 import type { QuizAnswers } from '@/lib/types'
 import { shortNameOf } from '@/lib/catalogue/short-name'
 import { ROUTINE_COPY } from './copy'
@@ -33,6 +34,13 @@ export interface RoutineDay {
   trainWeekdays: number[] | null
   /** Wake and bed are the stated defaults, not theirs. */
   assumed: boolean
+  /**
+   * How their up and bed times run through the week (`./week`). Absent on a
+   * day saved before there was a choice: the same every day.
+   */
+  pattern?: WeekPattern
+  /** Up and bed for each day, Monday first, when they aren't the same every day. `wake` and `bed` are then Monday's. */
+  week?: DayTimes[] | null
 }
 
 export const DEFAULT_WAKE = 7 * 60
@@ -110,13 +118,17 @@ export function normaliseDay(raw: unknown): RoutineDay {
   const weekdays = Array.isArray(d.trainWeekdays)
     ? [...new Set(d.trainWeekdays.filter((n): n is number => Number.isInteger(n) && n >= 0 && n <= 6))].sort()
     : null
+  const usual = { wake: minutes(d.wake, DEFAULT_WAKE)!, bed: minutes(d.bed, DEFAULT_BED)! }
+  const { pattern, week } = normaliseWeek(d.pattern, d.week, usual)
   return {
-    wake: minutes(d.wake, DEFAULT_WAKE)!,
-    bed: minutes(d.bed, DEFAULT_BED)!,
+    // A week that varies is led by Monday, so one-day readers see a weekday.
+    ...(week ? week[0] : usual),
     trainAt: minutes(d.trainAt, null),
     trainDays: typeof d.trainDays === 'number' && d.trainDays >= 0 && d.trainDays <= 14 ? Math.round(d.trainDays) : null,
     trainWeekdays: weekdays && weekdays.length > 0 ? weekdays : null,
     assumed: d.assumed !== false,
+    // Only when it varies, so a day that's the same every day reads as it always has.
+    ...(week ? { pattern, week } : {}),
   }
 }
 

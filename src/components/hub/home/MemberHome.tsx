@@ -201,7 +201,7 @@ export function MemberHome({ name, plan, none, data }: { name: string | null; pl
           <Rise i={1} style={at('today')}>
             {/* Keyed on the day: the card holds its ticks, and a new day brings new times. */}
             <TodayCard
-              key={home.guide ? [home.guide.day.wake, home.guide.day.bed, home.guide.day.trainAt, (home.guide.day.trainWeekdays ?? []).join('')].join('|') : 'no-guide'}
+              key={home.guide ? [home.guide.day.wake, home.guide.day.bed, home.guide.day.trainAt, (home.guide.day.trainWeekdays ?? []).join(''), home.guide.day.pattern, (home.guide.day.week ?? []).map((t) => `${t.wake}-${t.bed}`).join(',')].join('|') : 'no-guide'}
               items={home.today?.items ?? []}
               session={home.todaySession}
               day={home.guide?.day ?? null}

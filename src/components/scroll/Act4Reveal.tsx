@@ -5,7 +5,8 @@ import { StackReviewPage } from '@/components/stack-review/StackReviewPage'
 import { SceneRail, SCENE_RAIL_RESERVE } from '@/components/stack-review/SceneRail'
 import { StackEmailGate } from '@/components/stack-review/StackEmailGate'
 import { getQuizArmState } from '@/lib/experiments/client'
-import type { EmailGateGroup } from '@/lib/experiments/email-gate'
+import { parseEmailGateGroup, type EmailGateGroup } from '@/lib/experiments/email-gate'
+import { testViewOpen } from '@/lib/samples/domain'
 import { emailGiven } from '@/lib/stack-emails/client'
 import { funnel } from '@/lib/analytics/quiz'
 
@@ -31,19 +32,25 @@ interface Props {
  * than wait, or be shown a stack that's then taken away.
  */
 export function Act4Reveal({ reducedMotion }: Props) {
+  // A founders' test view (Settings → Test views) previews either group with
+  // `?emailGate=`, whether the test is on or off. Nothing is stored or counted.
+  const [preview] = useState<EmailGateGroup | null>(() =>
+    typeof window !== 'undefined' && testViewOpen() ? parseEmailGateGroup(new URLSearchParams(window.location.search).get('emailGate')) : null,
+  )
   const [group] = useState<EmailGateGroup | null>(() => {
+    if (preview) return preview
     const arm = getQuizArmState()
     return arm.resolved ? arm.emailGate : null
   })
-  const [given, setGiven] = useState(() => (typeof window === 'undefined' ? false : emailGiven()))
+  const [given, setGiven] = useState(() => (typeof window === 'undefined' || preview ? false : emailGiven()))
 
   // The point the stack would show, in either group: once a visit.
   const logged = useRef(false)
   useEffect(() => {
-    if (logged.current || !group) return
+    if (logged.current || !group || preview) return
     logged.current = true
     funnel.stackGate(group)
-  }, [group])
+  }, [group, preview])
 
   const asked = group === 'asked' && !given
 
@@ -60,7 +67,7 @@ export function Act4Reveal({ reducedMotion }: Props) {
       style={{ paddingTop: asked ? undefined : SCENE_RAIL_RESERVE }}
     >
       {asked ? (
-        <StackEmailGate onDone={() => setGiven(true)} />
+        <StackEmailGate preview={preview !== null} onDone={() => setGiven(true)} />
       ) : (
         <>
           {/* Pinned wayfinding: You · Stack · Plan */}

@@ -38,7 +38,7 @@ import { guideCopyRows } from '@/lib/guide/review-rows'
 import { checkInCopyRows } from '@/lib/checkin/review-rows'
 import { trainingCopyRows, trainingLibraryRows } from '@/lib/training/review-rows'
 import { dealCopyRows } from '@/lib/deals/review-rows'
-import { routineCopyRows } from '@/lib/routine/review-rows'
+import { routineCopyRows, weekCopyRows } from '@/lib/routine/review-rows'
 import { gpCheckRows, habitRows, readCopyRows } from './read-review-rows'
 import { comboRows, hunchRows } from './hunch-review-rows'
 import { proteinRows } from './protein-review-rows'
@@ -298,6 +298,7 @@ export function reviewPackRows(input: { engineSource: string; rosterCsv: string 
     ...planCopyRows(),
     ...boxCopyRows(),
     ...routineCopyRows(),
+    ...weekCopyRows(),
     ...levelCopyRows(),
     ...guideCopyRows(),
     ...checkInCopyRows(),
