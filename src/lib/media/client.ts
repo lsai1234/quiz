@@ -44,23 +44,6 @@ async function stillOf(file: File): Promise<string | null> {
   }
 }
 
-/** How long the clip is, in seconds; null when it can't be read. */
-export async function durationOf(file: File): Promise<number | null> {
-  try {
-    const url = URL.createObjectURL(file)
-    const video = document.createElement('video')
-    video.src = url
-    const d = await new Promise<number>((resolve, reject) => {
-      video.onloadedmetadata = () => resolve(video.duration)
-      video.onerror = () => reject(new Error('unreadable'))
-    })
-    URL.revokeObjectURL(url)
-    return Number.isFinite(d) ? d : null
-  } catch {
-    return null
-  }
-}
-
 function base64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader()

@@ -7,7 +7,7 @@ import { hubAccess, isOpen } from '@/lib/hub/access'
 import { sendQuestionEmail } from '@/lib/trainer/emails'
 import { firstNameOf, memberTrainerView, viewOf } from '@/lib/trainer/server'
 import { getThread, markMemberRead, rateAnswer, sendFeedback, setShareOk, TrainerError } from '@/lib/trainer/store'
-import { shownLibrary, withdrawFeatured } from '@/lib/trainer/content'
+import { withdrawFeatured } from '@/lib/trainer/content'
 import { cleanReasons, cleanTarget } from '@/lib/trainer/feedback'
 import { getTraining } from '@/lib/training/store'
 import { rollWeek } from '@/lib/training/edit'
@@ -60,7 +60,7 @@ export async function POST(req: Request) {
   const coaching = coachingOn(settings, 'coaching')
   const video = coachingOn(settings, 'video')
   const viewFor = async (thread: Awaited<ReturnType<typeof getThread>>) =>
-    viewOf(thread, settings.trainer, true, true, new Date(), { coaching, video, library: video ? await shownLibrary() : [] })
+    viewOf(thread, settings.trainer, true, true, new Date(), { coaching, video })
   // Rating an answer: helpful, or not quite (which opens a follow-up on their side).
   if (body.action === 'rate') {
     if (!coaching || typeof body.messageId !== 'string' || (body.rating !== 'helpful' && body.rating !== 'not-quite')) return NextResponse.json({ error: 'Which answer?' }, { status: 400 })

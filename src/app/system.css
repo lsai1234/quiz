@@ -536,6 +536,161 @@
   animation: system-charge-flow 2.6s var(--ease-settle) infinite;
 }
 
+/* ── The charge cell ──────────────────────────────────────────────────────────
+   `ChargeCell`: the brand mark as a count of steps. The cell's proportions are
+   the mark's (100 × 115, the terminal a tenth of the height), so the bolt, drawn
+   on the mark's own grid, lands where the logo has it. Bars stack from the
+   bottom; a lit bar fills with the accent's liquid and glows, the bar in hand
+   pours, and a charged cell turns its bars to the mark's ink while the bolt
+   strikes across them and the cell gives off one pulse of light. */
+.system-cell {
+  --cell-w: var(--control-md);
+  --cell-stroke: 2px;
+  --cell-pad-x: 16%;
+  --cell-pad-y: 12%;
+  --cell-gap: 2px;
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  width: var(--cell-w);
+  aspect-ratio: 100 / 115;
+}
+.system-cell[data-size='sm'] {
+  --cell-w: var(--space-6);
+  --cell-pad-y: 14%;
+}
+.system-cell[data-size='lg'] {
+  --cell-w: calc(var(--control-lg) * 2.75);
+  --cell-stroke: var(--space-2);
+  --cell-gap: var(--space-2);
+  --cell-pad-y: 14%;
+}
+.system-cell-terminal {
+  width: 26%;
+  height: 10.4%;
+  margin-bottom: -1%;
+  border-radius: var(--radius-pill);
+  background: var(--edge-strong);
+  transition: background var(--duration-slow) var(--ease-settle);
+}
+.system-cell-body {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--cell-gap);
+  padding: var(--cell-pad-y) var(--cell-pad-x);
+  border: var(--cell-stroke) solid var(--edge-strong);
+  border-radius: 34% / 29%;
+  background: var(--surface-1);
+  transition:
+    border-color var(--duration-slow) var(--ease-settle),
+    box-shadow var(--duration-slow) var(--ease-settle);
+}
+.system-cell-bar {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-input);
+  box-shadow: var(--inset-well);
+}
+.system-cell[data-size='sm'] .system-cell-bar {
+  border-radius: 1px;
+}
+.system-cell-fill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--fill-accent);
+  box-shadow: 0 0 var(--space-2) var(--accent-glow);
+  transition:
+    width var(--duration-slow) var(--ease-spring),
+    background var(--duration-slow) var(--ease-settle);
+}
+.system-cell-flow {
+  position: absolute;
+  inset-block: 0;
+  width: 40%;
+}
+.system-cell-bar[data-state='lit'] .system-cell-fill {
+  width: 100%;
+}
+.system-cell-bar[data-state='pouring'] .system-cell-fill {
+  width: 34%;
+  animation: system-cell-pour 2.8s var(--ease-settle) infinite alternate;
+}
+@keyframes system-cell-pour {
+  from { width: 18%; }
+  to { width: 48%; }
+}
+.system-cell-bolt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: var(--accent-bright);
+  stroke: var(--ground-base);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  opacity: 0;
+  transform: scale(0.55) rotate(-10deg);
+  transform-origin: 54% 52%;
+  filter: drop-shadow(0 0 var(--space-2) var(--accent-glow));
+  transition:
+    opacity var(--duration-base) var(--ease-settle),
+    transform var(--duration-slow) var(--ease-spring);
+}
+.system-cell[data-charged='true'] .system-cell-terminal {
+  background: var(--ink-1);
+}
+.system-cell[data-charged='true'] .system-cell-body {
+  border-color: var(--ink-1);
+  box-shadow: 0 0 var(--space-6) var(--accent-glow);
+  animation: system-cell-charged calc(var(--duration-slow) * 2.4) var(--ease-settle);
+}
+.system-cell[data-charged='true'] .system-cell-fill {
+  background: var(--ink-1);
+  box-shadow: none;
+}
+.system-cell[data-charged='true'] .system-cell-flow {
+  display: none;
+}
+.system-cell[data-charged='true'] .system-cell-bolt {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(var(--duration-fast) * 1.5);
+}
+@keyframes system-cell-charged {
+  0% { box-shadow: 0 0 0 var(--accent-glow); }
+  40% { box-shadow: 0 0 var(--space-8) var(--space-2) var(--accent-glow); }
+  100% { box-shadow: 0 0 var(--space-6) var(--accent-glow); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .system-cell-terminal,
+  .system-cell-body,
+  .system-cell-fill,
+  .system-cell-bolt {
+    transition: none;
+  }
+  .system-cell-bar[data-state='pouring'] .system-cell-fill,
+  .system-cell[data-charged='true'] .system-cell-body {
+    animation: none;
+  }
+  .system-cell-bolt {
+    transform: none;
+  }
+}
+
 /* ── Reduced motion ───────────────────────────────────────────────────────────
    State changes still happen, they just stop being animated, and everything that
    moves on its own stops entirely — the blooms, the grain's companion drift, the
@@ -1071,6 +1226,197 @@ body:has([data-workout]) {
   0% { transform: scale(1); }
   35% { transform: scale(1.22); opacity: 0.95; }
   100% { transform: scale(1); }
+}
+/* "Set up your hub" (`/myhub/welcome`): the CHRGD cell charging, step by
+   step. Each screen arrives from the side it's travelling to; the hero cell
+   sits in its own light, brighter as it fills (`--charge`, 0–1), and gives
+   off one burst of sparks when it's charged. */
+.welcome-screen[data-welcome-dir='on'] .hub-rise {
+  animation-name: welcome-on;
+}
+.welcome-screen[data-welcome-dir='back'] .hub-rise {
+  animation-name: welcome-back;
+}
+@keyframes welcome-on {
+  from { opacity: 0; transform: translateX(var(--space-6)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes welcome-back {
+  from { opacity: 0; transform: translateX(calc(var(--space-6) * -1)); }
+  to { opacity: 1; transform: none; }
+}
+.welcome-rail {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--surface-1);
+  border: 1px solid var(--edge);
+}
+.welcome-hero {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-6) var(--space-4);
+  --ring-r: calc(var(--control-lg) * 1.6);
+}
+.welcome-hero-light {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--control-lg) * 6);
+  height: calc(var(--control-lg) * 6);
+  /* Centred by margin, not transform: the charged pulse scales it. */
+  margin: calc(var(--control-lg) * -3) 0 0 calc(var(--control-lg) * -3);
+  border-radius: var(--radius-pill);
+  background: radial-gradient(closest-side, var(--accent-glow), transparent 70%);
+  opacity: calc(0.16 + var(--charge, 0) * 0.5);
+  transition: opacity var(--duration-slow) var(--ease-settle);
+  pointer-events: none;
+}
+.welcome-hero[data-charged='true'] .welcome-hero-light {
+  animation: hub-charge-full calc(var(--duration-slow) * 2.4) var(--ease-settle);
+}
+.welcome-burst {
+  inset: 0;
+}
+.welcome-list {
+  display: flex;
+  flex-direction: column;
+}
+.welcome-item {
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--edge);
+}
+.welcome-item:last-child {
+  border-bottom: 1px solid var(--edge);
+}
+.welcome-glyph {
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: var(--radius-pill);
+  background: var(--accent-fill);
+  border: 1px solid var(--accent-line);
+  color: var(--accent);
+}
+.welcome-day-track {
+  position: relative;
+  height: var(--space-2);
+  margin-block: var(--space-4) 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-input);
+  box-shadow: var(--inset-well);
+}
+.welcome-day-span {
+  position: absolute;
+  inset-block: 0;
+  border-radius: var(--radius-pill);
+  background: var(--fill-accent);
+  box-shadow: 0 0 var(--space-3) var(--accent-glow);
+  transition:
+    left var(--duration-slow) var(--ease-spring),
+    width var(--duration-slow) var(--ease-spring);
+}
+.welcome-day-pin {
+  position: absolute;
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-pill);
+  background: var(--surface-solid);
+  border: 1px solid var(--edge-strong);
+  color: var(--ink-1);
+  transition: left var(--duration-slow) var(--ease-spring);
+}
+.welcome-day-pin[data-lit='true'] {
+  background: var(--fill-accent);
+  border-color: var(--accent-bright);
+  color: var(--ink-on-accent);
+  box-shadow: 0 0 var(--space-3) var(--accent-glow);
+}
+.welcome-avatar {
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 2px var(--accent-line), 0 0 var(--space-6) var(--accent-glow);
+}
+.welcome-how {
+  display: flex;
+  flex-direction: column;
+}
+.welcome-how-step {
+  position: relative;
+  display: flex;
+  gap: var(--space-4);
+  padding-bottom: var(--space-5);
+}
+.welcome-how-step:last-child {
+  padding-bottom: 0;
+}
+/* The line joining one step to the next, behind the numbers. */
+.welcome-how-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--control-sm) / 2 - 1px);
+  top: var(--control-sm);
+  bottom: 0;
+  width: 2px;
+  background: var(--accent-line);
+}
+.welcome-how-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-pill);
+  background: var(--accent-fill);
+  border: 1px solid var(--accent-line);
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+.welcome-how-step:last-child .welcome-how-mark {
+  background: var(--fill-accent);
+  border-color: var(--accent-bright);
+  color: var(--ink-on-accent);
+}
+.welcome-example {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-row);
+  background: var(--surface-solid);
+  border: 1px solid var(--edge);
+}
+.welcome-example-ask {
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--accent-fill);
+  border: 1px solid var(--accent-line);
+  color: var(--accent);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-strong);
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-screen[data-welcome-dir] .hub-rise,
+  .welcome-hero[data-charged='true'] .welcome-hero-light {
+    animation: none;
+  }
+  .welcome-hero-light,
+  .welcome-day-span,
+  .welcome-day-pin {
+    transition: none;
+  }
 }
 /* Workout mode: full screen, lit from above. The top and the dock hold still;
    only the middle scrolls. */

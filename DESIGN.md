@@ -182,6 +182,7 @@ hierarchy collapses into two.
 | `Badge` | `neutral`/`accent`/`positive`/`attention`/`critical`/`info`; `soft`/`solid`. |
 | `Tabs` | Real tablist: roving tabindex, arrow keys, Home/End. |
 | `ChargeMeter` | The house signature. Any proportion, drawn as liquid. |
+| `ChargeCell` | A count of steps, drawn as the CHRGD mark charging: a bar per step, the one in hand pouring, the bolt striking when it's full. A real progressbar; `decorative` for a picture beside words. |
 
 Review them at **`/styleguide`** — every primitive in every state, on the real
 ground. Approve changes there before rolling them out, and check them there when

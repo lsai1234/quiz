@@ -245,12 +245,6 @@ interface HubStore {
   /** Sign in or create an account. Resolves to an error message, or null on success. */
   authenticate: (mode: 'login' | 'signup', email: string, password: string) => Promise<string | null>
   logout: () => void
-  submitFeedback: (
-    ratings: Partial<Record<FeedbackDimension, number>>,
-    noticedImprovements: boolean,
-    notes?: string,
-  ) => void
-
   setDispatchDay: (day: number) => void
   pause: () => void
   resume: () => void
@@ -412,20 +406,6 @@ export const useHubStore = create<HubStore>((set) => ({
     setStored(null, null)
     set({ session: null, subscription: null, feedback: [], loadProblem: null })
   },
-
-  submitFeedback: (ratings, noticedImprovements, notes) =>
-    set((s) => ({
-      feedback: [
-        ...s.feedback,
-        persistCheckIn({
-          id: `fb-${Date.now()}`,
-          date: new Date().toISOString(),
-          ratings,
-          noticedImprovements,
-          notes,
-        }),
-      ],
-    })),
 
   setDispatchDay: (day) =>
     change((sub) => setDispatchDay(sub, day)),

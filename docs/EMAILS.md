@@ -545,11 +545,11 @@ asked for is **switched off** in code (`EMAILS_OFF` in
 | Off | What it was |
 |---|---|
 | `stack-guide` | Their stack guide, by email (the guide is still in the hub) |
-| `check-in` | Amp's check-in every two weeks (check-ins are still in the hub) |
+| `check-in` | Amp's check-in every two weeks (the hub's product cards still ask "Feeling it?"; a link in one already sent still opens the check-in page) |
 | `deal-open` | A member price has opened |
 | `trainer-reply` | The trainer has replied |
 | `training-day` / `training-recap` | Training-day reminders and the first-week recap |
-| (the email test) | The copy of their stack after giving an email at the gate: no longer sent or promised |
+| (the email test) | The copy of their stack after giving an email at the gate: removed, and no longer promised |
 
 Off means never written and never sent: `queueNotification` answers `paused`
 and nothing is stored, so nothing piles up to go out by surprise later. The

@@ -12,7 +12,6 @@ import { editablePlan } from '@/lib/trainer/plan-view'
 import { sendReplyEmail } from '@/lib/trainer/emails'
 import { answerMember, getThread, markTrainerRead, setWaiting, tagQuestion, TrainerError } from '@/lib/trainer/store'
 import { TRIAGE_TAGS, type TrainerMessage } from '@/lib/trainer/types'
-import { clearDraft, getDraft } from '@/lib/trainer/drafts'
 import { getSuggestions, makeSuggestion } from '@/lib/trainer/feedback-draft'
 import { swapOptions, type FeedbackSuggestion } from '@/lib/trainer/feedback'
 import type { TrainingPlan } from '@/lib/training/types'
@@ -20,12 +19,11 @@ import type { TrainingPlan } from '@/lib/training/types'
 /**
  * Founders Hub → Trainer → one member's questions.
  *
- *   GET    the thread, the AI draft waiting for its newest question (if any),
- *          and what the answer needs: their training setup
+ *   GET    the thread, plan feedback's suggested changes, and what the answer needs: their training setup
  *          (focus, days, length, kit, experience, areas to work around)
  *          and whether their hub is open. Opening it is logged as an access
  *          to their record.
- *   POST   { text, videoUrl?, videoTitle?, videoId? }  an answer; emails them
+ *   POST   { text, videoUrl?, videoTitle?, videoId? }  an answer (its email is off for now)
  *          (videoId: a video note uploaded to /api/portal/media, which becomes theirs)
  *   PATCH  { waiting: boolean }  answered some other way, or back on the list
  *          { messageId, tag }    sort a question (form, plan, pain, kit, other, or null)
@@ -42,15 +40,11 @@ export async function GET(_req: Request, { params }: Params) {
   if (!thread) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   await logMemberAccess({ founderEmail: founder.email, userId, kind: 'member-trainer', path: `/founderhub/trainer?member=${userId}` })
   await markTrainerRead(userId)
-  const [user, training, draft] = await Promise.all([getUserById(userId), getTraining(userId), getDraft(userId)])
-  // A draft only for the question still waiting: the newest one from the member.
-  const newest = [...thread.messages].reverse().find((m) => m.from === 'member')
-  const liveDraft = thread.waiting && draft && newest && draft.messageId === newest.id ? draft : null
+  const [user, training] = await Promise.all([getUserById(userId), getTraining(userId)])
   const access = user ? await hubAccess(user) : null
   const plan = training.plan ? rollWeek(training.plan, new Date()) : null
   return NextResponse.json({
     thread,
-    draft: liveDraft,
     feedback: plan ? await feedbackFor(userId, thread.messages, plan) : {},
     member: {
       firstName: thread.firstName,
@@ -107,7 +101,6 @@ export async function POST(req: Request, { params }: Params) {
   try {
     const done = await answerMember(userId, { ...body, by: founder.name || founder.email })
     if (!done) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    await clearDraft(userId)
     const settings = await getLiveOfferSettings()
     await sendReplyEmail(done.thread, done.message, settings.trainer)
     return NextResponse.json({ thread: done.thread })
@@ -135,8 +128,6 @@ export async function PATCH(req: Request, { params }: Params) {
   }
   if (typeof body.waiting !== 'boolean') return NextResponse.json({ error: 'waiting: boolean' }, { status: 400 })
   const thread = await setWaiting(userId, body.waiting)
-  // Answered some other way: the draft goes with it.
-  if (!body.waiting) await clearDraft(userId)
   if (!thread) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json({ thread })
 }

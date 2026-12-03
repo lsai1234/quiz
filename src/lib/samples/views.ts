@@ -110,7 +110,7 @@ export const TEST_VIEWS: TestViewDef[] = [
   member('training-progress', 'Training and trainer', 'Progress page', 'This month against last, personal bests, a line per lift, the body map', 'plan-programme', '/myhub/training/progress'),
   member('trainer-waiting', 'Training and trainer', 'Plan feedback waiting', 'Said a lift is too hard; a change is suggested for the founders to approve', 'trainer-waiting', '/myhub/trainer'),
   member('trainer-answered', 'Training and trainer', 'An answer with a video', 'The trainer has replied', 'trainer-answered', '/myhub/trainer'),
-  member('trainer-video', 'Training and trainer', 'A form check and a video note', 'Video on: the member’s clip, the trainer’s note, sharing', 'trainer-video', '/myhub/trainer'),
+  member('trainer-video', 'Training and trainer', 'A video note', 'Video on: the trainer’s note on an earlier question, rated helpful and shared', 'trainer-video', '/myhub/trainer'),
   member('trainer-about', 'Training and trainer', 'About the trainer', 'Photo, qualifications, reply time and intro video', 'trainer-answered', '/myhub/trainer/about'),
 
   { id: 'shop-front', group: 'Shop', label: 'Shop front with the hub card', note: 'The shop, with the hub on sale', kind: 'link', href: '/' },

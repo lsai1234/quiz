@@ -211,8 +211,8 @@ async function confirmByEmail(order: Order): Promise<void> {
   } catch (err) {
     console.error('[orders] order confirmation email could not be queued:', err)
   }
-  // The stack guide, after the receipt: made once, emailed when there is an
-  // address, linked from the confirmation page either way. Never throws.
+  // The stack guide, after the receipt: made once and linked from the
+  // confirmation page and the hub (its email is off for now). Never throws.
   const { issueGuideForOrder } = await import('@/lib/guide/issue')
   await issueGuideForOrder(order)
 }

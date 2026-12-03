@@ -7,6 +7,8 @@ export const WELCOME_COPY = {
   pageTitle: 'Set up your hub',
   progressLabel: 'Setting up your hub',
   stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
+  /** The cell's value for a screen reader: which step, and what it is. */
+  stepValue: (n: number, total: number, step: string) => `Step ${n} of ${total}: ${step}`,
   back: 'Back',
   next: 'Next',
   later: 'Do this later',
@@ -16,13 +18,20 @@ export const WELCOME_COPY = {
   loadFailed: 'Your hub didn’t load. Please try again.',
   retry: 'Try again',
 
+  /* ── The steps, by name: beside the cell at the top of each screen ── */
+  stepDay: 'Your day',
+  stepReady: 'A few questions',
+  stepSetup: 'Your week',
+  stepTrainer: 'Your trainer',
+
   /* ── Hello ── */
-  helloEyebrow: 'Welcome to CHRGD',
-  helloTitle: (name: string | null) => (name ? `${name}, let’s make your hub yours` : 'Let’s make your hub yours'),
-  helloBody: 'A few quick steps and everything in it fits your week. It takes about two minutes, and you can change any of it later.',
+  helloTitle: (name: string | null) => (name ? `${name}, let’s charge up your hub` : 'Let’s charge up your hub'),
+  helloBody: 'Each step fills a bar, and the steps fit everything in your hub to your week. It takes about two minutes, and you can change any of it later.',
   helloList: 'What we’ll set up',
   itemDay: 'Your day',
   itemDayLine: 'When you get up, go to bed and train, so your guide’s times are yours.',
+  itemReady: 'A few questions',
+  itemReadyLine: 'Seven quick yes-or-no questions, the standard ones before a new training plan.',
   itemTraining: 'Your training plan',
   itemTrainingLine: 'A week of sessions built from your answers, around the kit you have.',
   itemTrainer: (name: string) => `Meet ${name}`,
@@ -30,35 +39,39 @@ export const WELCOME_COPY = {
   start: 'Let’s go',
 
   /* ── Your day ── */
-  dayEyebrow: 'Your day',
   dayTitle: 'Fit your guide to your day',
   dayBody: 'Your guide times each product around when you get up, go to bed and train. Change it whenever your week changes.',
   dayAssumed: 'We’ve started from a typical day. Change anything that isn’t yours.',
   daySave: 'Save my day',
   dayKeep: 'Keep these times',
+  /** The day at a glance, above the fields: it moves as they change them. */
+  dayWake: 'Up',
+  dayTrain: 'Train',
+  dayBed: 'Bed',
+  dayNoTrain: 'No set time to train',
 
   /* ── Training ── */
-  trainingEyebrow: 'Your training',
   readyWait: 'Skip training for now',
   readyWaitLine: 'Nothing is saved. Your plan will be waiting in Training when you’re ready.',
   setupBuilt: 'Your plan is built',
 
   /* ── The trainer ── */
-  trainerEyebrow: 'Your trainer',
   trainerTitle: (name: string) => `Meet ${name}`,
   trainerChecking: (name: string) => `${name} is checking your new plan now. You’ll see “Checked by ${name}” on it once it’s done.`,
   trainerHowTitle: 'Want something changed?',
-  trainerHow: (name: string) => `On any exercise, or on your plan, tap “Not liking this? Tell ${name}”. Say what’s not right in a tap or two, and ${name} decides what to change.`,
-  trainerPromise: (name: string) => `Nothing reaches your plan until ${name} has checked it. When it has, you’ll see “Updated by ${name}” on what changed.`,
+  /** How a change happens, in order. */
+  trainerHow1: (name: string) => `Tap “Not liking this? Tell ${name}” on any exercise, or on your plan.`,
+  trainerHow2: 'Say what’s not right in a tap or two.',
+  trainerHow3: (name: string) => `${name} decides what to change. Nothing reaches your plan until ${name} has checked it, and you’ll see “Updated by ${name}” on what changed.`,
   trainerQualified: 'Qualifications',
   /** The example exercise beside the picture of the way in. */
   trainerExample: 'Goblet squat · 3 × 8–10',
 
   /* ── Done ── */
-  doneEyebrow: 'All set',
   doneTitle: 'Your hub is charged',
-  doneBody: 'Here’s where everything lives. Everything you set up can be changed from the same place.',
-  doneRing: (n: number) => `${n} of ${n} set up`,
+  doneBody: 'Everything you set up is in your hub now, and you can change any of it there.',
+  doneCell: (n: number) => `Charged: ${n} of ${n} set up`,
+  donePlaces: 'Where everything lives',
   placeHome: 'Home',
   placeHomeLine: 'Today’s products at your times, ticked off as you go.',
   placeTraining: 'Training',

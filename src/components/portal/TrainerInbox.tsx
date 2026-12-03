@@ -8,7 +8,6 @@ import type { EditablePlan } from '@/lib/trainer/plan-view'
 import { mentionsPain } from '@/lib/trainer/triage'
 import type { InboxRow, TriageTag, TrainerThread } from '@/lib/trainer/types'
 import { DRAFT_COPY } from '@/lib/trainer/draft-copy'
-import type { TrainerDraft } from '@/lib/trainer/drafts'
 import { FeedbackDecision, type FeedbackInfo } from './FeedbackDecision'
 import { FEEDBACK_COPY } from '@/lib/trainer/feedback-copy'
 import { AnswerActions, SavedReplyPicker, TagSelect, TrainerContentSettings, TrainerVideoRow, VideoNoteRow, useContent, type Content, type NoteClip } from './TrainerVideoTools'
@@ -19,8 +18,8 @@ import { AnswerActions, SavedReplyPicker, TagSelect, TrainerContentSettings, Tra
  * The inbox lists everyone waiting first, the longest wait at the top. A
  * member's questions open with what an answer needs (their training setup,
  * whether their hub is open) and a box to answer, with a video if it helps.
- * Answers go out under the trainer's name, and the member is emailed that one
- * is waiting. Opening someone's questions is logged as an access to their
+ * Answers go out under the trainer's name and wait in the member's hub (the
+ * reply email is switched off for now). Opening someone's questions is logged as an access to their
  * record, as opening an order is.
  *
  * The trainer's profile sits above it: who members see, how soon they can
@@ -71,8 +70,6 @@ interface Opened {
   } | null
   /** Their week for the plan editor, while the coaching tools are on. */
   plan?: EditablePlan | null
-  /** An AI draft for their newest question, waiting for the fitness expert. */
-  draft?: TrainerDraft | null
   /** Plan feedback still waiting, with its suggested change, by message id. */
   feedback?: Record<string, FeedbackInfo>
 }
@@ -98,19 +95,6 @@ const STRONG = {
   fontWeight: 'var(--weight-strong)',
   color: 'var(--ink-1)',
 } as const
-
-/** Where a draft's words came from, for the fitness expert. */
-function draftFrom(d: TrainerDraft): string {
-  const f = DRAFT_COPY
-  switch (d.kind) {
-    case 'pain':
-      return f.fromPain
-    case 'saved':
-      return f.fromSaved(d.from ?? '')
-    case 'library':
-      return f.fromLibrary(d.from ?? '')
-  }
-}
 
 function ago(at: string, now = Date.now()): string {
   const mins = Math.max(0, Math.round((now - Date.parse(at)) / 60_000))
@@ -183,7 +167,7 @@ export function TrainerInbox() {
 
       {samples ? (
         <Note tone="attention" icon="info">
-          Sample members from Settings → Test views, in place of real ones. Answer and check them freely: nothing reaches anyone. What you add to the answers library or the results page here shows
+          Sample members from Settings → Test views, in place of real ones. Answer and check them freely: nothing reaches anyone. An exchange you put on the results page here shows
           only in test views, and Reset sample data clears it.{' '}
           <a href="/founderhub/trainer" style={{ textDecoration: 'underline' }}>
             Back to real members
@@ -240,7 +224,6 @@ function InboxList({ rows, onOpen }: { rows: InboxRow[]; onOpen: (id: string) =>
                       New
                     </Badge>
                   )}
-                  {r.waiting && r.drafted && <Badge tone="info">{DRAFT_COPY.badge}</Badge>}
                   {r.feedback && (
                     <Badge tone="info" dot>
                       {FEEDBACK_COPY.inboxBadge}
@@ -299,11 +282,7 @@ function ThreadView({
   useEffect(() => {
     fetch(`/api/portal/trainer/${encodeURIComponent(userId)}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
-      .then((o: Opened) => {
-        setOpened(o)
-        // A draft waiting: it goes in the box, to check, edit or clear. Nothing is sent until Answer.
-        if (o.draft) setText((t) => t || o.draft!.text)
-      })
+      .then((o: Opened) => setOpened(o))
       .catch(() => setMissing(true))
   }, [userId])
 
@@ -334,7 +313,7 @@ function ThreadView({
         )
         return
       }
-      setOpened((o) => (o ? { ...o, thread: d.thread!, draft: null } : o))
+      setOpened((o) => (o ? { ...o, thread: d.thread! } : o))
       setText('')
       setNote(null)
       setVideoUrl('')
@@ -356,7 +335,7 @@ function ThreadView({
     }
   }
 
-  // The questions since the last answer: what the pain reply and the library look at.
+  // The questions since the last answer: what the pain reply looks at.
   const lastQuestion = (() => {
     const msgs = opened?.thread.messages ?? []
     const out: string[] = []
@@ -534,7 +513,6 @@ function ThreadView({
                       userId={userId}
                       messageId={m.id}
                       question={questionBefore(i).text}
-                      about={questionBefore(i).about}
                       answer={m.text}
                       shareOk={m.shareOk}
                       featured={content.featured?.source.messageId === m.id}
@@ -562,40 +540,6 @@ function ThreadView({
               <div className="flex flex-col" style={{ gap: 'var(--space-3)' }} data-answer>
                 {content?.video && (
                   <SavedReplyPicker replies={content.replies} pain={opened.thread.waiting && mentionsPain(lastQuestion)} onPick={(t) => setText((x) => (x.trim() ? `${x.trim()}\n\n${t}` : t))} />
-                )}
-                {opened.draft && opened.thread.waiting && (
-                  <div data-ai-draft={opened.draft.kind}>
-                    <Note tone="info" icon="info">
-                      <span
-                        style={{
-                          display: 'block',
-                          fontWeight: 'var(--weight-strong)',
-                        }}
-                      >
-                        {DRAFT_COPY.noteTitle}
-                      </span>
-                      <span style={{ display: 'block' }}>{draftFrom(opened.draft)}</span>
-                      <span style={{ display: 'block' }}>{DRAFT_COPY.noteNothingSent}</span>
-                      <span
-                        style={{
-                          display: 'block',
-                          marginTop: 'var(--space-2)',
-                        }}
-                      >
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            if (text === opened.draft?.text) setText('')
-                            setOpened((o) => (o ? { ...o, draft: null } : o))
-                          }}
-                          data-ai-draft-clear
-                        >
-                          {DRAFT_COPY.discard}
-                        </Button>
-                      </span>
-                    </Note>
-                  </div>
                 )}
                 <Textarea
                   label="Your answer"
@@ -791,7 +735,7 @@ function ProfileSettings({ view, onSaved, video }: { view: Inbox; onSaved: (v: I
 /**
  * Plans to check: each new plan, new setup or rebuilt week, longest wait first,
  * with who it's for, their setup and the week exercise by exercise. "Looks
- * good" ticks it; a note goes to their chat with it, and emails them.
+ * good" ticks it; a note goes to their chat with it.
  */
 function PlansToCheck({ samples = false, onChecked }: { samples?: boolean; onChecked: () => void }) {
   const [plans, setPlans] = useState<PlanRow[] | null>(null)
@@ -861,7 +805,7 @@ function PlansToCheck({ samples = false, onChecked }: { samples?: boolean; onChe
                 rows={2}
                 value={notes[p.userId] ?? ''}
                 onChange={(e) => setNotes((n) => ({ ...n, [p.userId]: e.target.value }))}
-                hint="Goes to their chat with you, and emails them. Leave it empty to just tick it."
+                hint="Goes to their chat with you. Leave it empty to just tick it."
               />
               <div>
                 <Button variant="primary" size="sm" icon="check" loading={busy === p.userId} disabled={busy !== null} onClick={() => void check(p.userId)} data-check-plan={p.userId}>

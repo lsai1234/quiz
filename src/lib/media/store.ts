@@ -1,6 +1,7 @@
 /**
  * Uploaded video (server-only): exercise demos, the trainer's welcome and
- * results-page intro, video notes, and members' form-check clips.
+ * results-page intro, and video notes. Members can't send form checks any
+ * more; clips sent before that stay until they're deleted after 30 days.
  *
  * Stored in the app's own key-value store, in chunks, so there's no new
  * table and no outside service: `media:<id>` holds what it is and who it
@@ -16,6 +17,7 @@ import { randomBytes } from 'node:crypto'
 import { kvDelete, kvGet, kvListPrefix, kvSet } from '@/lib/db/kv'
 import { RETENTION } from '@/lib/legal/content'
 
+/** `form-check`: a member's clip from before form checks closed, kept until it expires. */
 export type MediaKind = 'exercise' | 'trainer' | 'note' | 'form-check'
 
 export interface MediaRecord {
@@ -154,11 +156,6 @@ export async function setMediaOwner(id: string, owner: string | null): Promise<M
   const next = { ...m, owner }
   await kvSet(metaKey(id), next)
   return next
-}
-
-/** A member's form checks started since a time, for the daily cap. */
-export async function formChecksSince(owner: string, since: Date): Promise<number> {
-  return (await mediaOwnedBy(owner)).filter((m) => m.kind === 'form-check' && Date.parse(m.createdAt) >= since.getTime()).length
 }
 
 export async function sweepExpiredMedia(now = new Date()): Promise<number> {

@@ -189,11 +189,6 @@ describe('the sample trainer inbox’s library and exchange', () => {
     expect((await content.shownFeatured(true))?.source.messageId).toBe(answer.id)
     expect(await content.shownFeatured(false)).toBeNull()
 
-    await content.saveLibraryEntry({ question: 'Sample: how deep?', answer: 'As deep as your heels stay down.' }, NOW, 'sample')
-    expect((await content.library('live')).some((e) => e.question === 'Sample: how deep?')).toBe(false)
-    expect((await content.shownLibrary(true)).some((e) => e.question === 'Sample: how deep?')).toBe(true)
-    expect((await content.shownLibrary(false)).some((e) => e.question === 'Sample: how deep?')).toBe(false)
-
     // A member's no takes it down wherever it is.
     expect(await content.withdrawFeatured(user.id, answer.id)).toBe(true)
     expect(await content.getFeatured('sample')).toBeNull()
@@ -201,7 +196,6 @@ describe('the sample trainer inbox’s library and exchange', () => {
     await content.setFeatured({ userId: user.id, messageId: answer.id }, NOW, 'sample')
     await resetSampleMembers()
     expect(await content.getFeatured('sample')).toBeNull()
-    expect(await content.library('sample')).toEqual([])
   })
 })
 

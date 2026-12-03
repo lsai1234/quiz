@@ -213,8 +213,8 @@ export interface ServiceSettings {
    *   coaching    workout mode, how it felt, busy and away weeks, a lighter
    *               session, the live calendar, the trainer's tips and changes,
    *               questions in context, nudges and the week-one recap
-   *   video       uploaded videos, video notes, form checks, saved replies,
-   *               the answers library and the results page's proof
+   *   video       uploaded videos, video notes, saved replies and the
+   *               results page's proof
    *   programmes  8- and 12-week programmes, goals, missed sessions finding
    *               a home, warm-ups and cool-downs, the progress page
    */
@@ -282,10 +282,10 @@ export interface TrainerProfile {
   welcomeVideo: string | null
   introVideo: string | null
   /**
-   * AI drafts (`lib/trainer/drafts`): a draft answer waits with each new
-   * question, picked from their own saved replies and answers library, or built
-   * from the library's cues for a form check. Nothing is sent until they press
-   * Answer. Off until a founder turns it on.
+   * AI drafts (`lib/trainer/feedback-draft`): AI reads a member's plan
+   * feedback to choose which reason fits and which alternative suits a swap,
+   * only among what the plan's rules allow. Nothing reaches a plan until a
+   * founder approves it. Off until a founder turns it on.
    */
   aiDrafts: boolean
 }

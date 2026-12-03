@@ -16,7 +16,7 @@ import { noteFromTrainer, TrainerError } from '@/lib/trainer/store'
  *
  *   GET   every plan waiting for the trainer's check, longest wait first:
  *         who, their setup, and the week, exercise by exercise
- *   POST  { userId, note? }  checked; a note goes to their chat and emails them.
+ *   POST  { userId, note? }  checked; a note goes to their chat (its email is off for now).
  *         Checking a member's plan is logged as an access to their record.
  */
 export const dynamic = 'force-dynamic'

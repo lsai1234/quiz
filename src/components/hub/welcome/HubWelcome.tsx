@@ -1,22 +1,22 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { CHRGDMark } from '@/components/brand/CHRGDLogo'
-import { Button, Card, ChargeMeter, Note, buttonSurface } from '@/components/system'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { Button, Card, ChargeCell, Note, buttonSurface } from '@/components/system'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { HubShell } from '@/components/hub/HubShell'
 import { HubSignedOut } from '@/components/hub/HubSignedOut'
 import { HubSkeleton } from '@/components/hub/HubSkeleton'
 import { welcomeLine } from '@/components/hub/home/MemberHome'
 import { DayFields, dayValue, saveDay, type DayValue } from '@/components/hub/home/DayFields'
-import { ChargeRing, Rise, body, col, eyebrow, meta, strong, titleStyle } from '@/components/hub/home/ui'
+import { Rise, body, col, meta, strong, titleStyle } from '@/components/hub/home/ui'
 import { RealBadge, TrainerAvatar } from '@/components/hub/trainer/TrainerBits'
 import { Readiness } from '@/components/training/Readiness'
 import { Setup } from '@/components/training/Setup'
 import { useHubStore } from '@/lib/hub-store'
 import type { HubHome } from '@/lib/hub/home-types'
 import { arrivalFrom, welcomeSteps, type WelcomeArrival, type WelcomeStep } from '@/lib/hub/welcome'
+import { DayStrip } from './DayStrip'
 import { WELCOME_COPY as C } from '@/lib/hub/welcome-copy'
 import { FEEDBACK_COPY } from '@/lib/trainer/feedback-copy'
 import { TRAINING_COPY as T } from '@/lib/training/copy'
@@ -26,8 +26,11 @@ import type { Weekday } from '@/lib/training/types'
 
 /**
  * "Set up your hub" (`/myhub/welcome`): the first time in the hub, as its own
- * experience rather than a page of cards. One thing per screen, a charge that
- * pours as they go, and every step one they can come back to:
+ * experience rather than a page of cards. It is the CHRGD cell charging: the
+ * first screen shows the cell empty, one bar per step; each step pours charge
+ * into its bar (the cell rides along at the top); and the last screen fills the
+ * final bar, turns the cell into the mark and strikes the bolt. One thing per
+ * screen, and every step one they can come back to:
  *
  *   hello → their day → the readiness questions → their week → meet the
  *   trainer → where everything lives
@@ -189,12 +192,17 @@ function Steps({
   const trainerName = home.trainer?.name ?? null
   const later = buttonSurface('ghost', 'sm')
 
+  const stepName = (s: WelcomeStep) => (s === 'day' ? C.stepDay : s === 'ready' ? C.stepReady : s === 'setup' ? C.stepSetup : C.stepTrainer)
+
   return (
-    <div style={col('var(--stack)')} data-welcome-flow data-welcome-step={step}>
+    <div className="mx-auto w-full max-w-xl" style={col('var(--stack)')} data-welcome-flow data-welcome-step={step}>
       {step !== 'hello' && step !== 'done' && (
-        <div className="flex items-end" style={{ gap: 'var(--space-4)' }}>
-          <div style={{ flex: 1 }}>
-            <ChargeMeter size="sm" value={(n / (middle.length + 1)) * 100} label={C.progressLabel} valueText={C.stepOf(n, middle.length)} />
+        // The cell rides along: a bar per step, the one in hand pouring.
+        <div className="welcome-rail flex items-center" style={{ gap: 'var(--space-3)' }} data-welcome-rail>
+          <ChargeCell size="sm" total={middle.length} lit={n - 1} pouring label={C.progressLabel} valueText={C.stepValue(n, middle.length, stepName(step))} />
+          <div className="min-w-0" style={{ flex: 1 }}>
+            <p style={{ ...meta, fontVariantNumeric: 'tabular-nums' }}>{C.stepOf(n, middle.length)}</p>
+            <p style={{ ...strong, fontFamily: 'var(--font-display)' }}>{stepName(step)}</p>
           </div>
           <Link href="/myhub" className={later.className} style={later.style} data-welcome-later>
             {C.later}
@@ -203,7 +211,7 @@ function Steps({
       )}
 
       {/* Keyed on the step, so each screen arrives on the spring (and holds still under reduced motion). */}
-      <div key={step} data-welcome-dir={dir} style={col('var(--stack)')}>
+      <div key={step} className="welcome-screen" data-welcome-dir={dir} style={col('var(--space-5)')}>
         {step === 'hello' && (
           <Hello home={home} name={name} arrival={arrival} middle={middle} trainerName={trainerName} heading={heading} onStart={next} />
         )}
@@ -225,7 +233,7 @@ function Steps({
 
         {step === 'ready' && (
           <>
-            <StepHead heading={heading} eyebrowText={C.trainingEyebrow} title={T.readyTitle} text={T.readyBody} />
+            <StepHead heading={heading} title={T.readyTitle} text={T.readyBody} />
             <Readiness
               bare
               busy={busy === 'ready'}
@@ -238,7 +246,7 @@ function Steps({
 
         {step === 'setup' && training?.draft && (
           <>
-            <StepHead heading={heading} eyebrowText={C.trainingEyebrow} title={T.setupTitle} text={T.setupBody} />
+            <StepHead heading={heading} title={T.setupTitle} text={T.setupBody} />
             <Setup
               bare
               draft={withDay(training.draft, did.day ? day : null)}
@@ -258,7 +266,7 @@ function Steps({
         {step === 'setup' && !training?.draft && (
           // The plan was built elsewhere in the meantime: nothing left to set.
           <>
-            <StepHead heading={heading} eyebrowText={C.trainingEyebrow} title={C.setupBuilt} text={null} />
+            <StepHead heading={heading} title={C.setupBuilt} text={null} />
             <NavRow onBack={back} onNext={next} />
           </>
         )}
@@ -279,14 +287,17 @@ function withDay(draft: PrefsDraft, day: DayValue | null): PrefsDraft {
   return { ...draft, ...(day.weekdays.length ? { days: day.weekdays as Weekday[] } : {}), trainAt: day.trainAt ?? draft.trainAt }
 }
 
+
 /* ── Pieces ─────────────────────────────────────────────────────────────── */
 
-function StepHead({ heading, eyebrowText, title, text }: { heading: RefObject<HTMLHeadingElement | null>; eyebrowText: string; title: string; text: string | null }) {
+const heroTitle: CSSProperties = { ...titleStyle, fontSize: 'var(--text-hero)', letterSpacing: 'var(--tracking-display)', lineHeight: 'var(--leading-tight)', outline: 'none' }
+const stepTitle: CSSProperties = { ...titleStyle, fontSize: 'var(--text-display)', outline: 'none' }
+
+function StepHead({ heading, title, text }: { heading: RefObject<HTMLHeadingElement | null>; title: string; text: string | null }) {
   return (
     <Rise i={0}>
       <header>
-        <p style={eyebrow}>{eyebrowText}</p>
-        <h1 ref={heading} tabIndex={-1} style={{ ...titleStyle, fontSize: 'var(--text-display)', marginTop: 'var(--space-2)', outline: 'none' }} data-welcome-title>
+        <h1 ref={heading} tabIndex={-1} style={stepTitle} data-welcome-title>
           {title}
         </h1>
         {text && <p style={{ ...body, marginTop: 'var(--space-2)' }}>{text}</p>}
@@ -321,6 +332,45 @@ function NavRow({ onBack, onNext, nextLabel = C.next, children }: { onBack: () =
   )
 }
 
+/** The cell, large, with its light behind it. `--charge` (0–1) is how bright the light is. */
+function HeroCell({ total, lit, pouring = false, charged = false, label, decorative = false }: { total: number; lit: number; pouring?: boolean; charged?: boolean; label: string; decorative?: boolean }) {
+  const [burst, setBurst] = useState(false)
+  useEffect(() => {
+    if (charged) setBurst(true)
+  }, [charged])
+  return (
+    <div className="welcome-hero" style={{ ['--charge' as string]: charged ? 1 : lit / Math.max(1, total) } as CSSProperties} data-charged={charged}>
+      <span aria-hidden className="welcome-hero-light" />
+      <ChargeCell size="lg" total={total} lit={lit} pouring={pouring} charged={charged} label={label} decorative={decorative} />
+      {burst && (
+        <span aria-hidden className="hub-burst welcome-burst">
+          {Array.from({ length: 16 }, (_, i) => (
+            <span key={i} style={{ ['--a' as string]: `${(360 / 16) * i}deg`, ['--i' as string]: i } as CSSProperties} />
+          ))}
+        </span>
+      )}
+    </div>
+  )
+}
+
+/** A line in a list of what's coming or where things are: a glyph, a name, a line. */
+function Item({ icon, title, line, index }: { icon: IconName; title: string; line: string; index?: number }) {
+  return (
+    <li className="welcome-item flex items-start" style={{ gap: 'var(--space-4)' }}>
+      <span aria-hidden className="welcome-glyph inline-flex shrink-0 items-center justify-center">
+        <Icon name={icon} size={18} />
+      </span>
+      <div className="min-w-0" style={{ paddingTop: 'var(--space-1)' }}>
+        <p style={strong}>
+          {index !== undefined && <span className="sr-only">{`${index}. `}</span>}
+          {title}
+        </p>
+        <p style={{ ...body, marginTop: 'var(--space-1)' }}>{line}</p>
+      </div>
+    </li>
+  )
+}
+
 function Hello({
   home,
   name,
@@ -339,65 +389,43 @@ function Hello({
   onStart: () => void
 }) {
   const items: { icon: IconName; title: string; line: string }[] = []
-  if (middle.includes('day')) items.push({ icon: 'clock', title: C.itemDay, line: C.itemDayLine })
-  if (middle.includes('setup')) items.push({ icon: 'dumbbell', title: C.itemTraining, line: C.itemTrainingLine })
-  if (middle.includes('trainer') && trainerName) items.push({ icon: 'chat', title: C.itemTrainer(trainerName), line: C.itemTrainerLine(trainerName) })
+  for (const s of middle) {
+    if (s === 'day') items.push({ icon: 'clock', title: C.itemDay, line: C.itemDayLine })
+    if (s === 'ready') items.push({ icon: 'check', title: C.itemReady, line: C.itemReadyLine })
+    if (s === 'setup') items.push({ icon: 'dumbbell', title: C.itemTraining, line: C.itemTrainingLine })
+    if (s === 'trainer' && trainerName) items.push({ icon: 'chat', title: C.itemTrainer(trainerName), line: C.itemTrainerLine(trainerName) })
+  }
   const later = buttonSurface('ghost', 'md')
 
   return (
     <>
       <Rise i={0}>
-        <div className="flex justify-center" style={{ paddingBlock: 'var(--space-6)' }}>
-          <ChargeRing done={0} total={Math.max(1, middle.length)} size={168} stroke={8} label={C.progressLabel}>
-            <CHRGDMark size={56} tone="var(--ink-1)" accent="var(--accent)" keyline="var(--ground-base)" />
-          </ChargeRing>
-        </div>
+        <HeroCell total={middle.length} lit={0} pouring label={C.progressLabel} decorative />
       </Rise>
       <Rise i={1}>
         <header className="text-center">
-          <p style={eyebrow}>{C.helloEyebrow}</p>
-          <h1 ref={heading} tabIndex={-1} style={{ ...titleStyle, fontSize: 'var(--text-display)', marginTop: 'var(--space-2)', outline: 'none' }} data-welcome-title>
+          <h1 ref={heading} tabIndex={-1} style={heroTitle} data-welcome-title>
             {C.helloTitle(name)}
           </h1>
           {arrival && (
-            <p style={{ ...body, color: 'var(--ink-1)', marginTop: 'var(--space-3)' }} data-hub-welcome>
+            <p style={{ ...body, color: 'var(--ink-1)', fontSize: 'var(--text-body)', marginTop: 'var(--space-4)' }} data-hub-welcome>
               {welcomeLine(arrival, home, 'setup')}
             </p>
           )}
-          <p style={{ ...body, marginTop: 'var(--space-2)' }}>{C.helloBody}</p>
+          <p style={{ ...body, marginTop: 'var(--space-3)' }}>{C.helloBody}</p>
         </header>
       </Rise>
       <Rise i={2}>
-        <Card padding="roomy">
-          <p style={{ ...meta, fontWeight: 'var(--weight-strong)', color: 'var(--ink-2)' }}>{C.helloList}</p>
-          <ol style={{ ...col('var(--space-4)'), marginTop: 'var(--space-4)' }} data-welcome-list>
+        <section aria-labelledby="welcome-list-title">
+          <h2 id="welcome-list-title" style={{ ...meta, fontWeight: 'var(--weight-strong)', color: 'var(--ink-2)' }}>
+            {C.helloList}
+          </h2>
+          <ol className="welcome-list" style={{ marginTop: 'var(--space-3)' }} data-welcome-list>
             {items.map((it, i) => (
-              <li key={it.title} className="flex items-start" style={{ gap: 'var(--space-3)' }}>
-                <span
-                  aria-hidden
-                  className="inline-flex shrink-0 items-center justify-center"
-                  style={{
-                    width: 'var(--control-md)',
-                    height: 'var(--control-md)',
-                    borderRadius: 'var(--radius-pill)',
-                    background: 'var(--accent-fill)',
-                    border: '1px solid var(--accent-line)',
-                    color: 'var(--accent)',
-                  }}
-                >
-                  <Icon name={it.icon} size={18} />
-                </span>
-                <div className="min-w-0">
-                  <p style={strong}>
-                    <span className="sr-only">{`${i + 1}. `}</span>
-                    {it.title}
-                  </p>
-                  <p style={{ ...body, marginTop: 'var(--space-1)' }}>{it.line}</p>
-                </div>
-              </li>
+              <Item key={it.title} icon={it.icon} title={it.title} line={it.line} index={i + 1} />
             ))}
           </ol>
-        </Card>
+        </section>
       </Rise>
       <Rise i={3}>
         <div style={col('var(--space-2)')}>
@@ -442,10 +470,11 @@ function DayStep({
   }
   return (
     <>
-      <StepHead heading={heading} eyebrowText={C.dayEyebrow} title={C.dayTitle} text={C.dayBody} />
+      <StepHead heading={heading} title={C.dayTitle} text={C.dayBody} />
       <Rise i={1}>
         <Card padding="roomy">
-          <div style={col('var(--space-4)')} data-welcome-day>
+          <div style={col('var(--space-5)')} data-welcome-day>
+            <DayStrip value={value} />
             {assumed && <Note tone="info">{C.dayAssumed}</Note>}
             <DayFields value={value} onChange={onChange} />
           </div>
@@ -491,32 +520,38 @@ function TrainerStep({
   onNext: () => void
 }) {
   const nm = home.name
+  const how = [C.trainerHow1(nm), C.trainerHow2, C.trainerHow3(nm)]
   return (
     <>
-      <StepHead heading={heading} eyebrowText={C.trainerEyebrow} title={C.trainerTitle(nm)} text={null} />
-      <Rise i={1}>
+      <Rise i={0}>
         <Card padding="roomy" glow="accent">
-          <div className="flex items-center" style={{ gap: 'var(--space-4)' }} data-welcome-trainer>
-            <TrainerAvatar name={nm} photoUrl={home.photoUrl} size={72} />
-            <div className="min-w-0">
-              <p style={{ ...strong, fontFamily: 'var(--font-display)', fontSize: 'var(--text-lead)' }}>{nm}</p>
-              <p style={meta}>{home.role}</p>
-              <div style={{ marginTop: 'var(--space-2)' }}>
-                <RealBadge />
+          <div style={col('var(--space-4)')} data-welcome-trainer>
+            <div className="flex items-center" style={{ gap: 'var(--space-4)' }}>
+              <span className="welcome-avatar">
+                <TrainerAvatar name={nm} photoUrl={home.photoUrl} size={80} />
+              </span>
+              <div className="min-w-0">
+                <h1 ref={heading} tabIndex={-1} style={stepTitle} data-welcome-title>
+                  {C.trainerTitle(nm)}
+                </h1>
+                <p style={{ ...meta, marginTop: 'var(--space-1)' }}>{home.role}</p>
+                <div style={{ marginTop: 'var(--space-2)' }}>
+                  <RealBadge />
+                </div>
               </div>
             </div>
+            {trainer?.bio && <p style={{ ...body, color: 'var(--ink-1)', fontSize: 'var(--text-body)' }}>{trainer.bio}</p>}
+            {trainer?.qualifications && (
+              <p style={meta}>
+                <span style={{ fontWeight: 'var(--weight-strong)', color: 'var(--ink-2)' }}>{C.trainerQualified}: </span>
+                {trainer.qualifications}
+              </p>
+            )}
           </div>
-          {trainer?.bio && <p style={{ ...body, marginTop: 'var(--space-4)' }}>{trainer.bio}</p>}
-          {trainer?.qualifications && (
-            <p style={{ ...meta, marginTop: 'var(--space-2)' }}>
-              <span style={{ fontWeight: 'var(--weight-strong)', color: 'var(--ink-2)' }}>{C.trainerQualified}: </span>
-              {trainer.qualifications}
-            </p>
-          )}
         </Card>
       </Rise>
       {checking && (
-        <Rise i={2}>
+        <Rise i={1}>
           <div data-welcome-checking>
             <Note tone="info" icon="clock" live="polite">
               {C.trainerChecking(nm)}
@@ -525,23 +560,33 @@ function TrainerStep({
         </Rise>
       )}
       <Rise i={2}>
-        <Card padding="roomy">
-          <p style={strong}>{C.trainerHowTitle}</p>
-          <p style={{ ...body, marginTop: 'var(--space-2)' }}>{C.trainerHow(nm)}</p>
-          {/* What it looks like on an exercise: a picture of the way in, not the way in itself. */}
-          <div
-            aria-hidden
-            className="flex flex-wrap items-center justify-between"
-            style={{ gap: 'var(--space-2)', marginTop: 'var(--space-4)', padding: 'var(--space-3)', borderRadius: 'var(--radius-row)', background: 'var(--surface-solid)', border: '1px solid var(--edge)' }}
-          >
-            <span style={{ ...body, color: 'var(--ink-1)' }}>{C.trainerExample}</span>
-            <span className="inline-flex items-center" style={{ gap: 'var(--space-1)', color: 'var(--accent)', fontSize: 'var(--text-meta)', fontWeight: 'var(--weight-strong)' }}>
-              <Icon name="chat" size={14} />
-              {FEEDBACK_COPY.tellExercise(nm)}
-            </span>
-          </div>
-          <p style={{ ...body, marginTop: 'var(--space-4)' }}>{C.trainerPromise(nm)}</p>
-        </Card>
+        <section aria-labelledby="welcome-how-title">
+          <h2 id="welcome-how-title" style={{ ...strong, fontFamily: 'var(--font-display)', fontSize: 'var(--text-title)' }}>
+            {C.trainerHowTitle}
+          </h2>
+          <ol className="welcome-how" style={{ marginTop: 'var(--space-4)' }}>
+            {how.map((line, i) => (
+              <li key={i} className="welcome-how-step">
+                <span aria-hidden className="welcome-how-mark">
+                  {i + 1}
+                </span>
+                <div className="min-w-0">
+                  <p style={{ ...body, color: 'var(--ink-1)' }}>{line}</p>
+                  {i === 0 && (
+                    // What it looks like on an exercise: a picture of the way in, not the way in itself.
+                    <div aria-hidden className="welcome-example">
+                      <span style={{ ...body, color: 'var(--ink-1)' }}>{C.trainerExample}</span>
+                      <span className="welcome-example-ask inline-flex items-center">
+                        <Icon name="chat" size={14} />
+                        {FEEDBACK_COPY.tellExercise(nm)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
       </Rise>
       <Rise i={3}>
         <NavRow onBack={onBack} onNext={onNext} />
@@ -551,12 +596,23 @@ function TrainerStep({
 }
 
 function Done({ heading, count, trainerName, training }: { heading: RefObject<HTMLHeadingElement | null>; count: number; trainerName: string | null; training: boolean }) {
-  // Arrive one short and fill the last segment as they watch: the ring's own finish.
+  // Arrive one bar short, pour the last as they watch, then the cell becomes the mark.
   const total = Math.max(1, count)
   const [lit, setLit] = useState(total - 1)
+  const [charged, setCharged] = useState(false)
   useEffect(() => {
-    const t = setTimeout(() => setLit(total), 350)
-    return () => clearTimeout(t)
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced) {
+      setLit(total)
+      setCharged(true)
+      return
+    }
+    const a = setTimeout(() => setLit(total), 380)
+    const b = setTimeout(() => setCharged(true), 1050)
+    return () => {
+      clearTimeout(a)
+      clearTimeout(b)
+    }
   }, [total])
 
   // Done: the hub's home stops offering this.
@@ -575,37 +631,27 @@ function Done({ heading, count, trainerName, training }: { heading: RefObject<HT
   return (
     <>
       <Rise i={0}>
-        <div className="flex justify-center" style={{ paddingBlock: 'var(--space-6)' }}>
-          <ChargeRing done={lit} total={total} size={168} stroke={8} label={C.doneRing(total)}>
-            <CHRGDMark size={56} tone="var(--ink-1)" accent="var(--accent)" keyline="var(--ground-base)" />
-          </ChargeRing>
-        </div>
+        <HeroCell total={total} lit={lit} charged={charged} label={C.doneCell(total)} />
       </Rise>
       <Rise i={1}>
         <header className="text-center">
-          <p style={eyebrow}>{C.doneEyebrow}</p>
-          <h1 ref={heading} tabIndex={-1} style={{ ...titleStyle, fontSize: 'var(--text-display)', marginTop: 'var(--space-2)', outline: 'none' }} data-welcome-title>
+          <h1 ref={heading} tabIndex={-1} style={heroTitle} data-welcome-title>
             {C.doneTitle}
           </h1>
-          <p style={{ ...body, marginTop: 'var(--space-2)' }}>{C.doneBody}</p>
+          <p style={{ ...body, marginTop: 'var(--space-3)' }}>{C.doneBody}</p>
         </header>
       </Rise>
       <Rise i={2}>
-        <Card padding="roomy">
-          <ul style={col('var(--space-4)')} data-welcome-places>
+        <section aria-labelledby="welcome-places-title">
+          <h2 id="welcome-places-title" style={{ ...meta, fontWeight: 'var(--weight-strong)', color: 'var(--ink-2)' }}>
+            {C.donePlaces}
+          </h2>
+          <ul className="welcome-list" style={{ marginTop: 'var(--space-3)' }} data-welcome-places>
             {places.map((p) => (
-              <li key={p.title} className="flex items-start" style={{ gap: 'var(--space-3)' }}>
-                <span aria-hidden className="inline-flex shrink-0 items-center justify-center" style={{ width: 'var(--control-md)', height: 'var(--control-md)', borderRadius: 'var(--radius-pill)', background: 'var(--surface-2)', color: 'var(--ink-1)' }}>
-                  <Icon name={p.icon} size={18} />
-                </span>
-                <div className="min-w-0">
-                  <p style={strong}>{p.title}</p>
-                  <p style={{ ...body, marginTop: 'var(--space-1)' }}>{p.line}</p>
-                </div>
-              </li>
+              <Item key={p.title} icon={p.icon} title={p.title} line={p.line} />
             ))}
           </ul>
-        </Card>
+        </section>
       </Rise>
       <Rise i={3}>
         <div style={col('var(--space-2)')}>

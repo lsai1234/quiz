@@ -30,7 +30,7 @@ interface View {
 
 const PHASES: { key: keyof View['phases']; label: string; hint: string }[] = [
   { key: 'coaching', label: 'Coaching tools', hint: 'Workout mode, how it felt, busy and away weeks, a lighter session, the live calendar, the trainer’s tips and changes, questions in context, nudges and the week-one recap.' },
-  { key: 'video', label: 'Video and form checks', hint: 'Uploaded videos on exercises, video notes, members’ form checks (deleted after 30 days), saved replies, the answers library and the results page’s proof.' },
+  { key: 'video', label: 'Video', hint: 'Uploaded videos on exercises, video notes, saved replies and the results page’s proof.' },
   { key: 'programmes', label: 'Programmes and goals', hint: '8- and 12-week programmes, goals with milestones, missed sessions finding a home, warm-ups and cool-downs, and the progress page.' },
 ]
 

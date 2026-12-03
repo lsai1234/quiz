@@ -55,8 +55,6 @@ export function videoCopyRows(): ReviewRow[] {
     'My Hub (/myhub/trainer, /myhub/trainer/about), the Founders Hub inbox’s ready reply, and the results page’s hub. "[Name]" stands for the name set in Settings',
     VIDEO_COPY,
     {
-      formCheckConsent: ['[Name]'],
-      formCheckUploading: [40],
       formCheckUntil: ['10 December'],
       videoNote: ['[Name]'],
       welcomeVideo: ['[Name]'],
@@ -65,8 +63,6 @@ export function videoCopyRows(): ReviewRow[] {
       aboutLink: ['[Name]'],
       aboutReply: [24],
       aboutAsk: ['[Name]'],
-      libraryLine: ['[Name]'],
-      libraryMore: [5],
       proofQualified: ['Level 3 Personal Trainer'],
       proofReply: [9],
       proofReplyNote: [64],
@@ -79,12 +75,9 @@ export function videoCopyRows(): ReviewRow[] {
 export function draftCopyRows(): ReviewRow[] {
   return copyRows(
     'AI drafts wording',
-    'The Founders Hub inbox (a draft waiting beside a question) and Founders Hub → Trainer’s switch',
+    'Founders Hub → Trainer’s switch',
     DRAFT_COPY,
-    {
-      fromSaved: ['Squat depth'],
-      fromLibrary: ['How deep should I squat?'],
-    },
+    {},
   )
 }
 

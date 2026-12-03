@@ -1,6 +1,6 @@
 /**
- * The stack guide, drawn: the image every order gets by email (one-off and
- * subscription), and the "Save the image" on the guide page.
+ * The stack guide, drawn: the image on the guide page and its "Save the
+ * image", and in the guide's email when that's switched back on.
  *
  * Rendered by Satori (`next/og`), so layout is flex only, every text node has a
  * width to wrap in, and the image's height is worked out from its content

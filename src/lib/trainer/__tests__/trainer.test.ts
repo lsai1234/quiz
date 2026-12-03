@@ -270,26 +270,22 @@ describe('coaching tools: context, ratings, honest signals, the welcome, plan ch
   })
 })
 
-describe('video: form checks, video notes, tags, the library and sharing', () => {
+describe('video: video notes, tags and sharing', () => {
   afterEach(async () => {
     await saveServiceSettings({ trainer: false, coaching: false, training: false, video: false })
   })
 
-  async function clip(kind: 'form-check' | 'note', owner: string | null) {
+  async function clip(kind: 'note', owner: string | null) {
     const { beginUpload, putChunk, finishUpload } = await import('@/lib/media/store')
     const m = await beginUpload({ kind, mime: 'video/mp4', size: 4, owner })
     await putChunk(m.id, 0, Buffer.from('abcd').toString('base64'))
     return finishUpload(m.id)
   }
 
-  it('a question carries the member’s own form check, never someone else’s; a note becomes the member’s', async () => {
+  it('a note becomes the member’s, and can’t be sent to anyone else', async () => {
     const who = { id: `v-${n++}`, email: 'v@example.com', firstName: 'V' }
-    const mine = await clip('form-check', who.id)
-    const theirs = await clip('form-check', 'someone-else')
-    await expect(askTrainer(who, { text: 'Check my squat?', videoId: theirs.id }, 5)).rejects.toEqual(new TrainerError('clip'))
-    const { message } = await askTrainer(who, { text: 'Check my squat?', videoId: mine.id }, 5)
-    expect(message.video).toMatchObject({ media: mine.id, url: `/api/media/${mine.id}` })
-    expect(message.video?.until).toBeTruthy()
+    const { message } = await askTrainer(who, { text: 'Check my squat?' }, 5)
+    expect(message.video).toBeNull()
 
     const note = await clip('note', null)
     const answered = await answerMember(who.id, { text: 'Here’s what I saw.', videoId: note.id, by: 'Sam' })
@@ -302,12 +298,10 @@ describe('video: form checks, video notes, tags, the library and sharing', () =>
     await expect(answerMember(other.id, { text: 'x', videoId: note.id, by: 'Sam' })).rejects.toEqual(new TrainerError('clip'))
   })
 
-  it('form checks are closed: no upload, and no question carries one', async () => {
+  it('form checks are closed: no question carries one', async () => {
     await saveServiceSettings({ trainer: true, coaching: true, training: true, video: true })
     await saveTrainerProfile({ name: 'Sam' })
     mockUser.current = await member()
-    const { POST: media } = await import('@/app/api/hub/media/route')
-    expect((await media(post({ action: 'begin', mime: 'video/mp4', size: 4, seconds: 12, consent: true }))).status).toBe(410)
     expect((await memberAsk(post({ text: 'Form check please', videoId: 'm_x' }))).status).toBe(410)
   })
 
@@ -336,15 +330,5 @@ describe('video: form checks, video notes, tags, the library and sharing', () =>
     expect(f.question).toBe('My knee hurts on squats')
     await memberAsk(post({ action: 'share', messageId: answer.id, ok: false }))
     expect(await getFeatured()).toBeNull()
-  })
-
-  it('the library is rewritten words only, newest first', async () => {
-    const { saveLibraryEntry, library, deleteLibraryEntry } = await import('../content')
-    const a = await saveLibraryEntry({ about: 'Goblet squat', question: 'How deep?', answer: 'As deep as you can keep your heels down.' }, new Date('2026-11-01T00:00:00Z'))
-    await saveLibraryEntry({ question: 'Rest between sets?', answer: 'About two minutes.' }, new Date('2026-11-02T00:00:00Z'))
-    const all = await library()
-    expect(all[0].question).toBe('Rest between sets?')
-    await deleteLibraryEntry(a.find((e) => e.question === 'How deep?')!.id)
-    expect((await library()).some((e) => e.question === 'How deep?')).toBe(false)
   })
 })

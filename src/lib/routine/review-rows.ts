@@ -3,7 +3,7 @@ import type { ReviewRow } from '@/lib/consult/review-pack'
 import { ROUTINE_COPY } from './copy'
 
 export function routineCopyRows(): ReviewRow[] {
-  const where = 'Results page: "Your day" in the box; the emailed stack guide; calendar reminders'
+  const where = 'Results page: "Your day" in the box; the stack guide; calendar reminders'
   const c = ROUTINE_COPY
   return [
     ['Routine wording', where, c.heading, 'Heading'],

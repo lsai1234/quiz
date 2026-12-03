@@ -4,23 +4,20 @@
  *
  *   saved replies    `trainer-saved-replies`: a title, the text, and the tag
  *                    it fits; the pain reply is built in and can't be removed
- *   answers library  `trainer-library`: a question and answer the trainer
- *                    rewrote without anything that could identify the member,
- *                    shown to members before they ask
  *   featured         `trainer-featured`: one real exchange for the results
  *                    page, only with the member's yes; it comes down if they
  *                    change their mind or their account goes
  *
- * The sample trainer inbox (Settings → Test views) keeps its own library and
- * featured exchange under `sample:` keys: they show only in a test view (on top
+ * The sample trainer inbox (Settings → Test views) keeps its own featured
+ * exchange under a `sample:` key: they show only in a test view (on top
  * of the real ones), never to members or on the real results page, and "Reset
  * sample data" clears them.
  */
 import { randomBytes } from 'node:crypto'
-import { kvGet, kvSet } from '@/lib/db/kv'
+import { kvDelete, kvGet, kvSet } from '@/lib/db/kv'
 import { MEMBER_MAX, TRAINER_MAX } from './copy'
 import { cleanText } from './store'
-import { TRIAGE_TAGS, type LibraryEntry, type TriageTag } from './types'
+import { TRIAGE_TAGS, type TriageTag } from './types'
 import { VIDEO_COPY } from './video-copy'
 
 const id = () => randomBytes(9).toString('base64url')
@@ -73,36 +70,8 @@ export async function deleteReply(replyId: string): Promise<SavedReply[]> {
 
 export { mentionsPain } from './triage'
 
-/* ── The answers library ──────────────────────────────────────────────────── */
-
 /** `live`: what members see. `sample`: the sample inbox's own, shown only in a test view. */
 export type ContentScope = 'live' | 'sample'
-
-const LIBRARY: Record<ContentScope, string> = { live: 'trainer-library', sample: 'sample:trainer-library' }
-
-export async function library(scope: ContentScope = 'live'): Promise<LibraryEntry[]> {
-  return ((await kvGet<LibraryEntry[]>(LIBRARY[scope])) ?? []).filter((e) => e && e.question && e.answer).sort((a, b) => b.at.localeCompare(a.at))
-}
-
-export async function saveLibraryEntry(input: { id?: unknown; about?: unknown; question?: unknown; answer?: unknown }, now = new Date(), scope: ContentScope = 'live'): Promise<LibraryEntry[]> {
-  const question = cleanText(input.question)
-  const answer = cleanText(input.answer)
-  if (!question || !answer) throw new ContentError('empty')
-  if (question.length > MEMBER_MAX || answer.length > TRAINER_MAX) throw new ContentError('too-long')
-  const all = await library(scope)
-  const had = typeof input.id === 'string' ? all.find((e) => e.id === input.id) : undefined
-  const entry: LibraryEntry = { id: had?.id ?? id(), about: line(input.about, 80) || null, question, answer, at: had?.at ?? now.toISOString() }
-  await kvSet(LIBRARY[scope], had ? all.map((e) => (e.id === entry.id ? entry : e)) : [entry, ...all].slice(0, 300))
-  return library(scope)
-}
-
-export async function deleteLibraryEntry(entryId: string, scope: ContentScope = 'live'): Promise<LibraryEntry[]> {
-  await kvSet(
-    LIBRARY[scope],
-    (await library(scope)).filter((e) => e.id !== entryId),
-  )
-  return library(scope)
-}
 
 /* ── The featured exchange ────────────────────────────────────────────────── */
 
@@ -167,18 +136,12 @@ async function inTestView(): Promise<boolean> {
   return Boolean(await currentTestView())
 }
 
-/** The library members see: in a test view, the sample inbox's entries first, then the real ones. */
-export async function shownLibrary(testView?: boolean): Promise<LibraryEntry[]> {
-  const live = await library('live')
-  return (testView ?? (await inTestView())) ? [...(await library('sample')), ...live] : live
-}
-
 /** The exchange on the results page: in a test view, the sample inbox's when it has one. */
 export async function shownFeatured(testView?: boolean): Promise<Featured | null> {
   return ((testView ?? (await inTestView())) ? await getFeatured('sample') : null) ?? getFeatured('live')
 }
 
-/** "Reset sample data": the sample inbox's library and exchange go with the sample members. */
+/** "Reset sample data": the sample inbox's exchange goes with the sample members (and any old sample library rows). */
 export async function clearSampleContent(): Promise<void> {
-  await Promise.all([kvSet(LIBRARY.sample, []), kvSet(FEATURED.sample, null)])
+  await Promise.all([kvDelete('sample:trainer-library'), kvSet(FEATURED.sample, null)])
 }

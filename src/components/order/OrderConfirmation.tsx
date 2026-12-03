@@ -355,7 +355,7 @@ function Processing({ data, timedOut }: { data: ConfirmationResponse; timedOut: 
   )
 }
 
-/** The stack guide, ready: their products on their day. Emailed too, when there is an address. */
+/** The stack guide, ready: their products on their day. */
 /** First after the receipt: everything that comes with the order lives in the hub. */
 function HubReadyLink({ email }: { email: string | null }) {
   return (

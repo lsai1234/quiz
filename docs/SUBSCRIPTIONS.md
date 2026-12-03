@@ -327,8 +327,9 @@ connected, each action calls Recharge's customer API instead — same surface.
 
 ### Phase 4 — onset-aware feedback & keep-vs-change advice (built, mock-first)
 
-The check-in is **adaptive and onset-aware** (`src/components/hub/CheckIn.tsx`,
-engine in `src/lib/feedback.ts`). Two product axes drive it:
+The feeling check-ins are **onset-aware** (engine in `src/lib/feedback.ts`).
+The full check-in screen and its "what to change" summary have gone; what is
+left is the inline "Feeling it?" on each product card. Two product axes drive it:
 
 - **`recommendationBasis`** (`objective` | `subjective`) — *whether* feelings
   should drive a change.
@@ -339,10 +340,9 @@ engine in `src/lib/feedback.ts`). Two product axes drive it:
   consciously felt). Derived from the stack slot, overridable via the
   `chrgd.effect_onset` metafield / the portal.
 
-`buildCheckInQuestions` asks **only** about dimensions the current stack targets
-**and** that are past their onset window — slow-build / unfelt items become
-reassurance cards instead of questions, so a member is never asked to rate
-something that can't be felt yet. `recommendForSubscription` returns a per-line
+A product card only asks "Feeling it?" for a line that can be felt and is past
+its onset window, so a member is never asked to rate something that can't be
+felt yet. `recommendForSubscription` returns a per-line
 **phase**: `unfelt` (keep, works in the background), `too-early` (set
 expectations + ETA, never judged), `working` (keep), `review` (the *only* phase
 that suggests a change — past its window **and** the feeling stayed low), or
@@ -355,9 +355,7 @@ hub store today; live it would persist in the app database.
 
 **Interactive everywhere.** Each product card (`StackItemCard`) shows its phase
 and — for felt, past-onset lines — an inline "Feeling it?" micro check-in
-(`submitDimension`). After a check-in, `CheckInJourney` groups the stack into
-*Worth a look* / *Working for you* / *Still settling in*, celebrating with
-confetti when nothing needs a change.
+(`submitDimension`).
 
 **Change flow.** The **Change** action opens `ChangeProductFlow`: 1. **Why** —
 reason chips. 2. **Pick** — replacements ranked for that reason

@@ -76,27 +76,28 @@ export function unreadForMember(t: TrainerThread | null): number {
 }
 
 /**
- * A clip from our own storage, for a message: a member's own finished form
- * check, or a video note the founders uploaded (which becomes the member's,
- * so they can play it). Throws `TrainerError('clip')` for anything else.
+ * A video note the founders uploaded, for an answer: it becomes the member's,
+ * so they can play it. Throws `TrainerError('clip')` for anything else.
  */
-async function clipFor(raw: unknown, want: 'form-check' | 'note', member: string): Promise<TrainerVideo | null> {
+async function noteClip(raw: unknown, member: string): Promise<TrainerVideo | null> {
   if (raw == null || raw === '') return null
   const { getMedia, mediaUrl, setMediaOwner } = await import('@/lib/media/store')
   const m = typeof raw === 'string' ? await getMedia(raw) : null
-  if (!m || m.state !== 'ready' || m.kind !== want) throw new TrainerError('clip')
-  if (want === 'form-check' && m.owner !== member) throw new TrainerError('clip')
-  if (want === 'note') {
-    if (m.owner && m.owner !== member) throw new TrainerError('clip')
-    if (!m.owner) await setMediaOwner(m.id, member)
-  }
+  if (!m || m.state !== 'ready' || m.kind !== 'note') throw new TrainerError('clip')
+  if (m.owner && m.owner !== member) throw new TrainerError('clip')
+  if (!m.owner) await setMediaOwner(m.id, member)
   return { url: mediaUrl(m.id), title: m.title, media: m.id, until: m.expiresAt }
 }
 
-/** A member's question. Throws `TrainerError` for an empty or long one, or past today's limit. */
+/**
+ * A member's question. Members can't ask general questions any more (they tell
+ * the trainer about their plan instead); this stays for the sample threads and
+ * the earlier questions they show. Throws `TrainerError` for an empty or long
+ * one, or past today's limit.
+ */
 export async function askTrainer(
   who: { id: string; email: string; firstName: string | null },
-  input: { text?: unknown; about?: unknown; context?: unknown; videoId?: unknown },
+  input: { text?: unknown; about?: unknown; context?: unknown },
   dailyLimit: number,
   now = new Date(),
 ): Promise<{ thread: TrainerThread; message: TrainerMessage }> {
@@ -105,10 +106,9 @@ export async function askTrainer(
   if (text.length > MEMBER_MAX) throw new TrainerError('too-long')
   const had = await getThread(who.id)
   if (askedToday(had, now) >= dailyLimit) throw new TrainerError('limit')
-  const video = await clipFor(input.videoId, 'form-check', who.id)
   const at = now.toISOString()
   const context = cleanContext(input.context)
-  const message: TrainerMessage = { id: id(), from: 'member', text, at, about: cleanAbout(input.about), video, ...(context ? { context } : {}) }
+  const message: TrainerMessage = { id: id(), from: 'member', text, at, about: cleanAbout(input.about), video: null, ...(context ? { context } : {}) }
   const thread: TrainerThread = had ?? { v: 1, userId: who.id, email: who.email, firstName: who.firstName, messages: [], waiting: false, lastAt: at, memberReadAt: null, trainerReadAt: null }
   thread.email = who.email
   thread.firstName = who.firstName ?? thread.firstName
@@ -213,7 +213,7 @@ export async function answerMember(
     video = { url, title: typeof input.videoTitle === 'string' && input.videoTitle.trim() ? input.videoTitle.trim().slice(0, 80) : null }
   }
   // A video note in place of a link.
-  if (!video && input.videoId) video = await clipFor(input.videoId, 'note', userId)
+  if (!video && input.videoId) video = await noteClip(input.videoId, userId)
   const at = now.toISOString()
   const message: TrainerMessage = { id: id(), from: 'trainer', text, at, about: null, video, by: input.by.slice(0, 120) }
   thread.messages.push(message)

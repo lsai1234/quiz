@@ -108,11 +108,12 @@ export function guaranteeTerms(): TermsSection[] {
     {
       heading: 'Ask your trainer',
       lines: [
-        'While it’s on, you can message our trainer from your hub about your training. A real person, one of our team, reads every question and writes every answer: nothing you send goes to an AI.',
+        'While it’s on, you can tell our trainer from your plan when an exercise, a workout or the plan isn’t right for you. A real person, one of our team, reads every comment and decides every change.',
+        'An AI tool may help them by reading your comment, without your name or contact details, and suggesting a change from the options our own rules already allow. It never writes advice, a comment that mentions pain or looks medical is never sent to it, and nothing changes in your plan until a person approves it.',
         'Answers are general fitness coaching, not medical advice. For an injury, pain or a health condition, see your GP or a physio first, and please don’t send medical details.',
-        'Your hub shows how soon the trainer usually answers. It’s what we work to, not a guaranteed response time, and there’s a limit on questions a day so everyone gets an answer.',
-        'Your questions and the answers are kept with your account, included in your data export, and deleted with your account.',
-        'While form checks are on, you can send a video clip of up to 30 seconds with a question. Only you and our team can watch it, and it’s deleted after 30 days.',
+        'Your hub shows how soon the trainer usually answers. It’s what we work to, not a guaranteed response time, and there’s a daily limit so everyone gets an answer.',
+        'What you send and the answers are kept with your account, included in your data export, and deleted with your account.',
+        'Form checks have closed. A clip you sent before then can only be watched by you and our team, and it’s deleted 30 days after you sent it.',
       ],
     },
     {
@@ -178,7 +179,7 @@ export function memberHubTerms(input: { freeOver: number; /** While the hub is o
     {
       heading: 'Emails',
       lines: [
-        'We email you when a member price opens. Every one of those emails has a link to stop them, and you can turn them off in your hub. Order and account emails always arrive.',
+        'A member price shows in your hub when it opens. Order and account emails always arrive.',
       ],
     },
     {
@@ -191,11 +192,12 @@ export function memberHubTerms(input: { freeOver: number; /** While the hub is o
     {
       heading: 'Ask your trainer',
       lines: [
-        'While it’s on, you can message our trainer from your hub about your training. A real person, one of our team, reads every question and writes every answer: nothing you send goes to an AI.',
+        'While it’s on, you can tell our trainer from your plan when an exercise, a workout or the plan isn’t right for you. A real person, one of our team, reads every comment and decides every change.',
+        'An AI tool may help them by reading your comment, without your name or contact details, and suggesting a change from the options our own rules already allow. It never writes advice, a comment that mentions pain or looks medical is never sent to it, and nothing changes in your plan until a person approves it.',
         'Answers are general fitness coaching, not medical advice. For an injury, pain or a health condition, see your GP or a physio first, and please don’t send medical details.',
-        'Your hub shows how soon the trainer usually answers. It’s what we work to, not a guaranteed response time, and there’s a limit on questions a day so everyone gets an answer.',
-        'Your questions and the answers are kept with your account, included in your data export, and deleted with your account.',
-        'While form checks are on, you can send a video clip of up to 30 seconds with a question. Only you and our team can watch it, and it’s deleted after 30 days.',
+        'Your hub shows how soon the trainer usually answers. It’s what we work to, not a guaranteed response time, and there’s a daily limit so everyone gets an answer.',
+        'What you send and the answers are kept with your account, included in your data export, and deleted with your account.',
+        'Form checks have closed. A clip you sent before then can only be watched by you and our team, and it’s deleted 30 days after you sent it.',
       ],
     },
     {

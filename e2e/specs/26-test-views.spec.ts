@@ -124,15 +124,15 @@ test('training emails: switched off for now, with no switch offered, and the ema
   await expect(page.locator('[data-stop-training-emails]')).toContainText('doesn’t work any more')
 })
 
-test('video phase: a form check and a video note, the About page, the inbox and the results page’s proof', async ({ page }) => {
+test('video phase: a video note, the About page, the inbox and the results page’s proof', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await founderSessionViaApi(page)
 
-  // The member's side: their clip and the trainer's note both play in place, and they said yes to sharing.
+  // The member's side: the trainer's note plays in place, and they said yes to sharing.
   await page.goto('/api/portal/test-views/open?view=trainer-video')
   await expect(page.locator('[data-trainer-thread]')).toBeVisible({ timeout: 30_000 })
-  // Their form check and the trainer's note (and the welcome's, while the sample trainer stands in).
-  await expect(page.locator('[data-trainer-thread] [data-clip]').nth(1)).toBeVisible()
+  // The trainer's video note on the earlier question.
+  await expect(page.locator('[data-trainer-thread] [data-clip]').first()).toBeVisible()
   await expect(page.locator('[data-share="yes"]')).toBeVisible()
   // Questions and form checks are closed: the way to the trainer is from the plan now.
   await expect(page.locator('[data-form-check="pick"]')).toHaveCount(0)
@@ -145,10 +145,10 @@ test('video phase: a form check and a video note, the About page, the inbox and 
   await expect(page.locator('[data-trainer-about]')).toBeVisible({ timeout: 30_000 })
   await shot(page, 'trainer-about')
 
-  // The founders' side: the clip, the sort, and the exchange ready to feature.
+  // The founders' side: the note, the sort, and the exchange ready to feature.
   await page.goto('/founderhub/trainer?samples=1')
   await page.locator('[data-inbox-row]', { hasText: 'trainer-video@' }).locator('button').click()
-  await expect(page.locator('[data-thread-clip]')).toHaveCount(2)
+  await expect(page.locator('[data-thread-clip]')).toHaveCount(1)
   await expect(page.locator('[data-answer-actions]').first()).toContainText('They said yes to sharing')
   await expect(page.locator('[data-tag-select]').first()).toBeVisible()
   await expect(page.locator('[data-video-note="pick"]')).toBeVisible()

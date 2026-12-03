@@ -15,15 +15,6 @@ export interface TrainerVideo {
 export type TriageTag = 'form' | 'plan' | 'pain' | 'kit' | 'other'
 export const TRIAGE_TAGS: TriageTag[] = ['form', 'plan', 'pain', 'kit', 'other']
 
-/** A question and answer the trainer rewrote without anything that could identify the member, shown before asking. */
-export interface LibraryEntry {
-  id: string
-  about: string | null
-  question: string
-  answer: string
-  at: string
-}
-
 /**
  * Where a question was asked from (workout mode, an exercise, the plan), so
  * the member never has to explain the setup and the trainer never asks back.
@@ -117,10 +108,8 @@ export interface MemberTrainerView {
   replyStat?: { medianHours: number; answered: number } | null
   /** The coaching tools are on: ratings and context. */
   coaching?: boolean
-  /** Video is on: they can send a form check, and see the answers library. */
+  /** Video is on: clips play in the thread, and they're asked before a helpful answer is shared. */
   video?: boolean
-  /** Questions answered before, rewritten without anyone's details (video on). */
-  library?: LibraryEntry[]
 }
 
 /** A row of the Founders Hub's inbox. */
@@ -136,8 +125,6 @@ export interface InboxRow {
   messages: number
   /** New from the member since a founder last opened it. */
   unread: boolean
-  /** An AI draft is waiting for the fitness expert (AI drafts on). */
-  drafted?: boolean
   /** Plan feedback is waiting for a decision. */
   feedback?: boolean
 }

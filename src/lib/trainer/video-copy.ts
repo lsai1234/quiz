@@ -1,25 +1,15 @@
 /**
  * The words of the video phase (Phase 2 of "Trainer and training plan"):
- * members' form checks, the trainer's video notes and own videos, the Meet
- * the trainer page, the answers library, sharing an answer, the ready replies
- * and the results page's proof. Scripted, one file, in the review pack
+ * the trainer's video notes and own videos, a form check sent before they
+ * closed, the Meet the trainer page, sharing an answer, the ready replies and
+ * the results page's proof. Scripted, one file, in the review pack
  * (`videoCopyRows`).
  *
  * Nothing here says what training does for anyone's health. The pain reply
  * points to a GP or physio and gives no advice of its own.
  */
 export const VIDEO_COPY = {
-  /* ── A member's form check ── */
-  formCheck: 'Send a form check',
-  formCheckHint: 'A clip of up to 30 seconds from your phone. Film from the side, whole body in view.',
-  formCheckConsent: (name: string) => `Only ${name} and the team who run your hub can watch it. It’s deleted after 30 days.`,
-  formCheckAgree: 'I’m happy to send it',
-  formCheckTooLong: 'That clip is longer than 30 seconds. Trim it on your phone, then try again.',
-  formCheckLimit: 'That’s three form checks today. Send another tomorrow.',
-  formCheckUploading: (pct: number) => `Uploading ${pct}%`,
-  formCheckReady: 'Clip ready. Add a line about what you’d like checked, then send.',
-  formCheckRemove: 'Remove clip',
-  formCheckPrefill: 'Can you check my form on this? ',
+  /* ── A form check sent before form checks closed, until it expires ── */
   formCheckLabel: 'Your form check',
   formCheckGone: 'This clip was deleted after 30 days.',
   formCheckUntil: (date: string) => `Kept until ${date}`,
@@ -35,15 +25,8 @@ export const VIDEO_COPY = {
   aboutReply: (hours: number) => `Answers within ${hours} hours`,
   aboutChecks: 'Checks every new and rebuilt training plan',
   aboutAsk: (name: string) => `Tell ${name} from your plan`,
-  aboutBack: 'Back to your questions',
-  aboutRealPerson: 'Every answer is written by them, never by AI.',
-
-  /* ── The answers library ── */
-  libraryTitle: 'Asked before',
-  libraryLine: (name: string) => `Questions other members have asked, answered by ${name}. Rewritten without anyone’s details.`,
-  librarySearch: 'Search the answers',
-  libraryEmpty: 'Nothing on that yet. Ask below.',
-  libraryMore: (n: number) => `Show ${n} more`,
+  aboutBack: 'Back to your trainer',
+  aboutRealPerson: 'A real person decides every answer. AI may suggest a change, but it never writes to you, and nothing changes until they approve it.',
 
   /* ── Sharing an answer ── */
   shareAsk: 'Happy for us to show this question and answer on our site, without your name?',

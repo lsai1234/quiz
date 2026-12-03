@@ -10,14 +10,15 @@ export function welcomeCopyRows(): ReviewRow[] {
     WELCOME_COPY,
     {
       stepOf: [2, 4],
+      stepValue: [2, 4, 'Your week'],
       helloTitle: ['Alex'],
       itemTrainer: ['[Name]'],
       itemTrainerLine: ['[Name]'],
       trainerTitle: ['[Name]'],
       trainerChecking: ['[Name]'],
-      trainerHow: ['[Name]'],
-      trainerPromise: ['[Name]'],
-      doneRing: [4],
+      trainerHow1: ['[Name]'],
+      trainerHow3: ['[Name]'],
+      doneCell: [4],
       placeTrainerLine: ['[Name]'],
     },
   )

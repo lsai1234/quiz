@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   ChargeMeter,
+  ChargeCell,
   ChargeScale,
   Checkbox,
   Disclosure,
@@ -583,6 +584,20 @@ export function StyleguidePage() {
               <ChargeMeter value={44} label="Payout threshold" tone="positive" valueText="£220 of £500" />
               <ChargeMeter value={91} label="Stock cover" tone="attention" size="sm" />
               <ChargeMeter value={12} label="Failed payments" tone="critical" size="sm" />
+            </div>
+          </Card>
+        </Section>
+
+        <Section
+          title="Charge cell"
+          note="A count of steps, drawn as the CHRGD mark charging: one bar per step from the bottom up, the step in hand pouring, and the bolt striking once every bar is full. For a sequence someone moves through, like setting up the hub."
+        >
+          <Card elevation={2}>
+            <div className="flex flex-wrap items-end" style={{ gap: 'var(--space-6)' }}>
+              <ChargeCell total={4} lit={1} pouring size="sm" label="Setting up" />
+              <ChargeCell total={4} lit={2} pouring label="Setting up" />
+              <ChargeCell total={4} lit={3} pouring size="lg" label="Setting up" />
+              <ChargeCell total={4} lit={4} charged size="lg" label="Charged: 4 of 4 set up" />
             </div>
           </Card>
         </Section>

@@ -16,11 +16,4 @@ export const STACK_EMAIL_COPY = {
   failed: 'We couldn’t save that just now. Try again in a moment.',
   privacy: 'We won’t email you unless you tick the box.',
   privacyLink: 'Privacy notice',
-  // The copy of their stack by email (`email.ts`): switched off for now and never sent; kept until the founders decide.
-  emailSubject: 'Your CHRGD stack',
-  emailPreheader: 'Your products, and a link back to your stack.',
-  emailHeading: 'Your stack',
-  emailIntro: 'Here’s what Amp picked for you.',
-  emailLinkNote: 'The link opens your stack where you left off, on the device you took the quiz on. On another one, take the quiz again: it takes about two minutes.',
-  emailCta: 'Open my stack',
 } as const

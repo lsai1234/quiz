@@ -1,23 +1,21 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Badge, Button, Card, Checkbox, Disclosure, Input, Note, Select, Textarea } from '@/components/system'
+import { Badge, Button, Card, Disclosure, Input, Note, Select, Textarea } from '@/components/system'
 import { uploadVideo } from '@/lib/media/client'
 import type { SavedReply, Featured } from '@/lib/trainer/content'
-import { TRIAGE_TAGS, type LibraryEntry, type TriageTag } from '@/lib/trainer/types'
+import { TRIAGE_TAGS, type TriageTag } from '@/lib/trainer/types'
 import { VIDEO_COPY } from '@/lib/trainer/video-copy'
 import { FilePickButton } from './FilePickButton'
 
 /**
  * Founders Hub → Trainer, the video phase: a video note recorded in the
  * browser or uploaded, the saved replies (with the built-in pain reply),
- * sorting a question, the answers library, and featuring an exchange a
- * member said yes to sharing.
+ * sorting a question, and featuring an exchange a member said yes to sharing.
  */
 
 export interface Content {
   replies: SavedReply[]
-  library: LibraryEntry[]
   featured: Featured | null
   video: boolean
 }
@@ -30,7 +28,7 @@ const RECORD_SECONDS = 120
 
 export const TAG_LABEL: Record<TriageTag, string> = { form: 'Form', plan: 'Plan', pain: 'Pain or injury', kit: 'Kit', other: 'Other' }
 
-/** `samples`: the sample inbox, whose library entries and exchange show only in test views. */
+/** `samples`: the sample inbox, whose featured exchange shows only in test views. */
 const contentUrl = (samples: boolean, query = '') => `/api/portal/trainer/content${samples || query ? '?' : ''}${[samples ? 'samples=1' : '', query].filter(Boolean).join('&')}`
 
 export async function postContent(body: Record<string, unknown>, samples = false): Promise<Content> {
@@ -211,14 +209,13 @@ export function TagSelect({ value, onChange }: { value: TriageTag | null | undef
   )
 }
 
-/* ── From an answer: the library, or the results page ─────────────────────── */
+/* ── From an answer: the results page ─────────────────────────────────────── */
 
-/** Rewrite an exchange for the answers library, or feature one the member said yes to sharing. */
+/** Feature an exchange the member said yes to sharing, on the results page. */
 export function AnswerActions({
   userId,
   messageId,
   question,
-  about,
   answer,
   shareOk,
   featured,
@@ -228,70 +225,53 @@ export function AnswerActions({
   userId: string
   messageId: string
   question: string
-  about: string | null
   answer: string
   shareOk: boolean | null | undefined
   featured: boolean
   onContent: (c: Content) => void
-  /** The sample inbox: what's added here shows only in test views. */
+  /** The sample inbox: what's featured here shows only in test views. */
   samples?: boolean
 }) {
-  const [mode, setMode] = useState<'library' | 'feature' | null>(null)
+  const [open, setOpen] = useState(false)
   const [q, setQ] = useState(question)
   const [a, setA] = useState(answer)
-  const [anonymised, setAnonymised] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
 
   async function save() {
     setProblem(null)
     try {
-      onContent(mode === 'library' ? await postContent({ kind: 'library', about, question: q, answer: a }, samples) : await postContent({ kind: 'featured', userId, messageId, question: q, answer: a }, samples))
-      setDone(
-        samples
-          ? mode === 'library'
-            ? 'Added to the answers library in test views only.'
-            : 'On the results page in test views only.'
-          : mode === 'library'
-            ? 'Added to the answers library.'
-            : 'On the results page now.',
-      )
-      setMode(null)
+      onContent(await postContent({ kind: 'featured', userId, messageId, question: q, answer: a }, samples))
+      setDone(samples ? 'On the results page in test views only.' : 'On the results page now.')
+      setOpen(false)
     } catch (err) {
       setProblem(err instanceof Error ? err.message : 'That didn’t save.')
     }
   }
 
+  if (shareOk !== true && !featured) return null
   return (
     <div className="flex flex-col" style={{ gap: 'var(--space-2)', marginTop: 'var(--space-2)' }} data-answer-actions={messageId}>
       <div className="flex flex-wrap items-center" style={{ gap: 'var(--space-2)' }}>
         {shareOk === true && <Badge tone="positive">They said yes to sharing</Badge>}
         {featured && <Badge tone="accent" dot>On the results page</Badge>}
-        <Button variant="ghost" size="sm" onClick={() => setMode(mode === 'library' ? null : 'library')} data-add-library>
-          Add to the answers library
-        </Button>
         {shareOk === true && !featured && (
-          <Button variant="ghost" size="sm" onClick={() => setMode(mode === 'feature' ? null : 'feature')} data-feature>
+          <Button variant="ghost" size="sm" onClick={() => setOpen(!open)} data-feature>
             Show on the results page
           </Button>
         )}
       </div>
       {done && <p style={META}>{done}</p>}
-      {mode && (
+      {open && (
         <Card padding="tight" solid>
           <div className="flex flex-col" style={{ gap: 'var(--space-2)' }}>
-            <p style={META}>
-              {mode === 'library'
-                ? 'Rewrite it so nobody could tell who asked: no names, places, ages, jobs or anything about their health. Members see it before they ask.'
-                : 'Tidy a name or a place out if you need to. Don’t add to their words or yours. It shows without their name, and comes down if they change their mind.'}
-            </p>
+            <p style={META}>Tidy a name or a place out if you need to. Don’t add to their words or yours. It shows without their name, and comes down if they change their mind.</p>
             <Textarea label="Question" rows={3} value={q} onChange={(e) => setQ(e.target.value)} />
             <Textarea label="Answer" rows={4} value={a} onChange={(e) => setA(e.target.value)} />
-            {mode === 'library' && <Checkbox label="I’ve taken out anything that could identify them" checked={anonymised} onChange={(e) => setAnonymised(e.target.checked)} data-library-anonymised />}
             {problem && <Note tone="critical">{problem}</Note>}
             <div>
-              <Button variant="primary" size="sm" disabled={mode === 'library' && !anonymised} onClick={() => void save()} data-save-answer-action>
-                {mode === 'library' ? 'Add to the library' : 'Show it'}
+              <Button variant="primary" size="sm" onClick={() => void save()} data-save-answer-action>
+                Show it
               </Button>
             </div>
           </div>
@@ -318,9 +298,9 @@ export function TrainerContentSettings({ content, onContent }: { content: Conten
   }
   return (
     <Card padding="normal">
-      <Disclosure summary={`Saved replies, the answers library and the results page (${content.replies.length} replies, ${content.library.length} in the library)`}>
+      <Disclosure summary={`Saved replies and the results page (${content.replies.length} replies)`}>
         <div className="flex flex-col" style={{ gap: 'var(--space-5)', paddingTop: 'var(--space-3)' }} data-trainer-content>
-          {!content.video && <Note tone="neutral" icon="info">The answers library and the results page’s exchange show once Video and form checks is on (Settings → Training plan).</Note>}
+          {!content.video && <Note tone="neutral" icon="info">The results page’s exchange shows once Video is on (Settings → Training plan).</Note>}
           <section className="flex flex-col" style={{ gap: 'var(--space-2)' }}>
             <p style={STRONG}>Saved replies</p>
             {content.replies.map((r) => (
@@ -373,21 +353,6 @@ export function TrainerContentSettings({ content, onContent }: { content: Conten
                 </Button>
               )}
             </div>
-          </section>
-
-          <section className="flex flex-col" style={{ gap: 'var(--space-2)' }}>
-            <p style={STRONG}>The answers library</p>
-            <p style={META}>Add from any answer in a member’s questions. Members see these before they ask.</p>
-            {content.library.length === 0 && <p style={BODY}>Nothing yet.</p>}
-            {content.library.map((e) => (
-              <div key={e.id} className="flex items-start justify-between" style={{ gap: 'var(--space-3)', paddingBottom: 'var(--space-2)', borderBottom: '1px solid var(--edge)' }} data-library-row>
-                <div className="min-w-0">
-                  <p style={{ ...BODY, color: 'var(--ink-1)', fontWeight: 'var(--weight-strong)' }}>{e.question}</p>
-                  <p style={{ ...META, whiteSpace: 'pre-line' }}>{e.answer}</p>
-                </div>
-                <Button variant="ghost" size="sm" icon="trash" aria-label="Take it out of the library" onClick={() => void run(deleteContent(`kind=library&id=${encodeURIComponent(e.id)}`))} />
-              </div>
-            ))}
           </section>
 
           <section className="flex flex-col" style={{ gap: 'var(--space-2)' }}>

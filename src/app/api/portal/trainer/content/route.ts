@@ -2,34 +2,19 @@ import { NextResponse } from 'next/server'
 import { isPortalAuthed } from '@/lib/portal/guard'
 import { getLiveOfferSettings, getOfferSettings } from '@/lib/offer/store'
 import { coachingOn } from '@/lib/offer/settings'
-import {
-  clearFeatured,
-  ContentError,
-  deleteLibraryEntry,
-  deleteReply,
-  getFeatured,
-  library,
-  saveLibraryEntry,
-  saveReply,
-  savedReplies,
-  setFeatured,
-  shownFeatured,
-  shownLibrary,
-  type ContentScope,
-} from '@/lib/trainer/content'
+import { clearFeatured, ContentError, deleteReply, getFeatured, saveReply, savedReplies, setFeatured, shownFeatured, type ContentScope } from '@/lib/trainer/content'
 
 /**
  * Founders Hub → Trainer: what the trainer writes once and uses again.
  *
- *   GET     { replies, library, featured, video }  (`?samples=1`: video as the test view has it)
+ *   GET     { replies, featured, video }  (`?samples=1`: video as the test view has it)
  *   POST    { kind: 'reply', id?, title, text, tag? }       add or change a saved reply
- *           { kind: 'library', id?, about?, question, answer }  add or change a library entry
  *           { kind: 'featured', userId, messageId, question?, answer? }  feature an answer the member said yes to
- *   DELETE  ?kind=reply&id= · ?kind=library&id= · ?kind=featured
+ *   DELETE  ?kind=reply&id= · ?kind=featured
  *
  * `?samples=1` on any of them is the sample inbox (Settings → Test views): its
- * library entries and featured exchange are kept apart and show only in a test
- * view, so nothing added there reaches members or the real results page.
+ * featured exchange is kept apart and shows only in a test view, so nothing
+ * featured there reaches the real results page.
  */
 export const dynamic = 'force-dynamic'
 
@@ -45,13 +30,12 @@ const MESSAGES: Record<ContentError['code'], string> = {
  * sees what a test view shows; everywhere else, what's really on.
  */
 async function payload(samples = false) {
-  const [replies, entries, featured, settings] = await Promise.all([
+  const [replies, featured, settings] = await Promise.all([
     savedReplies(),
-    samples ? shownLibrary(true) : library(),
     samples ? shownFeatured(true) : getFeatured(),
     samples ? getOfferSettings() : getLiveOfferSettings(),
   ])
-  return { replies, library: entries, featured, video: coachingOn(settings, 'video') }
+  return { replies, featured, video: coachingOn(settings, 'video') }
 }
 
 const scopeOf = (req: Request): ContentScope => (new URL(req.url).searchParams.get('samples') === '1' ? 'sample' : 'live')
@@ -74,7 +58,6 @@ export async function POST(req: Request) {
   const scope = scopeOf(req)
   try {
     if (body.kind === 'reply') await saveReply(body)
-    else if (body.kind === 'library') await saveLibraryEntry(body, new Date(), scope)
     else if (body.kind === 'featured' && typeof body.userId === 'string' && typeof body.messageId === 'string') {
       await setFeatured({ userId: body.userId, messageId: body.messageId, question: body.question, answer: body.answer }, new Date(), scope)
       await freshProof()
@@ -92,7 +75,6 @@ export async function DELETE(req: Request) {
   const id = q.get('id') ?? ''
   const scope = scopeOf(req)
   if (q.get('kind') === 'reply' && id) await deleteReply(id)
-  else if (q.get('kind') === 'library' && id) await deleteLibraryEntry(id, scope)
   else if (q.get('kind') === 'featured') {
     await clearFeatured(scope)
     await freshProof()

@@ -2,8 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { CHRGDMark } from '@/components/brand/CHRGDLogo'
-import { Button, Card, buttonSurface } from '@/components/system'
+import { Button, Card, ChargeCell, buttonSurface } from '@/components/system'
 import { WELCOME_COPY as C } from '@/lib/hub/welcome-copy'
 import { body, eyebrow, strong } from '../home/ui'
 
@@ -29,9 +28,8 @@ export function WelcomeCard({ onDismissed }: { onDismissed: () => void }) {
     <div data-welcome-card>
       <Card padding="roomy" glow="accent">
         <div className="flex items-start" style={{ gap: 'var(--space-4)' }}>
-          <span aria-hidden className="shrink-0" style={{ paddingTop: 'var(--space-1)' }}>
-            <CHRGDMark size={32} tone="var(--ink-1)" accent="var(--accent)" keyline="var(--ground-base)" />
-          </span>
+          {/* The cell the setup charges, waiting: a picture, the words say what it is. */}
+          <ChargeCell total={3} lit={0} pouring label={C.cardTitle} decorative />
           <div className="min-w-0">
             <p style={eyebrow}>{C.cardEyebrow}</p>
             <h2 style={{ ...strong, fontFamily: 'var(--font-display)', fontSize: 'var(--text-lead)', marginTop: 'var(--space-1)' }}>{C.cardTitle}</h2>

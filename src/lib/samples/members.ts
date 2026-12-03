@@ -108,8 +108,8 @@ async function clearSample(userId: string): Promise<void> {
     import('@/lib/checkin/store'),
   ])
   await Promise.all([deleteTraining(userId), deleteThread(userId), deleteHubPlan(userId), deleteCheckInsFor(userId)])
-  await (await import('@/lib/trainer/drafts')).clearDraft(userId)
-  // Their clips (a form check, a video note).
+  await kvDelete(`trainer-draft:${userId}`)
+  // Their clips (a video note).
   const { mediaOwnedBy, deleteMedia } = await import('@/lib/media/store')
   for (const m of await mediaOwnedBy(userId)) await deleteMedia(m.id)
   await Promise.all([kvDelete(`hub-start:${userId}`), kvDelete(`hub-today:${userId}`), kvDelete(`hub-tips:${userId}`), kvDelete(`hub-seen:${userId}`)])
@@ -316,16 +316,15 @@ export async function buildSampleMember(scenario: SampleScenario, now = new Date
       break
     }
     case 'trainer-video': {
-      // A form check from the member, answered with a video note, rated helpful and shared.
+      // An earlier question, answered with a video note, rated helpful and shared.
       await oneOff(20)
       await sampleTraining(user, now, { check: 'checked', doneUpTo: 7 })
       const [{ askTrainer, answerMember, rateAnswer, setShareOk }, { storeSampleClip }] = await Promise.all([import('@/lib/trainer/store'), import('./clip')])
-      const form = await storeSampleClip('form-check', user.id)
-      await askTrainer({ id: user.id, email: user.email, firstName: 'Alex' }, { text: 'Can you check my form on this? My knees seem to come in at the bottom.', about: 'Goblet squat', videoId: form }, 5, ago(now, 1))
+      await askTrainer({ id: user.id, email: user.email, firstName: 'Alex' }, { text: 'My knees seem to come in at the bottom of my squats. Is that something to fix?', about: 'Goblet squat' }, 5, ago(now, 1))
       const note = await storeSampleClip('note', null, 'Video note')
       const done = await answerMember(
         user.id,
-        { text: 'Thanks for filming it. Push your knees out over your little toes on the way down, and slow the last third. I’ve recorded what I mean.', videoId: note, by: 'Sample trainer' },
+        { text: 'Good spot. Push your knees out over your little toes on the way down, and slow the last third. I’ve recorded what I mean.', videoId: note, by: 'Sample trainer' },
         new Date(now.getTime() - 3 * 3_600_000),
       )
       if (done) {
