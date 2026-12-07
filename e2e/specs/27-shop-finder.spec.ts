@@ -23,8 +23,9 @@ test('the quiz strip at the top of the shop goes to the quiz', async ({ page }) 
   await page.goto('/')
   const tile = page.locator('[data-shop-quiz-tile]')
   await expect(tile.getByRole('heading', { name: 'A stack built around you' })).toBeVisible()
-  await tile.getByRole('link', { name: /take the quiz/i }).click()
+  await tile.getByRole('link', { name: /start the quick quiz/i }).click()
   await expect(page).toHaveURL(/\/quiz$/)
+  await expect(page.locator('[data-chooser]')).toBeVisible()
 })
 
 test('a goal on the quiz strip opens the quiz with it ticked', async ({ page }) => {
@@ -35,7 +36,8 @@ test('a goal on the quiz strip opens the quiz with it ticked', async ({ page }) 
   await tile.getByRole('link', { name: 'Build muscle' }).click()
   // The goal comes off the address once read, so a refresh doesn't restart the quiz.
   await expect(page).toHaveURL(/\/quiz$/)
-  await expect(page.getByRole('button', { name: /build muscle/i })).toHaveAttribute('aria-pressed', 'true')
+  // It starts the questions at once, with the goal shown as a ticked chip.
+  await expect(page.locator('[data-goal-chip]')).toContainText('Build muscle')
 })
 
 test('the consult is offered beside the goals, and opens from there', async ({ page }) => {
@@ -54,8 +56,8 @@ test('the consult is offered beside the goals, and opens from there', async ({ p
 test('the quiz homepage offers the consult as a third way in', async ({ page }) => {
   await page.goto('/quiz')
   await expect(page.getByTestId('enter-consult')).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByRole('button', { name: /Everyday wellness/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Performance \+ wellness/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'I know my goal' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Shop', exact: true }).last()).toBeVisible()
 })
 
 test('the quiz strip plays once, then rests on the first question', async ({ page }) => {

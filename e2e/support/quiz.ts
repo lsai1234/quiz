@@ -16,7 +16,7 @@ import { expect, type Page } from '@playwright/test'
 
 /** Which option to take on each question, keyed by the question as displayed. */
 const ANSWERS: Record<string, string[]> = {
-  "What's the main goal?": ['Build muscle', 'Recover faster'],
+  "What's the main goal?": ['Recover faster'],   // Build muscle is already picked: the walk starts from it
   'Anything we should factor in?': ['None of these'],
   'How often do you train?': ['3–4× a week'],
   "What's your main training style?": ['Weights / Lifting'],
@@ -33,31 +33,36 @@ export const QUIZ_NAME = 'Alex'
 
 export type Track = 'performance' | 'wellbeing'
 
-/** Act 1 — choose a track and enter the questions. */
+/**
+ * Act 1 — into the quick quiz from a goal.
+ *
+ * `/quiz` opens on the chooser, and a goal opens its own screen; the link the
+ * shop and the goal screens use (`?goal=…&start=quiz`) starts the questions at
+ * once with the goal already answered. Performance then adds "Recover faster"
+ * through the chip's "Add another goal", so the walk keeps the same two goals
+ * it always answered.
+ */
 export async function startQuiz(page: Page, track: Track = 'performance'): Promise<void> {
-  await page.goto('/quiz')
-  const entry = {
-    performance: /Performance \+ wellness/,
-    wellbeing: /Everyday wellness/,
-  }[track]
-
-  /* The hero is server-rendered, so the button is on screen and clickable a
-     good moment before React has attached its handler — a click that lands in
-     that window is swallowed silently and the page just sits there. Rather than
-     sleeping for a guessed interval, press it until the act actually changes. */
-  const button = page.getByRole('button', { name: entry })
-  const firstStep = page.getByRole('button', { name: /^Continue|^Pick at least/ })
-  await expect(button).toBeVisible()
-  await expect
-    .poll(
-      async () => {
-        if (await firstStep.count()) return true
-        await button.click({ timeout: 5_000 }).catch(() => {})
-        return (await firstStep.count()) > 0
-      },
-      { timeout: 30_000, intervals: [250, 500, 1000] },
-    )
-    .toBe(true)
+  const goal = track === 'performance' ? 'muscle' : 'sleep'
+  await page.goto(`/quiz?goal=${goal}&start=quiz`)
+  const firstStep = page.getByRole('button', { name: /^Continue|^Pick at least|^Skip/ })
+  await expect(firstStep.first()).toBeVisible({ timeout: 30_000 })
+  if (track === 'performance') {
+    /* Server-rendered before React attaches its handlers: press until the
+       goals step actually opens rather than sleeping a guessed interval. */
+    const add = page.getByRole('button', { name: 'Add another goal' })
+    const recover = page.getByRole('button', { name: /Recover faster/ })
+    await expect
+      .poll(
+        async () => {
+          if (await recover.count()) return true
+          await add.click({ timeout: 5_000 }).catch(() => {})
+          return (await recover.count()) > 0
+        },
+        { timeout: 30_000, intervals: [250, 500, 1000] },
+      )
+      .toBe(true)
+  }
 }
 
 /** The question currently on screen, or null once the questions are done. */

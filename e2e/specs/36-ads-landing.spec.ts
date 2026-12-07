@@ -1,0 +1,87 @@
+import { test, expect } from '@playwright/test'
+import { answerAllQuestions, choosePlan, checkoutFromStack, REVEAL_HEADING } from '../support/quiz'
+import { founderSessionViaApi } from '../support/accounts'
+
+/**
+ * The ad links (`docs` setup guide, "Ad links"). Each one lands on its own
+ * screen with the main button on a phone's first screen, and the order that
+ * follows says which ad it came from.
+ */
+
+const PHONE = { width: 390, height: 844 }
+
+test.describe('ad landing', () => {
+  test.use({ viewport: PHONE })
+
+  test('utm_content survives the quick quiz into the order', async ({ page }) => {
+    await page.goto('/quiz?goal=muscle&utm_source=meta&utm_medium=paid&utm_campaign=e2e&utm_content=test-123')
+    await expect(page.getByRole('heading', { name: /A stack for your .*muscle.* goal/i })).toBeVisible()
+
+    const start = page.getByTestId('goal-start')
+    const box = await start.boundingBox()
+    expect(box && box.y + box.height, 'Start is below the first screen').toBeLessThanOrEqual(PHONE.height)
+
+    // Server-rendered: press until React has the handler and the questions open.
+    const firstStep = page.getByRole('button', { name: /^Continue|^Pick at least|^Skip/ })
+    await expect
+      .poll(
+        async () => {
+          if (await firstStep.count()) return true
+          await start.click({ timeout: 5_000 }).catch(() => {})
+          return (await firstStep.count()) > 0
+        },
+        { timeout: 30_000, intervals: [250, 500, 1000] },
+      )
+      .toBe(true)
+    await expect(page.locator('[data-goal-chip]')).toContainText('Build muscle')
+
+    await answerAllQuestions(page)
+    await page.getByRole('button', { name: 'Build my stack' }).click()
+    await expect(page.getByRole('heading', { name: REVEAL_HEADING })).toBeVisible({ timeout: 45_000 })
+    await expect(page.locator('[data-built-from]')).toContainText('quick quiz')
+
+    await choosePlan(page, 'oneoff')
+    await checkoutFromStack(page)
+    await expect(page.getByText(/on its way|Demo|demo|order/i).first()).toBeVisible({ timeout: 30_000 })
+
+    await founderSessionViaApi(page)
+    const { orders } = await (await page.request.get('/api/portal/orders')).json()
+    expect(orders[0].attribution).toMatchObject({ utm_content: 'test-123', route: 'quick-quiz', goal: 'muscle' })
+  })
+
+  test('/quiz with no goal is the chooser', async ({ page }) => {
+    await page.goto('/quiz?utm_source=meta')
+    await expect(page.getByRole('heading', { name: 'How do you want to build your stack?' })).toBeVisible()
+    await expect(page.getByText('Quick quiz · about 1 minute')).toBeVisible()
+    await expect(page.locator('[data-goal-chip-link]')).toHaveCount(15)
+    await expect(page.locator('[data-chooser-shop]')).toHaveAttribute('href', '/shop')
+    await page.locator('[data-goal-chip-link="sleep"]').click()
+    await expect(page).toHaveURL(/goal=sleep/)
+    await expect(page.getByRole('heading', { name: /A stack for your .*sleep.* goal/i })).toBeVisible()
+  })
+
+  test('an unknown goal falls back to the chooser', async ({ page }) => {
+    await page.goto('/quiz?goal=not-a-goal')
+    await expect(page.locator('[data-chooser]')).toBeVisible()
+  })
+
+  test('/consult opens the Amp Consult with its length', async ({ page }) => {
+    await page.goto('/consult?goal=sleep')
+    await expect(page.locator('.amp-consult')).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('[data-consult-length]')).toContainText('1 to 6 minutes')
+  })
+
+  test('/hub is the public hub page', async ({ page }) => {
+    await page.goto('/hub?utm_source=meta')
+    await expect(page).toHaveURL(/\/hub\?/)
+    await expect(page.getByRole('heading', { name: 'Your member hub' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Build your stack' }).first()).toBeVisible()
+  })
+
+  test('an invalid ?code= does nothing', async ({ page }) => {
+    await page.goto('/quiz?code=NOT-A-REAL-CODE')
+    await expect(page.locator('[data-chooser]')).toBeVisible()
+    await page.waitForTimeout(1500)
+    await expect(page.locator('[data-code-applied]')).toHaveCount(0)
+  })
+})
