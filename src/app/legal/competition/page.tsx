@@ -68,6 +68,16 @@ export default async function CompetitionPage() {
           </p>
         )}
 
+        {state === 'closed' && campaign.winnerFirstName.trim() && (
+          <div className="mb-6" data-competition-winner>
+            <h2 className="text-base font-bold mb-1" style={{ color: 'var(--color-text)' }}>Winner</h2>
+            <p className="text-sm" style={{ color: 'var(--color-text-2)' }}>
+              {campaign.winnerFirstName.trim()}
+              {campaign.winnerCounty.trim() ? `, ${campaign.winnerCounty.trim()}` : ''}
+            </p>
+          </div>
+        )}
+
         {state !== 'off' && (
           <div className="text-sm leading-relaxed" style={{ color: 'var(--color-text-2)' }}>
             <div className={section}>

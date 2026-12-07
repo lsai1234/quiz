@@ -77,6 +77,13 @@ export interface Campaign {
    * the terms page under "Your email".
    */
   emailUse: string
+  /**
+   * The winner, once drawn: first name and county only, printed on the terms
+   * page after the promotion closes (CAP: the winner's name and county are
+   * made available). Empty until filled in.
+   */
+  winnerFirstName: string
+  winnerCounty: string
 }
 
 export const EMPTY_CAMPAIGN: Campaign = {
@@ -101,6 +108,8 @@ export const EMPTY_CAMPAIGN: Campaign = {
     'This promotion is in no way sponsored, endorsed or administered by, or associated with, Instagram or TikTok.',
   emailUse:
     'By entering, you agree that getCHRGD can use your email address to run this draw and contact the winner, and to send you offers and news about getCHRGD. You can unsubscribe at any time using the link in any email, and unsubscribing does not affect your entry.',
+  winnerFirstName: '',
+  winnerCounty: '',
 }
 
 export async function getCampaign(): Promise<Campaign> {
@@ -163,6 +172,8 @@ export function competitionState(campaign: Campaign, now: Date = new Date()): Co
   if (!campaign.closesAt) return campaign.status === 'test' ? 'open' : 'off'
   return new Date(campaign.closesAt).getTime() >= now.getTime() ? 'open' : 'closed'
 }
+
+export { GIVEAWAY_ENDS_AT, giveawayOver } from './dates'
 
 /** True while this is a rehearsal — everything visible says so. */
 export function isTestRun(campaign: Campaign): boolean {

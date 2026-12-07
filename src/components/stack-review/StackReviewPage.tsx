@@ -72,6 +72,9 @@ import { defaultVariantId } from '@/lib/catalogue/variants'
 import { AccountGate } from '@/components/auth/AccountGate'
 import { ShareSheet } from '@/components/share-card/ShareSheet'
 import { GiveawayEntry } from '@/components/share-card/GiveawayEntry'
+import { StackEmailGate } from './StackEmailGate'
+import { giveawayOver } from '@/lib/competition/dates'
+import { emailGiven } from '@/lib/stack-emails/client'
 import { ShareStackButton } from '@/components/share-card/ShareStackButton'
 import { buildSharePayload } from '@/lib/share-card/payload'
 import { ConsentGate } from '@/components/legal/ConsentGate'
@@ -252,6 +255,8 @@ function StackPanel({ children }: { children: ReactNode }) {
  * depends on state that lives in this component (a partner's code, a claim).
  */
 export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } = {}) {
+  // From 1 January "Save your stack" takes the giveaway's place, unless they already gave an email this visit.
+  const [hadEmail] = useState(() => (typeof window === 'undefined' ? false : emailGiven()))
   const {
     stackBlueprint, setStackBlueprint, planType, setPlanType, answers, setAnswer,
     stackLevel, setStackLevel, subscriptionUsage, setSubscriptionUsage, subscriptionCustomised, setSubscriptionCustomised,
@@ -1688,7 +1693,9 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
             {/* The giveaway: an email at the end of the quiz is the entry, and
                 sharing the card above is the bonus. Renders nothing unless a
                 competition is open. */}
-            <GiveawayEntry payload={sharePayload} onShare={() => setShareOpen(true)} />
+            {giveawayOver()
+              ? !hadEmail && <StackEmailGate inline save onDone={() => {}} />
+              : <GiveawayEntry payload={sharePayload} onShare={() => setShareOpen(true)} />}
 
           </div>
         </div>

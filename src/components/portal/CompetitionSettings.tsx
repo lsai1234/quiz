@@ -52,6 +52,8 @@ const FIELDS: Array<{ key: keyof Campaign; label: string; hint: string; long?: b
   { key: 'instagramHandle', label: 'Instagram handle', hint: 'Printed on the entry card, and the account the follow bonus opens. A reshared story has no link on it — this is the only way someone who sees it can find us.' },
   { key: 'quizRoute', label: 'How to reach the quiz', hint: 'What it says under the handle — “Quiz link in our bio”.' },
   { key: 'platformDisclaimer', label: 'Platform disclaimer', hint: 'Instagram requires the promotion to disclaim their involvement.', long: true },
+  { key: 'winnerFirstName', label: 'Winner’s first name', hint: 'Once drawn. The terms page shows it, with the county below, after the promotion closes. First name only.' },
+  { key: 'winnerCounty', label: 'Winner’s county', hint: 'Once drawn, for the terms page. County only, never a town or address.' },
   { key: 'emailUse', label: 'Your email (offers and news)', hint: 'Shown on the terms page. The entry form says “by entering you agree to the T&Cs, including that we can email you offers and news” — this is the term it points at.', long: true },
 ]
 

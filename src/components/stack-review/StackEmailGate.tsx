@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
-import { STACK_EMAIL_COPY as C } from '@/lib/stack-emails/copy'
+import { SAVE_STACK_COPY, STACK_EMAIL_COPY } from '@/lib/stack-emails/copy'
+import { giveawayOver } from '@/lib/competition/dates'
 import { cleanEmail, rememberEmailGiven } from '@/lib/stack-emails/client'
 import { getSessionId } from '@/lib/analytics/events'
 import { funnel } from '@/lib/analytics/quiz'
@@ -21,7 +22,14 @@ const DISPLAY = 'var(--font-display)'
  * On the results page's own light panel, in its palette.
  */
 /** `preview`: a founders' test view. It checks the address as usual, then shows the stack without saving or counting anything. */
-export function StackEmailGate({ onDone, preview = false }: { onDone: () => void; preview?: boolean }) {
+/**
+ * From 1 January it is "Save your stack" (`SAVE_STACK_COPY`) and never blocks:
+ * "Not now" shows the stack without an email. `inline` draws it as a panel on
+ * the results page (in the giveaway's old place) rather than a screen of its own.
+ */
+export function StackEmailGate({ onDone, preview = false, save = giveawayOver(), inline = false }: { onDone: () => void; preview?: boolean; save?: boolean; inline?: boolean }) {
+  const C = save ? SAVE_STACK_COPY : STACK_EMAIL_COPY
+  const [saved, setSaved] = useState(false)
   const [email, setEmail] = useState('')
   const [marketing, setMarketing] = useState(false)
   const [state, setState] = useState<'idle' | 'sending' | 'invalid' | 'failed'>('idle')
@@ -31,8 +39,10 @@ export function StackEmailGate({ onDone, preview = false }: { onDone: () => void
   const consult = useQuizStore((s) => s.consultExclusions !== null)
   const { arm } = useQuizArmState()
 
-  // The gate is a new screen: focus starts on its heading.
-  useEffect(() => heading.current?.focus(), [])
+  // The gate is a new screen: focus starts on its heading. Not as a panel.
+  useEffect(() => {
+    if (!inline) heading.current?.focus()
+  }, [inline])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -61,6 +71,7 @@ export function StackEmailGate({ onDone, preview = false }: { onDone: () => void
       if (!r.ok) throw new Error(String(r.status))
       funnel.stackEmail()
       rememberEmailGiven()
+      if (inline) setSaved(true)
       onDone()
     } catch {
       setState('failed')
@@ -69,15 +80,29 @@ export function StackEmailGate({ onDone, preview = false }: { onDone: () => void
 
   const error = state === 'invalid' ? C.invalid : state === 'failed' ? C.failed : null
 
+  if (inline && saved) {
+    return (
+      <p role="status" className="mt-6 rounded-2xl px-4 py-3 text-[14px]" style={{ background: P.card, color: P.ink2, border: `1px solid ${P.hairline}` }} data-save-stack-done>
+        {SAVE_STACK_COPY.saved}
+      </p>
+    )
+  }
+
   return (
-    <div className="mx-auto flex min-h-[70vh] max-w-md flex-col justify-center px-5 py-10" data-stack-email-gate>
+    <div className={inline ? 'mt-6' : 'mx-auto flex min-h-[70vh] max-w-md flex-col justify-center px-5 py-10'} data-stack-email-gate={inline ? undefined : true} data-save-stack={save ? true : undefined}>
       <div className="rounded-[28px] p-6" style={{ background: P.card, boxShadow: '0 24px 48px -30px rgba(10,15,20,0.45)', border: `1px solid ${P.hairline}` }}>
         <p className="text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: P.accentInk, fontFamily: DISPLAY }}>
           {C.eyebrow}
         </p>
-        <h1 ref={heading} tabIndex={-1} className="mt-2 text-[28px] font-black leading-tight tracking-tight outline-none" style={{ color: P.ink, fontFamily: DISPLAY }}>
-          {C.heading}
-        </h1>
+        {inline ? (
+          <h2 className="mt-2 text-[22px] font-black leading-tight tracking-tight" style={{ color: P.ink, fontFamily: DISPLAY }}>
+            {C.heading}
+          </h2>
+        ) : (
+          <h1 ref={heading} tabIndex={-1} className="mt-2 text-[28px] font-black leading-tight tracking-tight outline-none" style={{ color: P.ink, fontFamily: DISPLAY }}>
+            {C.heading}
+          </h1>
+        )}
         <p className="mt-2 text-[15px] leading-relaxed" style={{ color: P.ink2 }}>
           {C.intro}
         </p>
@@ -124,6 +149,17 @@ export function StackEmailGate({ onDone, preview = false }: { onDone: () => void
           >
             {state === 'sending' ? C.sending : C.button}
           </button>
+          {save && !inline && (
+            <button
+              type="button"
+              onClick={onDone}
+              data-save-stack-skip
+              className="min-h-[44px] rounded-[16px] text-[15px] font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
+              style={{ color: P.ink2 }}
+            >
+              {SAVE_STACK_COPY.skip}
+            </button>
+          )}
           <p className="text-[12px] leading-snug" style={{ color: P.ink3 }}>
             {C.privacy}{' '}
             <Link href="/legal/privacy" className="underline underline-offset-2" style={{ color: P.ink2 }}>
