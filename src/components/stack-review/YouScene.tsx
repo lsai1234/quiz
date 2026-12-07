@@ -1,5 +1,6 @@
 'use client'
 
+import { builtFrom } from '@/lib/entry-copy'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { OFFER_COPY } from '@/lib/offer/copy'
 import gsap from 'gsap'
@@ -25,6 +26,8 @@ export interface YouSceneItem {
 }
 
 interface Props {
+  /** Which way in built it: "Built from your quick quiz" / "Built from your Amp Consult". */
+  source?: 'quiz' | 'consult' | null
   /** `answers.name` as typed. Only the first word is shown. */
   name?: string | null
   /** `blueprint.stackName`. Null while there is no stack to name. */
@@ -118,7 +121,7 @@ const DISPLAY = 'var(--font-display)'
  * goal-to-claim map. A product with no line is listed after them by name
  * and type only, and a section with nothing in it is left out.
  */
-export function YouScene({ name, stackName, items, checks, read = null, reducedMotion, offer = null, foldLabels }: Props) {
+export function YouScene({ name, stackName, items, checks, read = null, reducedMotion, offer = null, foldLabels, source = null }: Props) {
   const rootRef = useRef<HTMLDivElement>(null)
   const whyId = useId()
   // With the offer on top, the reasons start folded; without it, as before.
@@ -213,6 +216,11 @@ export function YouScene({ name, stackName, items, checks, read = null, reducedM
               {stackName}
             </span>
           ) : null}
+          {source && (
+            <span data-reveal data-built-from={source} className="mt-2 block text-[14px] font-semibold" style={{ color: P.ink3, fontFamily: DISPLAY }}>
+              {builtFrom(source)}
+            </span>
+          )}
         </h2>
 
         {items.length > 0 && (

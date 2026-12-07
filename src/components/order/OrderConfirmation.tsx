@@ -277,7 +277,7 @@ function QuizInvitation() {
       </span>
       <span className="min-w-0 flex-1 text-left">
         <span className="block text-sm font-bold text-[var(--color-text)]" style={{ fontFamily: 'var(--font-display)' }}>
-          Take the quiz
+          Take the quick quiz
         </span>
         <span className="block text-xs text-[var(--color-text-2)] mt-0.5 leading-snug">
           Two minutes, and we&apos;ll build a stack matched to your goals.

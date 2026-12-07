@@ -43,7 +43,7 @@ test('the consult is offered beside the goals, and opens from there', async ({ p
   await page.goto('/')
   const tile = page.locator('[data-shop-quiz-tile]')
   // The quiz page offers the consult as a third option by default.
-  const amp = tile.getByRole('link', { name: 'Or ask Amp' })
+  const amp = tile.getByRole('link', { name: /Or try the Amp Consult/ })
   await expect(amp).toBeVisible({ timeout: 20_000 })
   await amp.click()
   await expect(page.locator('.amp-consult')).toBeVisible({ timeout: 30_000 })

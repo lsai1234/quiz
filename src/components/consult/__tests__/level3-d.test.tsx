@@ -210,26 +210,27 @@ describe('H11 the hero honours the rollout', () => {
 
   it('offers the quiz only by default, as the home page did before the consult', () => {
     render(<Act1Hero onEnterQuiz={jest.fn()} onEnterConsult={jest.fn()} reducedMotion />)
-    expect(screen.getByText('Everyday wellness')).toBeInTheDocument()
+    expect(screen.getByText('I know my goal')).toBeInTheDocument()
     expect(screen.queryByTestId('enter-consult')).toBeNull()
-    expect(screen.getByText('What’s your goal?')).toBeInTheDocument()
+    expect(screen.getByText('How do you want to build your stack?')).toBeInTheDocument()
+    expect(screen.getByText('Quick quiz · about 1 minute')).toBeInTheDocument()
   })
 
   it('offers both when the rollout says so', () => {
     hero('both')
-    expect(screen.getByText('Everyday wellness')).toBeInTheDocument()
-    expect(screen.getByTestId('enter-consult')).toBeInTheDocument()
+    expect(screen.getByText('I know my goal')).toBeInTheDocument()
+    expect(screen.getByTestId('enter-consult')).toHaveTextContent('Amp Consult · 1 to 6 minutes')
   })
 
   it('hides the consult when switched off', () => {
     hero('quiz-only')
     expect(screen.queryByTestId('enter-consult')).toBeNull()
-    expect(screen.getByText('Performance + wellness')).toBeInTheDocument()
+    expect(screen.getAllByRole('link').filter((a) => a.getAttribute('href')?.startsWith('/quiz?goal='))).toHaveLength(15)
   })
 
   it('shows the consult alone on its side of a split', () => {
     hero('consult-only')
     expect(screen.getByTestId('enter-consult')).toBeInTheDocument()
-    expect(screen.queryByText('Everyday wellness')).toBeNull()
+    expect(screen.queryByText('I know my goal')).toBeNull()
   })
 })

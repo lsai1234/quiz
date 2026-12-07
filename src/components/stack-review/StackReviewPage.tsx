@@ -1359,6 +1359,7 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
   const youScene = (withProducts: boolean) => (
     <YouScene
       name={answers.name}
+      source={stackBlueprint ? (consultExclusions ? 'consult' : 'quiz') : null}
       stackName={stackBlueprint || (!catalogueLoading && !isLive) ? activeBlueprint.stackName : null}
       // With the box, the box lists the products (and why); without it, the scene does.
       items={withProducts && !box ? youItems : []}
@@ -1410,7 +1411,7 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
             Your stack isn’t here yet
           </p>
           <p className="text-xs leading-relaxed" style={{ color: 'var(--color-muted)' }}>
-            Take the quiz and we’ll build one from the products we actually stock.
+            Take the quick quiz and we’ll build one from the products we actually stock.
           </p>
         </div>
       </StackPanel>

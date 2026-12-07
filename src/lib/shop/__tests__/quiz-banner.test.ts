@@ -122,7 +122,7 @@ describe('the banner’s ways in', () => {
   it('opens the quiz with the goal ticked, whichever version the visitor is assigned', () => {
     for (const offer of ['quiz-only', 'both'] as const) {
       const doors = bannerDoors(offer)
-      expect(doors.goalHref('muscle')).toBe('/quiz?goal=muscle')
+      expect(doors.goalHref('muscle')).toBe('/quiz?goal=muscle&start=quiz')
       // Never a version-specific link: `/quiz` serves the visitor's own arm.
       expect(doors.cta.href).toBe('/quiz')
       expect(doors.goalHref('muscle')).not.toMatch(/quizArm/)
@@ -131,7 +131,7 @@ describe('the banner’s ways in', () => {
 
   it('offers the consult beside the goals when the quiz page offers it, never in their way', () => {
     expect(bannerDoors('quiz-only').side).toEqual({ label: 'More goals', href: '/quiz', consult: false })
-    expect(bannerDoors('both').side).toEqual({ label: 'Or ask Amp', href: CONSULT_START_HREF, consult: true })
+    expect(bannerDoors('both').side).toEqual({ label: 'Or try the Amp Consult · 1 to 6 minutes', href: CONSULT_START_HREF, consult: true })
   })
 
   it('sends every way in to the consult for a visitor whose front door it is', () => {

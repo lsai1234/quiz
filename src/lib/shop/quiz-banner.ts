@@ -3,6 +3,7 @@ import type { Goal } from '@/lib/types'
 import type { IconName } from '@/components/ui/Icon'
 import type { HeroOffer } from '@/lib/experiments/consult'
 import { CONSULT_START_HREF, startGoalHref } from '@/lib/quiz-start-goal'
+import { AMP_CONSULT, QUICK_QUIZ, withLength } from '@/lib/entry-copy'
 
 /**
  * The shop's quiz banner: what it shows and the arithmetic of laying it out.
@@ -205,18 +206,18 @@ export interface BannerDoors {
 export function bannerDoors(offer: HeroOffer): BannerDoors {
   if (offer === 'consult-only') {
     return {
-      eyebrow: 'The Amp Consult · 1 to 6 minutes',
+      eyebrow: withLength(AMP_CONSULT),
       cta: { label: 'Start with Amp', href: CONSULT_START_HREF },
       goalHref: () => CONSULT_START_HREF,
       side: { label: 'More goals', href: CONSULT_START_HREF, consult: true },
     }
   }
   return {
-    eyebrow: 'The quiz · about a minute',
-    cta: { label: 'Take the quiz', href: '/quiz' },
+    eyebrow: withLength(QUICK_QUIZ),
+    cta: { label: 'Start the quick quiz', href: '/quiz' },
     goalHref: (goal) => startGoalHref(goal),
     side: offer === 'both'
-      ? { label: 'Or ask Amp', href: CONSULT_START_HREF, consult: true }
+      ? { label: `Or try the ${withLength(AMP_CONSULT)}`, href: CONSULT_START_HREF, consult: true }
       : { label: 'More goals', href: '/quiz', consult: false },
   }
 }

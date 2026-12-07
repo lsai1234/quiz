@@ -1,3 +1,4 @@
+import { GOAL_SLUG_LIST } from '@/lib/goals/slugs'
 import { CONSULT_ARM_COOKIE, parseConsultArm } from '@/lib/experiments/consult'
 import { EMAIL_GATE_COOKIE, parseEmailGateGroup } from '@/lib/experiments/email-gate'
 import { NextResponse, type NextRequest } from 'next/server'
@@ -65,12 +66,9 @@ const QUIZ_PARAMS = ['ref', 'then', 'test', 'quizArm', 'consultArm', 'emailGate'
  * served by `/quiz/goal/[slug]` (the address bar keeps the link, tags and
  * all), so `/quiz` stays static for everyone else. `start=quiz` (the shop
  * banner) goes straight into the quiz instead; an unknown goal gets the chooser.
- * The slugs are listed here rather than imported: proxy keeps no app modules.
+ * The slugs are a plain list (`lib/goals/slugs.ts`), so proxy loads nothing else.
  */
-export const GOAL_SLUGS = new Set([
-  'muscle', 'lean', 'energy', 'performance', 'recovery', 'mass', 'hydration', 'health',
-  'sleep', 'stress', 'focus', 'immune', 'skin-hair-nails', 'gut', 'menopause',
-])
+const GOAL_SLUGS = new Set<string>(GOAL_SLUG_LIST)
 
 function goalScreen(req: NextRequest): URL | null {
   if (req.nextUrl.pathname !== '/quiz') return null
