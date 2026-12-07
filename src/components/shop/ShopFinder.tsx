@@ -59,6 +59,8 @@ interface Props {
   onShow: () => void
   /** Kept for callers; the roulette now lives in the filter row. */
   onSurprise?: () => void
+  /** Open on arrival, scrolled into view (`/shop?match=1`, an ad for the finder). */
+  initialOpen?: boolean
 }
 
 /** How long a picked answer stays on screen before the next question slides in. */
@@ -66,13 +68,18 @@ const ADVANCE_MS = 300
 /** The most answers a question shows at once before "More". */
 const QUICK = 3
 
-export function ShopFinder({ products, index, query, onChange, onShow }: Props) {
+export function ShopFinder({ products, index, query, onChange, onShow, initialOpen = false }: Props) {
   const reduced = useReducedMotion()
   const panelId = useId()
   const questions = useMemo(() => finderQuestions(products), [products])
   const formats = useMemo(() => questions.find((q) => q.id === 'format')?.options.map((o) => o.id) ?? [], [questions])
 
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(initialOpen)
+  useEffect(() => {
+    if (initialOpen) rootRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' })
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   // Questions moved past without an answer ("Skip", "Nothing"), so the finder
   // doesn't go back to them on its own.
   const [passed, setPassed] = useState<ReadonlySet<FinderQuestionId>>(() => new Set())

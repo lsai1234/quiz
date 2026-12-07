@@ -1,3 +1,4 @@
+import { goalSetupFor } from '@/lib/goals/setup'
 import type { DietaryTag, StackSlot } from '@/lib/catalogue/types'
 import { STACK_SLOTS } from '@/lib/catalogue/types'
 import type { Goal } from '@/lib/types'
@@ -86,6 +87,21 @@ export function shopQuerySearch(query: ShopQuery): string {
   return params ? `?${params}` : ''
 }
 
+/**
+ * The shop's address for a query, keeping whatever else the address carried
+ * that isn't the shop's own (an ad's `utm_*` tags, a `code`, a `ref`): the
+ * shop rewrites its own keys as filters change and leaves the rest alone.
+ * `goal`, `duel`, `match` and `shelf` are read once on arrival and not kept.
+ */
+export function shopSearchKeeping(current: string, query: ShopQuery): string {
+  const own = new Set<string>([...Object.values(KEYS), 'goal', 'duel', 'match', 'shelf'])
+  const out = new URLSearchParams()
+  for (const [k, v] of new URLSearchParams(current)) if (!own.has(k)) out.append(k, v)
+  for (const [k, v] of encodeShopQuery(query)) out.append(k, v)
+  const s = out.toString()
+  return s ? `?${s}` : ''
+}
+
 // ─── Decoding ──────────────────────────────────────────────────────────────────
 
 function list(params: URLSearchParams, key: string): string[] {
@@ -141,7 +157,10 @@ export function decodeShopQuery(input: URLSearchParams | string | null | undefin
     q: (params.get(KEYS.q) ?? '').slice(0, MAX_QUERY_LENGTH),
     dietary: list(params, KEYS.dietary).filter((t): t is DietaryTag => DIETARY_TAGS.includes(t as DietaryTag)),
     categories: list(params, KEYS.categories),
-    goals: list(params, KEYS.goals).filter((g): g is Goal => ALL_GOALS.includes(g as Goal)),
+    // `?goal=muscle`: a goal's public slug (`lib/goals/setup.ts`), as the ads and
+    // the goal screens link to it, read as the goal filter.
+    goals: [...new Set([...list(params, KEYS.goals), ...(goalSetupFor(params.get('goal'))?.goal ? [goalSetupFor(params.get('goal'))!.goal] : [])])]
+      .filter((g): g is Goal => ALL_GOALS.includes(g as Goal)),
     slots: list(params, KEYS.slots).filter((sl): sl is StackSlot => STACK_SLOTS.includes(sl as StackSlot)),
     formats: list(params, KEYS.formats),
     priceMin: money(params, KEYS.priceMin),

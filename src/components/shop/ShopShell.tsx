@@ -17,7 +17,7 @@ import type { AppliedCode } from '@/components/checkout/PartnerCodeBox'
 import { groupByCategory, type ShopCategory } from '@/lib/shop/categories'
 import { buildIndex, queryForAnalytics } from '@/lib/shop/search'
 import { EMPTY_QUERY, activeFilterCount, applyShopQuery, isEmptyQuery, needsResultsView, type ShopQuery } from '@/lib/shop/shop-query'
-import { decodeShopQuery, shopQuerySearch } from '@/lib/shop/query-url'
+import { decodeShopQuery, shopSearchKeeping } from '@/lib/shop/query-url'
 import { stripPhrase } from '@/lib/shop/synonyms'
 import { buildSuggestions, jumpPatch, type Suggestion } from '@/lib/shop/suggestions'
 import { readRecentSearches, rememberSearch, clearRecentSearches } from '@/lib/shop/recent-searches'
@@ -315,7 +315,7 @@ export function ShopShell() {
     // Never before the URL has been read, or the first render would wipe the
     // deep link it is about to load.
     if (!hydratedFromUrl.current) return
-    const next = `${window.location.pathname}${shopQuerySearch(query)}`
+    const next = `${window.location.pathname}${shopSearchKeeping(window.location.search, query)}`
     if (next === `${window.location.pathname}${window.location.search}`) return
     window.history.replaceState(window.history.state, '', next)
   }, [query])
@@ -459,6 +459,42 @@ export function ShopShell() {
     () => compareIds.map((id) => productsById.get(id)).filter((p): p is CatalogueProduct => !!p),
     [compareIds, productsById],
   )
+
+  /*
+    `/shop/duel?a=…&b=…` (an ad comparing two products) arrives as
+    `/shop?duel=a,b`: once the catalogue is in, those two go head to head.
+    By product id or handle; anything unknown and nothing opens.
+  */
+  /*
+    Ad links into the shop, read once on arrival: `?match=1` opens "Find your
+    match", and `?shelf={slug}` goes to that shelf once the shelves are drawn.
+  */
+  const [arrival] = useState(() => {
+    if (typeof window === 'undefined') return { match: false, shelf: null as string | null }
+    const p = new URLSearchParams(window.location.search)
+    const shelf = p.get('shelf')
+    return { match: p.get('match') === '1', shelf: shelf && /^[a-z0-9-]{1,60}$/.test(shelf) ? shelf : null }
+  })
+  const shelfFromLink = useRef(false)
+  useEffect(() => {
+    if (shelfFromLink.current || !arrival.shelf || isLoading) return
+    shelfFromLink.current = true
+    requestAnimationFrame(() => document.getElementById(`shop-cat-${arrival.shelf}`)?.scrollIntoView({ block: 'start', behavior: 'auto' }))
+  }, [arrival.shelf, isLoading])
+
+  const duelFromLink = useRef(false)
+  // Read on arrival: the address is tidied before the catalogue is in.
+  const [duelLink] = useState(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('duel')))
+  useEffect(() => {
+    if (duelFromLink.current || productsLoading || products.length === 0) return
+    duelFromLink.current = true
+    const raw = duelLink
+    if (!raw) return
+    const picked = raw.split(',').slice(0, MAX_DUEL_PRODUCTS).map((key) => products.find((p) => p.id === key || p.handle === key)?.id)
+    if (picked.length !== MAX_DUEL_PRODUCTS || picked.some((id) => !id) || picked[0] === picked[1]) return
+    setCompareIds(picked as string[])
+    setDuelOpen(true)
+  }, [productsLoading, products, duelLink])
 
   const toggleCompare = (product: CatalogueProduct) => {
     setCompareIds((ids) => {
@@ -813,6 +849,7 @@ export function ShopShell() {
                 query={query}
                 onChange={(next) => { setFinderUsed(true); applyQueryChange(next) }}
                 onShow={showFinderResults}
+                initialOpen={arrival.match}
               />
             </div>
           )}
