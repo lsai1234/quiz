@@ -14,7 +14,7 @@
 /** Bump on a material change. Triggers the in-hub re-consent notice. */
 export const TERMS_VERSION = '2026-11-11'
 export const DISCLAIMER_VERSION = '2026-07-29'
-export const PRIVACY_VERSION = '2026-12-02'
+export const PRIVACY_VERSION = '2026-12-07'
 
 /**
  * The Article 9 consent notice, shown at the safety screen.

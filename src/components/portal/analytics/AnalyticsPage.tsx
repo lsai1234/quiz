@@ -62,10 +62,11 @@ const METRICS: { value: Metric; label: string; title: string }[] = [
   { value: 'purchased', label: 'Bought', title: 'Bought after the quiz' },
 ]
 
-type TabId = 'overview' | 'journey' | 'time' | 'people' | 'tests'
+type TabId = 'overview' | 'ads' | 'journey' | 'time' | 'people' | 'tests'
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'overview', label: 'Overview' },
+  { id: 'ads', label: 'Ads' },
   { id: 'journey', label: 'Drop-off' },
   { id: 'time', label: 'Quiz time' },
   { id: 'people', label: 'People' },
@@ -78,6 +79,9 @@ const GROUPS: { id: string; label: string; dims: DimensionKey[] }[] = [
   { id: 'sources', label: 'Where from', dims: ['channel', 'source', 'campaign', 'country', 'landing_path'] },
   { id: 'when', label: 'When', dims: ['weekday', 'hour'] },
 ]
+
+/** The Ads tab's own breakdowns: tap one to narrow the page, the orders table included. */
+const AD_GROUPS: typeof GROUPS = [{ id: 'ads', label: 'Ads', dims: ['ad', 'entry', 'goal'] }]
 
 interface View {
   range: RangeKey
@@ -292,6 +296,12 @@ export function AnalyticsPage() {
                       </div>
                     )}
                     {t.id === 'time' && <TimeOnQuiz data={data} />}
+                    {t.id === 'ads' && (
+                      <div className="flex flex-col" style={{ gap: 'var(--space-8)' }}>
+                        <AdOrders data={data} />
+                        <Breakdowns segments={data.report.segments} onFilter={addFilter} active={filters} groups={AD_GROUPS} title="Visits by ad, way in and goal" />
+                      </div>
+                    )}
                     {t.id === 'people' && <Breakdowns segments={data.report.segments} onFilter={addFilter} active={filters} />}
                     {t.id === 'tests' && <TestsPanel data={data} />}
                   </div>
@@ -888,16 +898,126 @@ function partOf(r: Pick<SegmentRow, 'visits' | 'started' | 'finished' | 'purchas
 /** Below this many in a row's whole, its rate is said to be from few visits. */
 const FEW = 10
 
-function Breakdowns({ segments, onFilter, active }: { segments: Segment[]; onFilter: (f: string) => void; active: string[] }) {
+/**
+ * Orders and revenue by ad: what an ad is judged on, from our own orders
+ * (`lib/analytics/ad-orders`). Always the last 7 or 28 days, whatever period
+ * the page shows above.
+ */
+function AdOrders({ data }: { data: AnalyticsPayload }) {
+  const [days, setDays] = useState<'d7' | 'd28'>('d7')
+  const report = data.adOrders
+  if (!report) {
+    return (
+      <Section title="Orders by ad">
+        <Note tone="attention">Orders by ad couldn’t be counted just now. Recount to try again.</Note>
+      </Section>
+    )
+  }
+  const rows = report.rows.filter((r) => r[days].plans + r[days].oneOffs > 0)
+  const t = report.total[days]
+  const head = ['Ad', 'Plans', 'Plan revenue', 'One-offs', 'One-off revenue', 'Total']
+  const cell = { padding: 'var(--space-2)', textAlign: 'right' as const, borderBottom: '1px solid var(--edge)', whiteSpace: 'nowrap' as const }
+  return (
+    <Section
+      title="Orders by ad"
+      aside={
+        <Segmented
+          label="Days"
+          columns={2}
+          value={days}
+          onChange={(v) => setDays(v as 'd7' | 'd28')}
+          options={[
+            { value: 'd7', label: 'Last 7 days' },
+            { value: 'd28', label: 'Last 28 days' },
+          ]}
+        />
+      }
+    >
+      <p style={{ ...meta, marginBottom: 'var(--space-3)' }}>
+        From our own orders, not Meta’s figures. The ad is the link’s <code>utm_content</code>. A plan counts once, on its first box, at what
+        that month billed.
+      </p>
+      {report.ignoredFilters.length > 0 && (
+        <Note tone="info">
+          Orders can only be narrowed by ad, way in and goal, so this table ignores: {report.ignoredFilters.join(', ')}.
+        </Note>
+      )}
+      {rows.length === 0 ? (
+        <EmptyState icon="activity" title="No orders in these days">
+          Orders from an ad link show here as they come in.
+        </EmptyState>
+      ) : (
+        <Card padding="tight">
+          <div className="overflow-x-auto">
+            <table className="w-full" data-ad-orders={days} style={{ fontSize: 'var(--text-body-sm)', color: 'var(--ink-1)', borderCollapse: 'collapse', ...nums }}>
+              <thead>
+                <tr>
+                  {head.map((h, i) => (
+                    <th key={h} scope="col" style={{ ...cell, textAlign: i === 0 ? 'left' : 'right', color: 'var(--ink-3)', fontSize: 'var(--text-meta)', fontWeight: 'var(--weight-strong)' }}>
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => {
+                  const c = r[days]
+                  return (
+                    <tr key={r.ad ?? '(none)'}>
+                      <th scope="row" style={{ ...cell, textAlign: 'left', fontWeight: 'var(--weight-strong)', whiteSpace: 'normal', color: r.ad ? 'var(--ink-1)' : 'var(--ink-2)' }}>
+                        {r.ad ?? 'No ad'}
+                      </th>
+                      <td style={cell}>{count(c.plans)}</td>
+                      <td style={cell}>{money(c.planPence)}</td>
+                      <td style={cell}>{count(c.oneOffs)}</td>
+                      <td style={cell}>{money(c.oneOffPence)}</td>
+                      <td style={{ ...cell, fontWeight: 'var(--weight-strong)' }}>{money(c.planPence + c.oneOffPence)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" style={{ ...cell, textAlign: 'left', borderBottom: 'none' }}>All orders</th>
+                  <td style={{ ...cell, borderBottom: 'none' }}>{count(t.plans)}</td>
+                  <td style={{ ...cell, borderBottom: 'none' }}>{money(t.planPence)}</td>
+                  <td style={{ ...cell, borderBottom: 'none' }}>{count(t.oneOffs)}</td>
+                  <td style={{ ...cell, borderBottom: 'none' }}>{money(t.oneOffPence)}</td>
+                  <td style={{ ...cell, borderBottom: 'none', fontWeight: 'var(--weight-strong)' }}>{money(t.planPence + t.oneOffPence)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </Card>
+      )}
+    </Section>
+  )
+}
+
+function Breakdowns({
+  segments,
+  onFilter,
+  active,
+  groups = GROUPS,
+  title = 'Who, on what, from where',
+}: {
+  segments: Segment[]
+  onFilter: (f: string) => void
+  active: string[]
+  groups?: typeof GROUPS
+  title?: string
+}) {
   const byKey = useMemo(() => new Map(segments.map((s) => [s.key, s])), [segments])
-  const [group, setGroup] = useState(GROUPS[0].id)
+  const [group, setGroup] = useState(groups[0].id)
   const [measure, setMeasure] = useState<Measure>('share')
-  const g = GROUPS.find((x) => x.id === group) ?? GROUPS[0]
+  const g = groups.find((x) => x.id === group) ?? groups[0]
 
   return (
-    <Section title="Who, on what, from where">
+    <Section title={title}>
       <div className="flex flex-col" style={{ gap: 'var(--space-3)' }}>
-        <Segmented label="Break down by" columns={4} value={g.id} onChange={setGroup} options={GROUPS.map((x) => ({ value: x.id, label: x.label }))} />
+        {groups.length > 1 && (
+          <Segmented label="Break down by" columns={4} value={g.id} onChange={setGroup} options={groups.map((x) => ({ value: x.id, label: x.label }))} />
+        )}
         {g.id !== 'when' && (
           <Segmented label="Measure" columns={4} value={measure} onChange={setMeasure} options={MEASURES.map(({ value, label }) => ({ value, label }))} />
         )}

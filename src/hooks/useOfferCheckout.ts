@@ -6,6 +6,7 @@ import { LAST_CHANCE_SOURCE } from '@/lib/last-chance/source'
 import type { PublicOfferQuote } from '@/lib/last-chance/economics'
 import { useQuizStore } from '@/lib/store'
 import { orderSafetyFor } from '@/lib/consult/exclusions'
+import { getAttribution } from '@/lib/analytics/events'
 
 /**
  * Buying the last-chance offer: one product, straight to payment.
@@ -88,6 +89,7 @@ export function useOfferCheckout() {
           },
           // A consult stack's exclusions travel with the order (`orderSafetyFor`).
           safety: orderSafetyFor(useQuizStore.getState().answers),
+          attribution: getAttribution(useQuizStore.getState().answers.primaryGoal ?? null),
         }),
       })
       const data: {

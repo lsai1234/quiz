@@ -367,6 +367,8 @@ const HUB_LINE = 'hub'
 export interface CreateHubPlanSessionOptions {
   /** The hub's monthly price, in major units. */
   monthly: number
+  /** Which ad it came from, as flat metadata (`attributionMetadata`). */
+  attribution?: Record<string, string>
   /** The member's user id, echoed back on the webhook. */
   clientReferenceId: string
   customerId?: string | null
@@ -391,7 +393,8 @@ export interface CreateHubPlanSessionOptions {
 export async function createHubPlanSession(opts: CreateHubPlanSessionOptions): Promise<{ id: string; url: string | null }> {
   const stripe = getStripeClient()
   const currency = (opts.currency ?? DEFAULT_CURRENCY).toLowerCase()
-  const metadata = { userId: opts.clientReferenceId, plan: HUB_PLAN_TAG }
+  // The ad's tags first, so they can never overwrite the two keys routing reads.
+  const metadata = { ...(opts.attribution ?? {}), userId: opts.clientReferenceId, plan: HUB_PLAN_TAG }
   const trialEnd = opts.firstChargeAt && Number.isFinite(Date.parse(opts.firstChargeAt)) ? Math.floor(Date.parse(opts.firstChargeAt) / 1000) : null
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',

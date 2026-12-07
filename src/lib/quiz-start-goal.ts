@@ -1,35 +1,48 @@
-import { GOALS_DATA } from '@/lib/quiz-goals'
+import { goalSetupFor } from '@/lib/goals/setup'
 import type { Goal } from '@/lib/types'
 
 /**
- * A goal the quiz opens with already ticked, from a link such as
- * `/quiz?goal=muscle`. The shop's quiz banner ends on the quiz's own first
- * question; tapping one of its goals is the first answer, so the quiz should
- * not ask it again from nothing.
+ * A goal the quiz opens with already ticked, from a goal's own screen
+ * (`/quiz?goal=muscle`, `components/entry/GoalLanding`). Starting from that
+ * screen is the first answer, so the quiz skips "What's the main goal?",
+ * starts on the goal's track, and shows the goal as a ticked chip with "Add
+ * another goal" on its first question.
  *
- * Only the training goals are accepted (they are the ones the banner offers,
- * and they belong to the performance track, which the quiz is then started
- * on). Anything else is ignored and the quiz starts as normal.
+ * Every goal in `lib/goals/setup.ts` is accepted, by its public slug or the
+ * quiz's own id. Anything else opens the chooser, with no error.
  *
- * The goal is read once on arrival (`ScrollExperience`) and the parameter is
- * taken off the address, so a refresh does not start the quiz over again.
- * Quiz v1 reads it from the store's answers; quiz v2 builds its interview on
- * first mount and reads it from here (`pendingStartGoal`), so the founder's
- * budget for the track still seeds that interview as usual.
+ * The parameter is taken off the address once the quiz starts, so a refresh
+ * does not start it over again. Quiz v1 reads the goal from the store's
+ * answers; quiz v2 builds its interview on first mount and reads it from here
+ * (`pendingStartGoal`), so the founder's budget for the track still seeds that
+ * interview as usual.
  */
 export const START_GOAL_PARAM = 'goal'
 
-const TRAINING_GOALS = new Set<string>(GOALS_DATA.map((g) => g.id))
-
-/** The goal a query string asks for, or null when it asks for none we know. */
+/** The goal a query string asks for (as the quiz's own id), or null when it asks for none we know. */
 export function startGoalFrom(search: string): Goal | null {
-  const raw = new URLSearchParams(search).get(START_GOAL_PARAM)
-  return raw && TRAINING_GOALS.has(raw) ? (raw as Goal) : null
+  return goalSetupFor(new URLSearchParams(search).get(START_GOAL_PARAM))?.goal ?? null
 }
 
-/** The link that opens the quiz with `goal` ticked. */
+/** The link to a goal's own screen, by its public slug. */
 export function startGoalHref(goal: Goal): string {
-  return `/quiz?${START_GOAL_PARAM}=${encodeURIComponent(goal)}`
+  const slug = goalSetupFor(goal)?.slug ?? goal
+  return `/quiz?${START_GOAL_PARAM}=${encodeURIComponent(slug)}`
+}
+
+let chip: Goal | null = null
+
+/**
+ * The quiz was started from a goal's screen: its first question shows the
+ * goal as a ticked chip, and the question count leaves the goal question out.
+ * In memory only, for this visit; cleared once they open the goals.
+ */
+export function setGoalChip(goal: Goal | null): void {
+  chip = goal
+}
+
+export function goalChip(): Goal | null {
+  return chip
 }
 
 let pending: Goal | null = null

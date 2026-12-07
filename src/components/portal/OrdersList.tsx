@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Badge, Card, Input, Select } from '@/components/system'
 import { displayStatus, neverPaid } from '@/lib/orders/unpaid'
+import { ENTRY_ROUTES, ENTRY_ROUTE_LABELS, type Attribution } from '@/lib/attribution'
+import { GOAL_SETUP, goalLabelOf, goalSetupFor } from '@/lib/goals/setup'
 
 
 interface OrderRow {
@@ -19,6 +21,7 @@ interface OrderRow {
   supplierStatus: string | null
   events: { at: string; type: string; detail?: string }[]
   createdAt: string
+  attribution?: Attribution | null
 }
 
 export const STATUS_COLOR: Record<string, string> = {
@@ -81,6 +84,11 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 const STATUSES = ['all', 'pending_payment', 'paid', 'submitted_to_supplier', 'shipped', 'delivered', 'cancelled', 'refunded', 'failed']
+function goalLabel(slug: string): string {
+  const setup = goalSetupFor(slug)
+  return setup ? goalLabelOf(setup) : slug
+}
+
 /** `one-off` is a view, not a channel: shop + quiz, i.e. everything not a renewal. */
 const CHANNELS = ['all', 'one-off', 'shop', 'quiz', 'subscription']
 
@@ -89,6 +97,10 @@ export function OrdersList({ defaultChannel = 'all' }: { defaultChannel?: string
   const [status, setStatus] = useState('all')
   const [channel, setChannel] = useState(defaultChannel)
   const [query, setQuery] = useState('')
+  // Which ad, way in and goal an order came from (`Order.attribution`).
+  const [ad, setAd] = useState('all')
+  const [route, setRoute] = useState('all')
+  const [goal, setGoal] = useState('all')
 
   useEffect(() => {
     const p = new URLSearchParams()
@@ -106,8 +118,17 @@ export function OrdersList({ defaultChannel = 'all' }: { defaultChannel?: string
     const q = query.trim().toLowerCase()
     return (orders ?? [])
       .filter((o) => channel !== 'one-off' || o.channel !== 'subscription')
-      .filter((o) => !q || `${o.id} ${o.reference ?? ''} ${o.email ?? ''}`.toLowerCase().includes(q))
-  }, [orders, query, channel])
+      .filter((o) => !q || `${o.id} ${o.reference ?? ''} ${o.email ?? ''} ${o.attribution?.utm_content ?? ''}`.toLowerCase().includes(q))
+      .filter((o) => ad === 'all' || (ad === 'none' ? !o.attribution?.utm_content : o.attribution?.utm_content === ad))
+      .filter((o) => route === 'all' || (o.attribution?.route ?? 'direct') === route)
+      .filter((o) => goal === 'all' || o.attribution?.goal === goal)
+  }, [orders, query, channel, ad, route, goal])
+
+  // The ads these orders came from, for the filter: only names that exist.
+  const ads = useMemo(
+    () => [...new Set((orders ?? []).map((o) => o.attribution?.utm_content).filter((a): a is string => Boolean(a)))].sort(),
+    [orders],
+  )
 
   if (!orders) return <p className="text-sm text-[var(--ink-3)]">Loading orders…</p>
 
@@ -128,6 +149,19 @@ export function OrdersList({ defaultChannel = 'all' }: { defaultChannel?: string
         </Select>
         <Select label="Channel" compact value={channel} onChange={(e) => setChannel(e.target.value)}>
           {CHANNELS.map((c) => <option key={c} value={c}>{c === 'all' ? 'All channels' : c === 'one-off' ? 'One-off (shop + quiz)' : c}</option>)}
+        </Select>
+        <Select label="Ad" compact value={ad} onChange={(e) => setAd(e.target.value)}>
+          <option value="all">All ads</option>
+          <option value="none">No ad</option>
+          {ads.map((a) => <option key={a} value={a}>{a}</option>)}
+        </Select>
+        <Select label="Way in" compact value={route} onChange={(e) => setRoute(e.target.value)}>
+          <option value="all">Every way in</option>
+          {ENTRY_ROUTES.map((r) => <option key={r} value={r}>{ENTRY_ROUTE_LABELS[r]}</option>)}
+        </Select>
+        <Select label="Goal" compact value={goal} onChange={(e) => setGoal(e.target.value)}>
+          <option value="all">Every goal</option>
+          {GOAL_SETUP.map((g) => <option key={g.slug} value={g.slug}>{goalLabelOf(g)}</option>)}
         </Select>
       </div>
 
@@ -155,6 +189,13 @@ export function OrdersList({ defaultChannel = 'all' }: { defaultChannel?: string
                   <p className="truncate" style={{ fontSize: 'var(--text-meta)', color: 'var(--ink-3)' }}>
                     {o.email ?? 'guest'} · {formatStamp(o.createdAt)}
                   </p>
+                  {o.attribution?.utm_content && (
+                    <p className="truncate" style={{ fontSize: 'var(--text-meta)', color: 'var(--ink-2)' }}>
+                      Ad: {o.attribution.utm_content}
+                      {o.attribution.route ? ` · ${ENTRY_ROUTE_LABELS[o.attribution.route]}` : ''}
+                      {o.attribution.goal ? ` · ${goalLabel(o.attribution.goal)}` : ''}
+                    </p>
+                  )}
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
                   <span style={{ fontSize: 'var(--text-body-sm)', fontWeight: 'var(--weight-strong)', fontVariantNumeric: 'tabular-nums', color: 'var(--ink-1)' }}>

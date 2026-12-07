@@ -22,6 +22,9 @@
  * "iOS", "Instagram app", "GB" — that thousands of visitors share.
  */
 
+import { joinCampaign, keepsGoalParam } from '@/lib/attribution'
+import { goalSetupFor } from '@/lib/goals/setup'
+
 /** What the browser reports about how this visit began. Every field optional: old clients send none. */
 export interface VisitContext {
   /** Referring site's hostname, when it was not us. Never the path or query. */
@@ -31,6 +34,17 @@ export interface VisitContext {
   utm_source?: string
   utm_medium?: string
   utm_campaign?: string
+  /** The ad's name (`{{ad.name}}` on Meta's links): what ads are judged on. */
+  utm_content?: string
+  utm_term?: string
+  /**
+   * Which of the two quizzes this visit started first, once it started one.
+   * Kept in the browser for the order's attribution (`entryRouteFor`); the
+   * server reads the same fact from the start events and ignores this.
+   */
+  door?: 'quiz' | 'consult'
+  /** A goal the visit picked before any quiz asked (the chooser's chips), as its public slug. */
+  goal?: string
   /** An ad platform's click id was on the landing URL — which platform, not the id. */
   click?: 'meta' | 'google' | 'tiktok'
   /** A partner's `?ref=` code, which is already public (it is printed on their posts). */
@@ -60,11 +74,17 @@ export function buildVisitContext(input: { href: string; referrer: string; maxTo
   }
 
   if (url) {
-    ctx.land = clip(url.pathname, 120)
     const q = url.searchParams
+    // A goal's own screen keeps its goal on the landing record
+    // (`/quiz?goal=muscle`), so the funnel can tell one goal's ad from
+    // another's without a column of its own. Nothing else from the query is kept.
+    const goal = keepsGoalParam(url.pathname) ? goalSetupFor(q.get('goal'))?.slug : undefined
+    ctx.land = clip(goal ? `${url.pathname}?goal=${goal}` : url.pathname, 120)
     ctx.utm_source = clip(q.get('utm_source'))?.toLowerCase()
     ctx.utm_medium = clip(q.get('utm_medium'))?.toLowerCase()
     ctx.utm_campaign = clip(q.get('utm_campaign'))
+    ctx.utm_content = clip(q.get('utm_content'), 100)
+    ctx.utm_term = clip(q.get('utm_term'))
     if (q.has('fbclid')) ctx.click = 'meta'
     else if (q.has('gclid') || q.has('gbraid') || q.has('wbraid')) ctx.click = 'google'
     else if (q.has('ttclid')) ctx.click = 'tiktok'
@@ -102,6 +122,10 @@ export function sanitiseVisitContext(raw: unknown): VisitContext {
     utm_source: str('utm_source')?.toLowerCase(),
     utm_medium: str('utm_medium')?.toLowerCase(),
     utm_campaign: str('utm_campaign'),
+    utm_content: str('utm_content', 100),
+    utm_term: str('utm_term'),
+    door: r.door === 'quiz' || r.door === 'consult' ? r.door : undefined,
+    goal: goalSetupFor(str('goal', 40))?.slug,
     click: r.click === 'meta' || r.click === 'google' || r.click === 'tiktok' ? r.click : undefined,
     partner: typeof r.partner === 'string' && /^[A-Za-z0-9_-]{2,40}$/.test(r.partner) ? r.partner.toUpperCase() : undefined,
     touch: typeof r.touch === 'number' && Number.isFinite(r.touch) ? Math.max(0, Math.min(20, Math.round(r.touch))) : undefined,
@@ -218,7 +242,7 @@ export interface Source {
   /** The platform or site: "Instagram", "Google", "Direct". */
   source: string
   channel: Channel
-  /** `utm_campaign`, or the partner code. */
+  /** `utm_campaign` (with the ad's `utm_content` after ` › ` when there is one), or the partner code. */
   campaign: string | null
 }
 
@@ -291,7 +315,8 @@ export function classifySource(ctx: VisitContext, browser: string | null): Sourc
     const channel: Channel = PAID_MEDIUM.test(medium) || ctx.click === 'google' || ctx.click === 'tiktok'
       ? 'Paid'
       : /e-?mail/.test(medium) ? 'Email' : channelOf(platform)
-    return { source: platform, channel, campaign: ctx.utm_campaign ?? null }
+    // The ad rides with its campaign (`New year › C4 Pick your goal`): see `joinCampaign`.
+    return { source: platform, channel, campaign: joinCampaign(ctx.utm_campaign, ctx.utm_content) }
   }
 
   if (ctx.click === 'google') return { source: 'Google', channel: 'Paid', campaign: null }

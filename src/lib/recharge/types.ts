@@ -1,3 +1,4 @@
+import type { Attribution } from '@/lib/attribution'
 import type { GuideSeed } from '@/lib/guide/build'
 import type { SwapGroup, StackSlot, DietaryTag, SafetyFlag } from '@/lib/catalogue/types'
 import type { Usage } from '@/lib/stack-blueprint/pricing'
@@ -316,6 +317,11 @@ export interface MemberSubscription {
   partnerCode?: string | null
   /** What the partner's code took off the first month, 0–1. */
   partnerDiscountPct?: number | null
+  /**
+   * Which ad the plan came from, the way in and the goal (`lib/attribution`),
+   * from the checkout request. Copied onto the plan's first box only.
+   */
+  attribution?: Attribution | null
   /**
    * Amount actually billed for the first month, after `introDiscountRate` AND
    * any partner code.

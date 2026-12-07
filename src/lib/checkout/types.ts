@@ -47,4 +47,6 @@ export interface CheckoutPayload {
    * `shop`, decided on the server. A label only; nothing is priced from it.
    */
   source?: 'answers' | 'bundle' | null
+  /** Which ad, which way in, which goal (`lib/attribution`). Checked server-side. */
+  attribution?: unknown
 }

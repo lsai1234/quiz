@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
-import { track } from '@/lib/analytics/events'
+import { captureVisit, track } from '@/lib/analytics/events'
 
 /**
  * Areas that are not the storefront, and whose views would only blur it: the
@@ -31,6 +31,13 @@ export function isTrackedPath(pathname: string): boolean {
 export function PageViews() {
   const pathname = usePathname()
   const last = useRef<string | null>(null)
+
+  // How the visit began, read on the page it landed on (campaign tags, a goal
+  // link), before anything tidies the address. Runs before the page's own
+  // effects: this sits ahead of the page in the layout.
+  useEffect(() => {
+    captureVisit()
+  }, [])
 
   useEffect(() => {
     if (!pathname || pathname === last.current) return

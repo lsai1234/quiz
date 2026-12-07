@@ -29,8 +29,10 @@ export async function POST(req: Request) {
   if (testRefusal) return NextResponse.json({ error: testRefusal, code: 'test-view' }, { status: 403 })
   const { startHubPlan, HubPlanRefused } = await import('@/lib/hub-plan/server')
   const origin = process.env.APP_URL || req.headers.get('origin') || new URL(req.url).origin
+  const body = (await req.json().catch(() => null)) as { attribution?: unknown } | null
+  const { sanitiseAttribution } = await import('@/lib/attribution')
   try {
-    return NextResponse.json({ ok: true, ...(await startHubPlan(user, origin)) })
+    return NextResponse.json({ ok: true, ...(await startHubPlan(user, origin, new Date(), sanitiseAttribution(body?.attribution))) })
   } catch (err) {
     if (err instanceof HubPlanRefused) return NextResponse.json({ error: err.code, code: err.code }, { status: err.code === 'off' ? 404 : 409 })
     console.error(`[hub/plan] join failed for ${user.id}:`, err)

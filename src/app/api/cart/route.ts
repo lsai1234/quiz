@@ -1,3 +1,4 @@
+import { attributionMetadata, sanitiseAttribution } from '@/lib/attribution'
 import { getOrder } from '@/lib/orders/repo'
 import { normaliseGuideSeed } from '@/lib/guide/build'
 import { NextResponse } from 'next/server'
@@ -205,6 +206,7 @@ export async function POST(req: Request) {
     bonus?: unknown
     constraints?: unknown
     guide?: unknown
+    attribution?: unknown
   }
   try {
     body = await req.json()
@@ -288,6 +290,9 @@ export async function POST(req: Request) {
   // The stack guide's seed (their day, goals, first name), checked; the guide
   // itself is made when the order is paid (`lib/guide/issue`).
   const guideSeed = normaliseGuideSeed(body.guide)
+  // Which ad, which way in, which goal: checked here, saved on the order and
+  // passed to Stripe (`lib/attribution`). Never decides a price.
+  const attribution = sanitiseAttribution(body.attribution)
   // A signed-in buyer's circuit-check consent gets its own record, the same
   // `health-data` row a subscription writes (finalize.ts). A guest has no
   // account to hang one on; their order keeps the consent next to the
@@ -902,6 +907,7 @@ export async function POST(req: Request) {
     try {
       order = await createOrderFromCheckout({
         guideSeed,
+        attribution,
         channel,
         lines: orderLines,
         userId: user?.id ?? null,
@@ -948,6 +954,7 @@ export async function POST(req: Request) {
     try {
       await createOrderFromCheckout({
         guideSeed,
+        attribution,
         id: orderId,
         status: 'pending_payment',
         channel,
@@ -996,7 +1003,7 @@ export async function POST(req: Request) {
         // verifies it server-side. Arrival here proves nothing on its own.
         successUrl: `${origin}/order/confirmation?session_id={CHECKOUT_SESSION_ID}`,
         cancelUrl: `${origin}/shop?checkout=cancelled`,
-        metadata: { orderId, channel },
+        metadata: { orderId, channel, ...attributionMetadata(attribution) },
         shippingOptions: options,
       })
       if (!url) {
@@ -1021,6 +1028,7 @@ export async function POST(req: Request) {
   try {
     order = await createOrderFromCheckout({
         guideSeed,
+        attribution,
       channel,
       lines: orderLines,
       userId: user?.id ?? null,

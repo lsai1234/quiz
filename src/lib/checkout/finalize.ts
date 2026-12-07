@@ -14,6 +14,7 @@
  *
  * Server-only.
  */
+import { attributionMetadata, sanitiseAttribution } from '@/lib/attribution'
 import { normaliseGuideSeed } from '@/lib/guide/build'
 import type { CheckoutPayload } from './types'
 import type { MemberSubscription } from '@/lib/recharge/types'
@@ -469,6 +470,8 @@ export async function finalizeCheckout(
       // they came with the order, else the plan's own (checked), else our estimate.
       routine: (fromShop ? cleanRoutine(payload.subscription.routine) : routineFromAnswers(quizAnswers) ?? cleanRoutine(payload.subscription.routine)) ?? ESTIMATED_ROUTINE,
       partnerCode: redemption?.ok ? redemption.code.code : null,
+      // Which ad it came from: checked here, never taken as sent.
+      attribution: sanitiseAttribution(payload.attribution),
       // Snapshot the hard dietary/stimulant exclusions now, so a substitution
       // months from now is judged against what they told us at the point of sale
       // rather than whatever their answers happen to say later.
@@ -551,7 +554,9 @@ export async function finalizeCheckout(
       successUrl: `${base}/order/confirmation?session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: `${base}/myhub`,
       // A shop plan says so, for whoever reads the dashboard; routing reads `plan` only.
-      metadata: fromShop ? { userId, source: 'shop' } : { userId },
+      // The ad's tags ride on the session and the subscription too, so Stripe
+      // can answer "which ad?" without us.
+      metadata: { userId, ...(fromShop ? { source: 'shop' } : {}), ...attributionMetadata(subscription.attribution) },
       // Delivery on the monthly total, recurring with the box. The margin model
       // already assumes a plan under the free line collects postage like any
       // other order. ONE rate, as its own monthly line: Stripe has no shipping

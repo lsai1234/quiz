@@ -9,6 +9,7 @@ import type { CheckoutPayload } from '@/lib/checkout/types'
 import type { ConsentSubmission, ConsentVersions } from '@/lib/legal/consent'
 import { buildShopPlan } from '@/lib/checkout/shop-plan'
 import { track } from '@/lib/analytics/events'
+import { getAttribution } from '@/lib/analytics/events'
 
 export type ShopPlanCheckoutState =
   | { status: 'idle' }
@@ -45,7 +46,7 @@ export function useShopPlanCheckout() {
       const res = await fetch('/api/checkout/finalize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, attribution: getAttribution() }),
       })
       if (res.status === 401) {
         pending.current = payload

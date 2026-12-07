@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { track } from '@/lib/analytics/events'
 import type { PublicBox } from '@/lib/deals/box'
+import { getAttribution } from '@/lib/analytics/events'
 
 /**
  * Buying a member's top-up box: their own deals, straight to payment.
@@ -47,6 +48,7 @@ export function useMemberDealCheckout() {
         body: JSON.stringify({
           lines: box.lines.map((l) => ({ variantId: l.variantId, quantity: 1, attributes: [{ key: 'source', value: 'hub-deal' }, { key: 'product', value: l.title }] })),
           memberDeal: { expectedTotal: box.total },
+          attribution: getAttribution(),
         }),
       })
       const data: { checkoutUrl?: string; orderId?: string; error?: string; offerChanged?: boolean; box?: PublicBox } | null = await res.json().catch(() => null)

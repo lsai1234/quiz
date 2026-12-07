@@ -18,6 +18,8 @@
  * beacon was lost, and the funnel can only ever narrow — the shape a funnel has
  * to have for "where are people falling off?" to have an answer.
  */
+import { ENTRY_ROUTE_LABELS, entryRouteFor, landingGoalOf, splitCampaign } from '@/lib/attribution'
+import { goalLabelOf, goalSetupFor, goalSlugOf } from '@/lib/goals/setup'
 import type { SessionRow } from './sessions'
 
 export const TZ = 'Europe/London'
@@ -448,6 +450,9 @@ export const DIMENSIONS = {
   channel: { label: 'Channel', base: 'visits' },
   source: { label: 'Source', base: 'visits' },
   campaign: { label: 'Campaign or partner code', base: 'visits' },
+  ad: { label: 'Ad', base: 'visits' },
+  entry: { label: 'Way in', base: 'visits' },
+  goal: { label: 'Goal', base: 'visits' },
   country: { label: 'Country', base: 'visits' },
   landing_path: { label: 'First page', base: 'visits' },
   age_bracket: { label: 'Age', base: 'starters' },
@@ -478,7 +483,19 @@ export function valueOf(r: SessionRow, dim: DimensionKey): string | null {
   if (dim === 'arm') return r.door === 'consult' || !r.quiz_start_at ? null : r.arm ?? 'v1'
   // A visit whose source was recorded and carried no campaign has "none", which
   // is an answer; only a visit from before recording has no answer at all.
-  if (dim === 'campaign') return r.campaign ?? (r.source !== null ? NONE : null)
+  // The ad rides with its campaign on the row (`joinCampaign`); each reads its own half.
+  if (dim === 'campaign') {
+    if (r.campaign === null) return r.source !== null ? NONE : null
+    return splitCampaign(r.campaign).campaign ?? NONE
+  }
+  if (dim === 'ad') {
+    const ad = splitCampaign(r.campaign).ad
+    return ad ?? (r.source !== null ? NONE : null)
+  }
+  // Worked out from the first page and the first quiz started, as on the order.
+  if (dim === 'entry') return r.landing_path === null && r.source === null ? null : entryRouteFor(r.landing_path, r.door)
+  // The goal a goal link carried, else the one they made their main goal in the quiz.
+  if (dim === 'goal') return landingGoalOf(r.landing_path) ?? goalSlugOf(r.primary_goal)
   // Every shared card has its own link; together they are one way in.
   if (dim === 'landing_path' && r.landing_path?.startsWith('/s/')) return '/s/*'
   return r[dim] ?? null
@@ -498,7 +515,8 @@ const LABELS: Partial<Record<DimensionKey, Record<string, string>>> = {
   gender: { male: 'Male', female: 'Female', nonbinary: 'Non-binary', 'not-specified': 'Prefer not to say', unspecified: 'Skipped' },
   track: { performance: 'Performance', wellbeing: 'Wellbeing' },
   arm: { v1: 'Original quiz', v2: 'Adaptive quiz' },
-  door: { quiz: 'Quiz', consult: 'Amp Consult' },
+  door: { quiz: 'Quick quiz', consult: 'Amp Consult' },
+  entry: ENTRY_ROUTE_LABELS,
   landing_path: { '/': 'Home page (the shop)', '/quiz': 'The quiz', '/s/*': 'A shared stack card', '/shop': 'Shop' },
   weekday: Object.fromEntries(WEEKDAYS.map((d, i) => [String(i), d])),
   hour: Object.fromEntries(Array.from({ length: 24 }, (_, h) => [String(h), `${pad(h)}:00`])),
@@ -519,11 +537,15 @@ const humanise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/
 export function labelOf(dim: DimensionKey, value: string | null): string {
   if (value === null) return 'Not recorded'
   if (value === OTHER) return 'Everything else'
-  if (value === NONE) return 'No campaign or code'
+  if (value === NONE) return dim === 'ad' ? 'No ad' : 'No campaign or code'
   const fixed = LABELS[dim]?.[value]
   if (fixed) return fixed
   if (dim === 'country') return countryName(value)
   if (dim === 'primary_goal') return humanise(value)
+  if (dim === 'goal') {
+    const setup = goalSetupFor(value)
+    return setup ? goalLabelOf(setup) : humanise(value)
+  }
   return value
 }
 

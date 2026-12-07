@@ -1,5 +1,6 @@
 "use client";
 
+import { getAttribution } from '@/lib/analytics/events'
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
@@ -70,7 +71,11 @@ export function JoinPage() {
   async function join() {
     setJoining(true);
     setFailed(false);
-    const res = await fetch("/api/hub/plan", { method: "POST" }).catch(
+    const res = await fetch("/api/hub/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ attribution: getAttribution() }),
+    }).catch(
       () => null,
     );
     const data = res

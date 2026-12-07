@@ -352,3 +352,17 @@ export async function updateOrder(id: string, mutate: (o: Order) => void): Promi
   await saveOrder(order)
   return order
 }
+
+/**
+ * Orders raised since `sinceIso` that count as sales: paid or further along,
+ * not refunded, not cancelled. For the Founders Hub's orders-by-ad table.
+ * Newest first, capped.
+ */
+export async function listSalesSince(sinceIso: string, limit = 5000): Promise<Order[]> {
+  const db = await getEngine()
+  const rows = await db.all<Row>(
+    `SELECT data FROM orders WHERE created_at >= ? AND status NOT IN ('pending_payment', 'cancelled', 'failed', 'refunded') ORDER BY created_at DESC LIMIT ${Math.max(1, Math.min(limit, 20000))}`,
+    [sinceIso],
+  )
+  return rows.map((r) => parse(r)).filter((o): o is Order => o !== null)
+}

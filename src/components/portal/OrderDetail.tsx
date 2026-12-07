@@ -1,5 +1,6 @@
 'use client'
 
+import { ENTRY_ROUTE_LABELS, type Attribution } from '@/lib/attribution'
 import { useCallback, useEffect, useState } from 'react'
 import { DangerZone, type DeletionCheck } from './DangerZone'
 import Link from 'next/link'
@@ -59,6 +60,7 @@ interface Order {
   trackingNumber: string | null
   shippingAddress: ShippingAddress | null
   partnerCode?: string | null
+  attribution?: Attribution | null
   partnerDiscountPct?: number | null
   events: OrderEvent[]
   createdAt: string
@@ -355,6 +357,23 @@ export function OrderDetail({ id }: { id: string }) {
               )}
             </div>
           ))}
+          {order.attribution && (
+            <div className="p-3" data-order-attribution>
+              <span className="text-xs text-[var(--ink-3)]">
+                {order.attribution.utm_content ? (
+                  <>
+                    From the ad <span className="font-bold" style={{ color: 'var(--ink-1)' }}>{order.attribution.utm_content}</span>
+                  </>
+                ) : (
+                  'No ad'
+                )}
+                {order.attribution.utm_campaign ? ` · campaign ${order.attribution.utm_campaign}` : ''}
+                {order.attribution.utm_source ? ` · ${order.attribution.utm_source}${order.attribution.utm_medium ? ` / ${order.attribution.utm_medium}` : ''}` : ''}
+                {order.attribution.route ? ` · way in: ${ENTRY_ROUTE_LABELS[order.attribution.route]}` : ''}
+                {order.attribution.goal ? ` · goal: ${order.attribution.goal}` : ''}
+              </span>
+            </div>
+          )}
           {order.partnerCode && (
             <div className="p-3 flex items-center justify-between">
               <span className="text-xs text-[var(--ink-3)]">

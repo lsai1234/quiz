@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Button, Card, Note } from '@/components/system'
 import { REORDER_COPY } from '@/lib/checkin/reorder-copy'
 import { formatGBP } from '@/lib/stack-blueprint/pricing'
+import { getAttribution } from '@/lib/analytics/events'
 
 /**
  * Reorder a one-off box, as it was or without what they've stopped (Option 2).
@@ -32,6 +33,7 @@ export function ReorderBox({ lines, without, seed }: { lines: ReorderLine[]; wit
         body: JSON.stringify({
           lines: lines.map((l) => ({ variantId: l.variantId, quantity: 1, attributes: [{ key: 'source', value: 'quiz-reorder' }] })),
           guide: seed,
+          attribution: getAttribution(),
         }),
       })
       const data: { checkoutUrl?: string; orderId?: string; error?: string } | null = await res.json().catch(() => null)

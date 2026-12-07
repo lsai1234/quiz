@@ -15,6 +15,8 @@ import { getQuizArm } from '@/lib/experiments/client'
 import { testViewOpen } from '@/lib/samples/domain'
 import { forwardToPixel } from './meta-pixel'
 import { buildVisitContext, type VisitContext } from './visit'
+import { entryRouteFor, landingGoalOf, sanitiseAttribution, type Attribution } from '@/lib/attribution'
+import { goalSlugOf } from '@/lib/goals/setup'
 
 export const SHOP_EVENTS = [
   'shop_view',
@@ -306,16 +308,98 @@ export function getVisitContext(): VisitContext {
     /* unavailable or unreadable — rebuild it */
   }
   visitContext = buildVisitContext({
-    href: window.location.href,
+    // The address the visit landed on, not wherever it is now: a goal link
+    // tidies `?goal=` off the address as soon as it is read, and the campaign
+    // tags must not go with it.
+    href: LANDING_HREF || window.location.href,
     referrer: document.referrer,
     maxTouchPoints: navigator.maxTouchPoints,
   })
+  saveVisitContext()
+  return visitContext
+}
+
+function saveVisitContext(): void {
   try {
     window.sessionStorage.setItem(CONTEXT_KEY, JSON.stringify(visitContext))
   } catch {
     /* the in-memory copy still describes this page-load */
   }
-  return visitContext
+}
+
+/**
+ * The address the page was opened on, read when this module first loads —
+ * before any component has had the chance to tidy the address bar.
+ */
+const LANDING_HREF = typeof window !== 'undefined' ? window.location.href : ''
+
+/**
+ * Read how this visit began, now. Called from the root layout on every page
+ * load, so the campaign tags are captured on the landing page itself and not
+ * left to whichever event happens to fire first. Nothing is kept for a visitor
+ * who has said no (Do Not Track, Global Privacy Control, or the switch on the
+ * privacy page), or in a founder's test view.
+ */
+export function captureVisit(): void {
+  if (typeof window === 'undefined') return
+  try {
+    if (privacyOptedOut() || testViewOpen()) return
+    getVisitContext()
+  } catch {
+    /* analytics must never break the app */
+  }
+}
+
+/**
+ * Note the first quiz this visit started, and a goal picked before either
+ * asked. First one wins: these say how the visit came in, not what it did last.
+ */
+export function noteEntry(entry: { door?: 'quiz' | 'consult'; goal?: string | null }): void {
+  if (typeof window === 'undefined') return
+  try {
+    if (privacyOptedOut() || testViewOpen()) return
+    const ctx = getVisitContext()
+    let changed = false
+    if (entry.door && !ctx.door) {
+      ctx.door = entry.door
+      changed = true
+    }
+    const goal = goalSlugOf(entry.goal ?? null)
+    if (goal && !ctx.goal && !landingGoalOf(ctx.land)) {
+      ctx.goal = goal
+      changed = true
+    }
+    if (changed) saveVisitContext()
+  } catch {
+    /* analytics must never break the app */
+  }
+}
+
+/**
+ * Which ad, which way in and which goal: sent with every checkout request and
+ * saved on the order (`lib/attribution`). Null for a visitor who has said no,
+ * and in a founder's test view.
+ *
+ * @param goal the goal the stack being bought was built for, used only when
+ *             the visit did not arrive with one.
+ */
+export function getAttribution(goal?: string | null): Attribution | null {
+  if (typeof window === 'undefined') return null
+  try {
+    if (privacyOptedOut() || testViewOpen()) return null
+    const ctx = getVisitContext()
+    return sanitiseAttribution({
+      utm_source: ctx.utm_source,
+      utm_medium: ctx.utm_medium,
+      utm_campaign: ctx.utm_campaign,
+      utm_content: ctx.utm_content,
+      utm_term: ctx.utm_term,
+      route: entryRouteFor(ctx.land, ctx.door),
+      goal: landingGoalOf(ctx.land) ?? ctx.goal ?? goalSlugOf(goal ?? null),
+    })
+  } catch {
+    return null
+  }
 }
 
 /** Where an explicit "no thanks" from the storage notice is remembered. */
@@ -389,6 +473,9 @@ export function track(event: AnalyticsEvent, props: EventProps = {}): void {
       forwardToPixel(event, props)
       return
     }
+    // The first quiz a visit starts is part of how it came in (`entryRouteFor`).
+    if (event === 'quiz_start') noteEntry({ door: 'quiz' })
+    else if (event === 'consult_start') noteEntry({ door: 'consult' })
     const body = JSON.stringify({
       event,
       props: { arm: getQuizArm(), ...props },

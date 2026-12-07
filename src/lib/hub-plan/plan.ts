@@ -19,6 +19,7 @@
  * Stack orders on their own never start a subscription: the 90 days they bring
  * end by themselves (`lib/hub/access.ts`).
  */
+import type { Attribution } from '@/lib/attribution'
 
 export type HubPlanStatus = 'pending' | 'active' | 'cancelling' | 'cancelled'
 
@@ -47,6 +48,8 @@ export interface HubPlan {
   cancelledAt: string | null
   /** A payment failed and Stripe is retrying it. */
   pastDue?: boolean
+  /** Which ad it came from, the way in and the goal (`lib/attribution`). */
+  attribution?: Attribution | null
   updatedAt: string
 }
 

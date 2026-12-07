@@ -10,6 +10,9 @@ import { ChargeRail } from '@/components/quiz/ChargeRail'
 import { QuizIcon } from '@/components/quiz/QuizIcon'
 import { AnswerOption, CheckMark } from '@/components/quiz/AnswerOption'
 import { GOALS_DATA, WELLBEING_DATA, GOAL_LABELS } from '@/lib/quiz-goals'
+import { goalChip, setGoalChip } from '@/lib/quiz-start-goal'
+import { goalSetupFor } from '@/lib/goals/setup'
+import { pickWellbeingQuestions } from '@/lib/quiz-followups'
 import { quizFactFor, type QuizFact } from '@/lib/quiz-sell'
 import { funnel } from '@/lib/analytics/quiz'
 import { HealthDataConsent, healthDataConsentRecord } from '@/components/legal/HealthDataConsent'
@@ -77,77 +80,6 @@ const VITAMIN_OPTIONS = [
   { id: 'zinc',         label: 'Zinc',             icon: 'diamond' },
   { id: 'other',        label: 'Other / unsure',   icon: 'sparkle' },
 ]
-
-// ─── Wellbeing follow-up question bank ────────────────────────────────────────
-
-interface WellbeingQuestion {
-  id: string
-  triggers: Goal[]
-  serves: Goal[]
-  question: string
-  hint: string
-  options: Array<{ id: string; label: string; sub?: string }>
-}
-
-const WELLBEING_QUESTIONS: WellbeingQuestion[] = [
-  {
-    id: 'sleepQuality',
-    triggers: ['sleep-better', 'less-stress'],
-    serves: ['sleep-better', 'less-stress', 'recovery'],
-    question: "How's your sleep at the moment?",
-    hint: 'Getting off and staying asleep need different things',
-    options: [
-      { id: 'switch-off', label: 'Hard to switch off at night' },
-      { id: 'wake-night', label: 'Wake up during the night' },
-      { id: 'wake-tired', label: 'Sleep enough, still wake tired' },
-      { id: 'fine',       label: "Sleep's fine, actually" },
-    ],
-  },
-  {
-    id: 'stressPattern',
-    triggers: ['less-stress', 'focus'],
-    serves: ['less-stress', 'focus', 'energy'],
-    question: 'When does it hit you hardest?',
-    hint: 'When it lands tells us more than how bad it is',
-    options: [
-      { id: 'morning-fog',     label: 'Morning fog — slow to get going' },
-      { id: 'afternoon-crash', label: 'Afternoon crash' },
-      { id: 'evening-wired',   label: "Wired in the evening, can't wind down" },
-      { id: 'all-day',         label: 'Tense all day' },
-    ],
-  },
-  {
-    id: 'collagenOk',
-    triggers: ['skin-hair-nails'],
-    serves: ['skin-hair-nails'],
-    question: 'Our skin & hair support uses bovine collagen — any restrictions?',
-    hint: 'There is a plant-based version, so this is not a dead end',
-    options: [
-      { id: 'ok',     label: 'No restrictions' },
-      { id: 'veggie', label: 'Vegetarian / vegan' },
-    ],
-  },
-]
-
-function pickWellbeingQuestions(goals: Goal[]): WellbeingQuestion[] {
-  const selected: WellbeingQuestion[] = []
-  const uncovered = new Set(goals.filter(g => WELLBEING_QUESTIONS.some(q => q.triggers.includes(g))))
-  while (uncovered.size > 0 && selected.length < 3) {
-    let best: WellbeingQuestion | null = null
-    let bestCoverage = 0
-    for (const q of WELLBEING_QUESTIONS) {
-      if (selected.includes(q)) continue
-      if (!q.triggers.some(t => uncovered.has(t))) continue
-      const coverage = q.serves.filter(s => uncovered.has(s)).length
-      if (coverage > bestCoverage) { bestCoverage = coverage; best = q }
-    }
-    if (!best) break
-    selected.push(best)
-    best.serves.forEach(s => uncovered.delete(s))
-    best.triggers.forEach(t => uncovered.delete(t))
-  }
-  return selected
-}
 
 // Safety screen — a private, remove-only filter. Ticking a flag drops
 // contraindicated products from the recommendation (never adds anything).
@@ -404,8 +336,31 @@ export function Act2Quiz({ onComplete, reducedMotion }: Props) {
   const index = Math.min(step, seq.length - 1)
   const current = seq[index]
   const id = current.id
-  const { section, q, hint } = stepCopy(current, answers.track)
   const isFirst = index === 0
+
+  // Started from a goal's own screen: "What's the main goal?" was skipped, so
+  // the first question shows the goal as a ticked chip with "Add another
+  // goal", and the count leaves the goal question out. A goal with follow-ups
+  // (sleep, stress, focus, skin…) keeps the goals step, as just its follow-ups
+  // under the chip. Coming back to the full goals list ends it.
+  const [chipGoal, setChipGoal] = useState<Goal | null>(() => goalChip())
+  const chipFollowUps = chipGoal ? pickWellbeingQuestions([chipGoal]).length > 0 : false
+  const endChip = () => {
+    setChipGoal(null)
+    setGoalChip(null)
+  }
+  useEffect(() => {
+    if (!chipGoal) return
+    if (chipFollowUps ? index > 0 : id === 'goals') endChip()
+  }, [id, index, chipGoal, chipFollowUps])
+  const skipped = chipGoal && !chipFollowUps ? 1 : 0
+  const chipHere = Boolean(chipGoal) && (chipFollowUps ? id === 'goals' : index === 1)
+  const chipFollowUpScreen = chipHere && id === 'goals'
+  const copy = stepCopy(current, answers.track)
+  const chipName = chipGoal ? goalSetupFor(chipGoal)?.name ?? null : null
+  const { section, q, hint } = chipGoal && chipFollowUps && id === 'goals' && chipName
+    ? { ...copy, q: `A bit more about your ${chipName} goal`, hint: 'Optional. Skip it if you’d rather.' }
+    : copy
 
   // Selected already-taking items eligible for the keep-yours-or-try-ours
   // follow-up on the supps step (only ids that drive a factory exclusion).
@@ -889,13 +844,33 @@ export function Act2Quiz({ onComplete, reducedMotion }: Props) {
           </span>
         </div>
         <span className="text-[10px] font-medium tracking-[0.12em] text-white/25 tabular-nums" style={{ fontFamily: 'var(--font-display)' }}>
-          {id === 'review' ? 'FINAL STEP' : id === 'deepDive' ? 'OPTIONAL' : `${index + 1} / ${seq.length - 2}`}
+          {id === 'review' ? 'FINAL STEP' : id === 'deepDive' ? 'OPTIONAL' : `${index + 1 - skipped} / ${seq.length - 2 - skipped}`}
         </span>
       </div>
 
       {/* Header zone — eyebrow + question + hint (always framed) */}
       <div className="relative z-10 shrink-0 pl-5 pr-[42px] pt-4 pb-4">
         <div key={`h-${id}-${animKey}`} className={`max-w-lg mx-auto w-full ${slideClass}`}>
+          {chipHere && chipGoal && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-4" data-goal-chip>
+              <span
+                className="inline-flex items-center gap-1.5 pl-2 pr-3 py-1 rounded-full text-[12px] font-semibold text-[#0A0A0A] bg-[#00D4FF]"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                <svg width="12" height="12" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M5 10.5L8.5 14L15 7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                {GOAL_LABELS[chipGoal] ?? chipGoal}
+              </span>
+              <button
+                type="button"
+                onClick={() => (chipFollowUpScreen ? endChip() : jumpTo('goals'))}
+                className="text-[12px] font-medium text-white/75 underline underline-offset-4 decoration-white/30 hover:text-white rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D4FF]/60"
+              >
+                Add another goal
+              </button>
+            </div>
+          )}
           <span
             className="text-[10px] font-semibold tracking-[0.26em] uppercase text-white/35 mb-3 block"
             style={{ fontFamily: 'var(--font-display)' }}
@@ -912,7 +887,7 @@ export function Act2Quiz({ onComplete, reducedMotion }: Props) {
           </h2>
           <p className="text-sm text-white/40 mt-2.5 leading-snug">{hint}</p>
           {/* How-to-answer pill — removes the guesswork of one-tap vs pick-many */}
-          {selectPill && (
+          {selectPill && !chipFollowUpScreen && (
             <span
               className="inline-flex items-center gap-1.5 mt-3 pl-2 pr-2.5 py-1 rounded-full text-[11px] font-semibold text-[#00D4FF]/90"
               style={{ background: 'rgba(0,212,255,0.09)', border: '1px solid rgba(0,212,255,0.2)', fontFamily: 'var(--font-display)' }}
@@ -929,7 +904,7 @@ export function Act2Quiz({ onComplete, reducedMotion }: Props) {
           )}
           {isFirst && (
             <p className="text-[11px] text-white/25 mt-2">
-              {seq.length - 2} quick questions · about a minute
+              {seq.length - 2 - skipped} quick questions · about a minute
             </p>
           )}
         </div>
@@ -967,7 +942,7 @@ export function Act2Quiz({ onComplete, reducedMotion }: Props) {
 
           {/* Combined track: performance goals AND the wellness goals — the
               second card is performance + wellness, not performance instead. */}
-          {id === 'goals' && answers.track === 'performance' && (
+          {id === 'goals' && answers.track === 'performance' && !chipFollowUpScreen && (
             <div>
               <p className="text-[10px] font-bold tracking-[0.22em] uppercase text-white/35 mb-2.5" style={{ fontFamily: 'var(--font-display)' }}>
                 Performance
@@ -1007,7 +982,7 @@ export function Act2Quiz({ onComplete, reducedMotion }: Props) {
             </div>
           )}
 
-          {id === 'goals' && answers.track === 'wellbeing' && (
+          {id === 'goals' && answers.track === 'wellbeing' && !chipFollowUpScreen && (
             <div>
               <div className="grid grid-cols-2 gap-2.5">
                 {WELLBEING_DATA.map(({ id: gid, label, icon }) => (
@@ -1039,8 +1014,8 @@ export function Act2Quiz({ onComplete, reducedMotion }: Props) {
 
           {/* Wellness follow-ups — a pure function of the wellness goals picked,
               so they appear on BOTH tracks (the combined track includes wellness). */}
-          {id === 'goals' && answers.track && pickWellbeingQuestions(answers.goals).map((wq) => (
-            <div key={`wqblock-${wq.id}`} className="mt-6 pt-5 border-t border-white/8"
+          {id === 'goals' && answers.track && pickWellbeingQuestions(answers.goals).map((wq, i) => (
+            <div key={`wqblock-${wq.id}`} className={chipFollowUpScreen && i === 0 ? '' : 'mt-6 pt-5 border-t border-white/8'}
               style={{ animation: reducedMotion ? undefined : 'slide-up-in 0.3s cubic-bezier(0.22,1,0.36,1) both' }}>
               <div className="flex items-center gap-2 mb-1.5">
                 <div className="w-px h-4 bg-[#00D4FF]" />

@@ -7,6 +7,7 @@
  * Mock payments take no money: joining activates straight away, so the whole
  * journey (shop → quiz → hub) can be walked without Stripe.
  */
+import { attributionMetadata, type Attribution } from '@/lib/attribution'
 import type { UserRecord } from '@/lib/db/users'
 import { kvGet, kvSet } from '@/lib/db/kv'
 import { normaliseGuideSeed, type GuideSeed } from '@/lib/guide/build'
@@ -101,7 +102,12 @@ export async function joinState(user: Pick<UserRecord, 'id' | 'email'> | null, n
  * membership itself. Where they land after paying: the quiz in hub mode when
  * we don't have their answers yet, else the hub.
  */
-export async function startHubPlan(user: Who, origin: string, now = new Date()): Promise<{ checkoutUrl: string; mock: boolean }> {
+export async function startHubPlan(
+  user: Who,
+  origin: string,
+  now = new Date(),
+  attribution: Attribution | null = null,
+): Promise<{ checkoutUrl: string; mock: boolean }> {
   const state = await joinState(user, now)
   if (state.refusal) throw new HubPlanRefused(state.refusal)
   const next = (await hasAnswers(user)) ? '/myhub?joined=1' : '/quiz?then=hub'
@@ -111,6 +117,7 @@ export async function startHubPlan(user: Who, origin: string, now = new Date()):
     stripeCustomerId: had?.stripeCustomerId ?? null,
     nextChargeAt: state.firstChargeAt,
     freeUntil: state.firstChargeAt,
+    attribution,
   }
   await saveHubPlan(plan, now)
 
@@ -125,6 +132,7 @@ export async function startHubPlan(user: Who, origin: string, now = new Date()):
       firstChargeAt: state.firstChargeAt,
       successUrl: `${base}${next}`,
       cancelUrl: `${base}/shop/hub`,
+      attribution: attributionMetadata(attribution),
     })
     if (!url) throw new Error('Stripe returned no checkout URL.')
     return { checkoutUrl: url, mock: false }

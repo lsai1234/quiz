@@ -8,7 +8,10 @@ import { emailsGivenSince, funnelsFrom, type GroupFunnel } from '@/lib/stack-ema
 import { listEventsSince } from './repo'
 import { buildQuizFunnel, QUIZ_FUNNEL_EVENTS, type FunnelStep } from './funnel'
 import { backfillSessions, contextRecordedSince, earliestSession, listSessions, SESSION_CAP, type SessionRow } from './sessions'
+import { listSalesSince } from '@/lib/orders/repo'
+import { adOrdersReport, type AdOrdersReport } from './ad-orders'
 import {
+  DIMENSIONS,
   buildReport,
   keepRow,
   resolveRange,
@@ -60,6 +63,8 @@ export interface EmailTest {
 export interface AnalyticsPayload {
   asOf: string
   report: Report
+  /** Orders and revenue by ad, last 7 and 28 days, narrowed by the ad, way-in and goal filters. */
+  adOrders?: AdOrdersReport
   /** Absent from a report cached before the test was added. */
   emailTest?: EmailTest
   /** Question by question, one ladder per quiz version that had visitors. */
@@ -152,9 +157,20 @@ export async function analyticsReport(options: {
     fromIso ?? new Date(0).toISOString(),
   )
 
+  // Orders by ad: always the last 7 and 28 days, whatever range the page shows,
+  // because that is the question an ad is judged on. Never fails the page.
+  let adOrders: AdOrdersReport | undefined
+  try {
+    const sales = await listSalesSince(new Date(now - 28 * 86_400_000).toISOString())
+    adOrders = adOrdersReport(sales, now, filters, (f) => DIMENSIONS[f.dim].label)
+  } catch (err) {
+    console.error('[analytics] orders by ad failed:', err)
+  }
+
   const payload: AnalyticsPayload = {
     asOf: new Date(now).toISOString(),
     report,
+    adOrders,
     emailTest,
     ladders,
     ladderSampled: events.length >= LADDER_EVENT_CAP,

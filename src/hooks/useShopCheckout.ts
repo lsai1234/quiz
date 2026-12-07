@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from 'react'
 import { basketToCheckoutLines } from '@/lib/basket/helpers'
 import type { ResolvedBasketLine } from '@/lib/basket/types'
 import { track } from '@/lib/analytics/events'
+import { getAttribution } from '@/lib/analytics/events'
 
 export type ShopCheckoutState =
   | { status: 'idle' }
@@ -91,7 +92,7 @@ export function useShopCheckout() {
       const res = await fetch('/api/cart', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lines, ...(code ? { partnerCode: code } : {}) }),
+        body: JSON.stringify({ lines, ...(code ? { partnerCode: code } : {}), attribution: getAttribution() }),
       })
       const data: { checkoutUrl?: string; mock?: boolean; orderId?: string; error?: string } = await res.json()
       if (!res.ok || !data.checkoutUrl) {

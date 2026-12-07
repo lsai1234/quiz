@@ -105,6 +105,7 @@ export async function createOrderFromCheckout(input: CreateOrderInput): Promise<
     trackingNumber: null,
     partnerCode: input.partnerCode ?? null,
     partnerDiscountPct: input.partnerDiscountPct ?? null,
+    ...(input.attribution ? { attribution: input.attribution } : {}),
     founderCode: input.founderCode ?? null,
     founderCodeKind: input.founderCodeKind ?? null,
     starterCode: input.starterCode ?? null,
@@ -434,6 +435,8 @@ export async function createSubscriptionOrder(input: {
     // order is where that gets counted.
     partnerCode: input.sub.partnerCode ?? null,
     partnerDiscountPct: input.sub.partnerDiscountPct ?? null,
+    // The ad that started the plan is credited with its first box only.
+    attribution: input.cycle === 0 ? input.sub.attribution ?? null : null,
     // What the member paid for this cycle, recorded now because it cannot be
     // re-derived once the plan's price moves.
     billedAmount: input.billedAmount ?? null,

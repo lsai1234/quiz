@@ -1,3 +1,4 @@
+import type { Attribution } from '@/lib/attribution'
 import type { DeliveryCarrier } from '@/lib/stack-blueprint/pricing'
 /**
  * Order domain types.
@@ -276,6 +277,15 @@ export interface Order {
    */
   partnerCode?: string | null
   /**
+   * Which ad this order came from: the campaign tags on the link the visit
+   * landed on, the way in (quick quiz, Amp Consult, shop…) and the goal.
+   * Snapshotted at checkout, from the request (`lib/attribution`). A plan's
+   * first box carries its plan's; renewals carry none, so an ad is credited
+   * with the order it started and not every month after it. Absent on orders
+   * from before this existed, and on visits that said no to analytics.
+   */
+  attribution?: Attribution | null
+  /**
    * What the partner's code took off this order, 0–1 — the code's own rate, not
    * the combined discount. Recorded because the rate on a code is editable and
    * the amount a customer actually got is not open to later revision.
@@ -419,6 +429,8 @@ export type PartnerService = 'guarantee'
 export interface CreateOrderInput {
   id?: string
   channel: OrderChannel
+  /** Which ad, which way in, which goal (`Order.attribution`). */
+  attribution?: Attribution | null
   userId?: string | null
   email?: string | null
   currency?: string

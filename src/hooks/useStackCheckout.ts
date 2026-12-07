@@ -19,6 +19,7 @@ import { orderSafetyFor } from '@/lib/consult/exclusions'
 import type { ChangePolicy } from '@/lib/recharge/types'
 import type { CheckoutPayload } from '@/lib/checkout/types'
 import type { ConsentSubmission, ConsentVersions } from '@/lib/legal/consent'
+import { getAttribution } from '@/lib/analytics/events'
 
 export type CheckoutState =
   | { status: 'idle' }
@@ -263,6 +264,8 @@ export function useStackCheckout() {
           ...(subOpts.bonus ? { bonus: subOpts.bonus } : {}),
           ...(subOpts.guide ? { guide: subOpts.guide } : {}),
           ...(subOpts.source ? { source: subOpts.source } : {}),
+          // Which ad, which way in, which goal. Checked server-side.
+          attribution: getAttribution(answers?.primaryGoal ?? answers?.goals?.[0] ?? null),
         }
         await runFinalize(payload, result.checkout)
         return
@@ -304,6 +307,8 @@ export function useStackCheckout() {
               : {}),
             // The stack guide's seed. Checked server-side; kept with the order.
             ...(subOpts.guide ? { guide: subOpts.guide } : {}),
+            // Which ad, which way in, which goal. Checked server-side.
+            attribution: getAttribution(answers?.primaryGoal ?? answers?.goals?.[0] ?? null),
           }),
         })
         const data: { checkoutUrl?: string; mock?: boolean; orderId?: string; error?: string; bonusChanged?: boolean; guide?: string | null } | null =
