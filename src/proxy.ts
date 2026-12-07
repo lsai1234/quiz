@@ -90,7 +90,10 @@ export function proxy(req: NextRequest) {
       ? NextResponse.rewrite(goalUrl)
       : NextResponse.next()
 
-  const ref = req.nextUrl.searchParams.get('ref')
+  // `?code=JAN15` on any link (an ad's code) is banked the same way as a
+  // partner's `?ref=`: the basket's code box applies it, and an invalid one
+  // fails quietly there (`PartnerCodeBox`). `CodeLinkNotice` says it's applied.
+  const ref = req.nextUrl.searchParams.get('code') ?? req.nextUrl.searchParams.get('ref')
   if (ref && PLAUSIBLE.test(ref)) {
     response.cookies.set(REFERRAL_COOKIE, ref.toUpperCase(), {
       maxAge: THIRTY_DAYS_SECONDS,

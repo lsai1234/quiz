@@ -30,6 +30,9 @@ import { Button } from '@/components/storefront'
 import { CHRGDLogo } from '@/components/brand/CHRGDLogo'
 import { scrollBehavior } from '@/lib/shop/scroll-behavior'
 
+/** A Session Stack's two ways to buy, named the same at the top and in the receipt. */
+const BUNDLE_PLAN_LABELS = { oneoff: 'Once', subscription: 'Every month' } as const
+
 interface Props {
   bundle: ResolvedBundle
 }
@@ -228,6 +231,32 @@ export function BundleLandingPage({ bundle }: Props) {
 
       <BundleHero bundle={bundle} productCount={sortedSlots.length} totalPrice={pricing.oneOffTotal} />
 
+      {/* Once or every month, priced, where an ad lands: before the products, not after them. */}
+      <div className="px-5 max-w-lg mx-auto w-full pb-6" role="radiogroup" aria-label="How often" data-bundle-plan-choice>
+        <div className="grid grid-cols-2 gap-2">
+          {([
+            { id: 'oneoff' as const, label: BUNDLE_PLAN_LABELS.oneoff, price: formatGBP(pricing.oneOffTotal), on: true },
+            { id: 'subscription' as const, label: BUNDLE_PLAN_LABELS.subscription, price: `${formatGBP(pricing.subscriptionTotal)}/mo`, on: pricing.subscriptionItemCount > 0 && pricing.subscriptionMinOrderMet },
+          ]).filter((o) => o.on).map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              role="radio"
+              aria-checked={planType === o.id}
+              onClick={() => setPlanType(o.id)}
+              className="flex flex-col items-start gap-0.5 rounded-xl px-4 py-3 text-left border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              style={{
+                borderColor: planType === o.id ? 'var(--accent)' : 'var(--color-border)',
+                background: planType === o.id ? 'color-mix(in srgb, var(--accent) 10%, transparent)' : 'transparent',
+              }}
+            >
+              <span className="text-[13px] font-semibold" style={{ color: 'var(--color-text-2)' }}>{o.label}</span>
+              <span className="sf-num text-[18px] font-bold" style={{ color: 'var(--color-text)' }}>{o.price}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="h-px bg-[var(--color-border)] mx-5" />
 
       {/* What's inside — the top-trumps deck (Act 4 surface) */}
@@ -332,6 +361,7 @@ export function BundleLandingPage({ bundle }: Props) {
           pricing={pricing}
           planType={planType}
           onPlanChange={setPlanType}
+          planLabels={BUNDLE_PLAN_LABELS}
           onCheckout={handleCheckout}
           partnerCode={partnerCode?.code ?? null}
           codeKind={partnerCode?.kind ?? null}

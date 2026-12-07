@@ -5,6 +5,7 @@ import { PortalSync } from '@/components/portal/PortalSync'
 import { ErrorReporter } from '@/components/monitoring/ErrorReporter'
 import { MetaPixel } from '@/components/MetaPixel'
 import { PageViews } from '@/components/analytics/PageViews'
+import { CodeLinkNotice } from '@/components/checkout/CodeLinkNotice'
 import { RealUserMonitoring } from '@/components/analytics/RealUserMonitoring'
 import { ViewportHeight, VIEWPORT_HEIGHT_SNIPPET } from '@/components/ViewportHeight'
 import { TestViewBanner } from '@/components/TestViewBanner'
@@ -56,7 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Sizes the app shells before the first paint — see ViewportHeight. */}
         <script dangerouslySetInnerHTML={{ __html: VIEWPORT_HEIGHT_SNIPPET }} />
       </head>
-      <body className="min-h-full antialiased"><ViewportHeight /><PortalSync /><ErrorReporter /><MetaPixel /><PageViews /><RealUserMonitoring />{children}<TestViewBanner /></body>
+      <body className="min-h-full antialiased"><ViewportHeight /><PortalSync /><ErrorReporter /><MetaPixel /><PageViews /><CodeLinkNotice /><RealUserMonitoring />{children}<TestViewBanner /></body>
     </html>
   )
 }

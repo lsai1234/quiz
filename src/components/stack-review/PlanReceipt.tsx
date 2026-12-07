@@ -87,6 +87,8 @@ interface Props {
   saveLabel?: string
   /** The hub's price a month on its own, while it's on sale on its own (Settings → Member hub): shown as an included line and its saving. */
   hubMonthly?: number | null
+  /** The two tabs' names, where a page names them its own way (a Session Stack: "Once" / "Every month"). */
+  planLabels?: { oneoff: string; subscription: string } | null
 }
 
 /** Months, said the way a person would say them. */
@@ -210,7 +212,7 @@ function Row({ label, value, accent, strike }: { label: string; value: string; a
  * details" disclosure, not here.
  */
 export function PlanReceipt({
-  slots, products, subscriptionPlan, pricing, planType, onPlanChange, onCheckout, onCustomise, isLoading = false, partnerCode = null, codeKind = null, starterStack = null, oneOffOnly = null, onCtaRef, bonus = null, bonusNote = null, tierLabels, saveLabel, hubMonthly = null,
+  slots, products, subscriptionPlan, pricing, planType, onPlanChange, onCheckout, onCustomise, isLoading = false, partnerCode = null, codeKind = null, starterStack = null, oneOffOnly = null, onCtaRef, bonus = null, bonusNote = null, tierLabels, saveLabel, hubMonthly = null, planLabels = null,
 }: Props) {
   const config = getPricingConfig()
   const {
@@ -337,8 +339,8 @@ export function PlanReceipt({
       <div className="p-5">
         {/* Plan chooser */}
         <div className="grid grid-cols-2 gap-1 p-1 rounded-xl mb-4" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-          <PlanTab label="Just this once" sub={formatGBP(oneOffTotal)} active={!isSub} onClick={() => onPlanChange('oneoff')} />
-          <PlanTab label="Keep me stocked" sub={subTabLabel} active={isSub} disabled={!canSubscribe} onClick={() => onPlanChange('subscription')} />
+          <PlanTab label={planLabels?.oneoff ?? 'Just this once'} sub={formatGBP(oneOffTotal)} active={!isSub} onClick={() => onPlanChange('oneoff')} />
+          <PlanTab label={planLabels?.subscription ?? 'Keep me stocked'} sub={subTabLabel} active={isSub} disabled={!canSubscribe} onClick={() => onPlanChange('subscription')} />
         </div>
 
         {comparison && <PlanCompare c={comparison} />}
