@@ -18,11 +18,10 @@ import { completeQuiz, REVEAL_HEADING } from '../support/quiz'
 
 test('the landing page offers the shop to somebody who does not want a quiz', async ({ page }) => {
   await page.goto('/quiz')
-  const link = page.getByRole('link', { name: /browse the whole shop/i })
+  const link = page.locator('[data-chooser-shop]')
   await expect(link).toBeVisible()
   await link.click()
-  // The shop is the main address now.
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/(shop)?$/)
   await expect(page.getByRole('combobox').first()).toBeVisible()
 })
 

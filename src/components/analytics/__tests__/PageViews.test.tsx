@@ -1,5 +1,6 @@
 const mockTrack = jest.fn()
-jest.mock('@/lib/analytics/events', () => ({ track: (...a: unknown[]) => mockTrack(...a) }))
+const mockCapture = jest.fn()
+jest.mock('@/lib/analytics/events', () => ({ track: (...a: unknown[]) => mockTrack(...a), captureVisit: () => mockCapture() }))
 const path = { value: '/' }
 jest.mock('next/navigation', () => ({ usePathname: () => path.value }))
 

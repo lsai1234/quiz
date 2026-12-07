@@ -68,17 +68,9 @@ test('v1: the CTA stays in frame as the window shrinks', async ({ page }) => {
 })
 
 test('v2: the CTA stays in frame as the window shrinks', async ({ page }) => {
-  await page.goto('/quiz?quizArm=v2')
-  const track = page.getByRole('button', { name: /Performance \+ wellness/ })
-  await expect(track).toBeVisible()
-  await expect
-    .poll(async () => {
-      if (await page.getByRole('button', { name: 'More energy' }).count()) return true
-      await track.click({ timeout: 2_000 }).catch(() => {})
-      return false
-    }, { timeout: 20_000 })
-    .toBe(true)
-  await page.getByRole('button', { name: 'More energy' }).click()
+  await page.goto('/quiz?quizArm=v2&goal=energy&start=quiz')
+  // The goal link opens with it ticked, so the CTA is live.
+  await expect(page.getByRole('button', { name: 'More energy' })).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
 
   for (const height of HEIGHTS) {
     await page.setViewportSize({ width: 390, height })

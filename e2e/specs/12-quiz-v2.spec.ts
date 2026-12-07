@@ -49,24 +49,25 @@ async function answerOne(page: Page, prefer?: string): Promise<string> {
 }
 
 /** Open v2 and choose goals. */
+const GOAL_SLUGS: Record<string, string> = { 'More energy': 'energy', 'Build muscle': 'muscle' }
+
+/**
+ * Into v2 from a goal link, the way the chooser's goal screens start it: the
+ * opening screen has that goal ticked, so Continue is the only press.
+ */
 async function startV2(page: Page, goal = 'More energy') {
-  await page.goto('/quiz?quizArm=v2')
-  const track = page.getByRole('button', { name: /Performance \+ wellness/ })
-  await expect(track).toBeVisible()
-  // The page is server-rendered, so the button is clickable a moment before
-  // React attaches — press until the screen actually changes (same reasoning
-  // as the v1 helper).
+  await page.goto(`/quiz?quizArm=v2&goal=${GOAL_SLUGS[goal]}&start=quiz`)
+  const cont = page.getByRole('button', { name: /^Continue with/ })
+  await expect(cont).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: goal })).toHaveAttribute('aria-pressed', 'true')
+  // Server-rendered: press until React has attached and the screen moves on.
   await expect
     .poll(async () => {
-      if (await page.getByRole('button', { name: goal }).count()) return true
-      await track.click({ timeout: 2000 }).catch(() => {})
+      if ((await heading(page).innerText().catch(() => '')).match(/Anything we should factor in/)) return true
+      await cont.click({ timeout: 2000 }).catch(() => {})
       return false
     }, { timeout: 20_000 })
     .toBe(true)
-
-  await page.getByRole('button', { name: goal }).click()
-  await page.getByRole('button', { name: /^Continue with/ }).click()
-  await expect(heading(page)).toHaveText(/Anything we should factor in/)
 }
 
 /** Tick the health-data consent, so the safety answers are actually taken. */
@@ -202,34 +203,17 @@ test.describe('when the AI steer fails', () => {
 
 test.describe('the experiment switch', () => {
   test('the homepage serves v1 while the experiment is off', async ({ page }) => {
-    await page.goto('/quiz')
-    await page.getByRole('button', { name: /Performance \+ wellness/ }).click()
-    await expect(page.getByRole('button', { name: 'Build muscle' })).toBeVisible()
-    // v1's goals step is followed by its own copy; v2's opening question is not
-    // reachable on this arm.
+    await page.goto('/quiz?goal=energy&start=quiz')
+    await expect(page.locator('[data-goal-chip]')).toContainText('More energy')
+    // v2's opening line is not reachable on this arm.
     await expect(page.getByText('and they change based on what you say')).toHaveCount(0)
   })
 
   test('?quizArm=v2 pins the new quiz without switching it on for anyone else', async ({ page }) => {
-    await page.goto('/quiz?quizArm=v2')
-    const track = page.getByRole('button', { name: /Performance \+ wellness/ })
-    // Same hydration race as the v1 helper guards against: the hero is
-    // server-rendered, so the card is clickable before React has attached and a
-    // single click can be swallowed.
-    await expect
-      .poll(async () => {
-        if (await page.getByRole('button', { name: 'More energy' }).count()) return true
-        await track.click({ timeout: 2000 }).catch(() => {})
-        return false
-      }, { timeout: 20_000 })
-      .toBe(true)
-
+    await page.goto('/quiz?quizArm=v2&goal=energy&start=quiz')
     // v2's own line on its opening screen. v1 says "N quick questions".
-    await expect(page.getByText('they change based on what you say')).toBeVisible()
-
-    await page.getByRole('button', { name: 'More energy' }).click()
-    await page.getByRole('button', { name: /^Continue with/ }).click()
-    await expect(heading(page)).toHaveText(/Anything we should factor in/)
+    await expect(page.getByText('they change based on what you say')).toBeVisible({ timeout: 20_000 })
+    await startV2(page)
   })
 })
 

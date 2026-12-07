@@ -496,12 +496,13 @@ test.describe('consult accessibility (U7)', () => {
     await expect(page.getByText(/Tell whoever prescribes your weight-loss medication/)).toBeVisible()
   })
 
-  test('is founders-only: signed out, /quizv2 is the sign-in and /consult leads there', async ({ browser }) => {
+  test('signed out, /quizv2 is founders-only, and /consult is the public Amp Consult', async ({ browser }) => {
     const page = await (await browser.newContext()).newPage()
-    await page.goto('/consult')
-    await expect(page).toHaveURL(/\/quizv2$/)
+    await page.goto('/quizv2')
     await expect(page.getByLabel(/email/i)).toBeVisible()
-    await expect(page.getByRole('heading', { name: /what are you after/i })).toHaveCount(0)
+    await page.goto('/consult')
+    await expect(page.locator('.amp-consult')).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('[data-consult-length]')).toContainText('1 to 6 minutes')
   })
 
   test('tells founders what is on: with no OpenAI key, the AI features are off and say why', async ({ page }) => {

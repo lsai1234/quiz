@@ -51,17 +51,17 @@ test.describe('the storefront', () => {
     await expect(page).toHaveScreenshot('quiz-hero.png', STILL)
   })
 
+  test('a goal screen', async ({ page }) => {
+    await page.goto('/quiz?goal=muscle')
+    await expect(page.getByTestId('goal-start')).toBeVisible()
+    await settle(page)
+    await expect(page).toHaveScreenshot('quiz-goal-landing.png', STILL)
+  })
+
   test('the first question', async ({ page }) => {
-    await page.goto('/quiz')
-    const entry = page.getByRole('button', { name: /Performance \+ wellness/ })
-    await expect(entry).toBeVisible()
-    await expect
-      .poll(async () => {
-        if (await page.locator('h2').count()) return true
-        await entry.click({ timeout: 5_000 }).catch(() => {})
-        return (await page.locator('h2').count()) > 0
-      }, { timeout: 30_000 })
-      .toBe(true)
+    // From a goal: the goal is answered, so this is the first question after it.
+    await page.goto('/quiz?goal=muscle&start=quiz')
+    await expect(page.locator('[data-goal-chip]')).toBeVisible({ timeout: 30_000 })
     await settle(page)
     await expect(page).toHaveScreenshot('quiz-first-question.png', STILL)
   })
