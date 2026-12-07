@@ -46,7 +46,7 @@ export const LEVEL_COPY = {
   line: {
     guide: 'When to take each one, on your day',
     reminders: 'At your times, in your calendar',
-    trainer: 'A real person answers your questions about your training. Not a bot.',
+    trainer: 'A real person checks every change to your training plan. Not a bot.',
     training: 'A weekly plan in your hub, built from your answers and yours to change',
     deals: 'In your hub on what you buy, as each is due to run out',
     checkIns: 'Every two weeks, and your box changes in one tap',

@@ -4,7 +4,7 @@ import { CHECKIN_COPY } from './copy'
 import { REORDER_COPY } from './reorder-copy'
 
 export function checkInCopyRows(): ReviewRow[] {
-  const where = 'Amp’s check-ins: the email every two weeks after an order, and /checkin/…'
+  const where = 'Amp’s check-ins: in the hub every two weeks after an order (the email is off for now), and /checkin/…'
   const c = CHECKIN_COPY
   const ex = 'Example'
   const rows: ReviewRow[] = [
