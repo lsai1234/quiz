@@ -46,6 +46,16 @@ export const CHOOSER = {
   shop: 'Shop',
 } as const
 
+// ── The shop for someone who came in on a goal (`/shop?goal={slug}`) ─────────
+
+export const SHOP_GOAL_BANNER = {
+  heading: (label: string) => `A stack built around your ${label} goal`,
+  lede: 'Answer a few questions, or let Amp work it out.',
+  ledeQuizOnly: 'Answer a few quick questions and we build it around them.',
+  button: 'Build my stack',
+  clear: (label: string) => `Clear the ${label} filter`,
+} as const
+
 // ── A goal's own screen (`/quiz?goal={slug}`) ───────────────────────────────
 
 export const GOAL_LANDING = {
@@ -63,8 +73,9 @@ export const GOAL_LANDING = {
    */
   hub: (price: string | null, trainingPlan: boolean) =>
     `Every order comes with your member hub${price ? ` (${price} a month on its own)` : ''}: your products timed to your day${trainingPlan ? ', and a weekly training plan' : ''}.`,
-  start: 'Start the quick quiz',
-  consult: 'Not sure? Try the Amp Consult',
+  choose: 'Choose how to build it',
+  quickCard: (n: number) => `You know what you’re after. ${n} quick questions.`,
+  consultCard: 'Let Amp work out what suits your week.',
   browse: (name: string) => `Just browse ${name} products`,
   trainToo: 'I train too',
   trainTooOn: 'Training goals added',

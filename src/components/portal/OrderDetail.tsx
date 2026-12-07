@@ -1,6 +1,6 @@
 'use client'
 
-import { ENTRY_ROUTE_LABELS, type Attribution } from '@/lib/attribution'
+import { BUILT_WITH_LABELS, ENTRY_ROUTE_LABELS, type Attribution } from '@/lib/attribution'
 import { useCallback, useEffect, useState } from 'react'
 import { DangerZone, type DeletionCheck } from './DangerZone'
 import Link from 'next/link'
@@ -371,6 +371,7 @@ export function OrderDetail({ id }: { id: string }) {
                 {order.attribution.utm_source ? ` · ${order.attribution.utm_source}${order.attribution.utm_medium ? ` / ${order.attribution.utm_medium}` : ''}` : ''}
                 {order.attribution.route ? ` · way in: ${ENTRY_ROUTE_LABELS[order.attribution.route]}` : ''}
                 {order.attribution.goal ? ` · goal: ${order.attribution.goal}` : ''}
+                {order.attribution.built ? ` · built with: ${BUILT_WITH_LABELS[order.attribution.built]}` : ''}
               </span>
             </div>
           )}

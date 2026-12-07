@@ -19,38 +19,33 @@ async function openFinder(page: import('@playwright/test').Page) {
   return f
 }
 
-test('the quiz strip at the top of the shop goes to the quiz', async ({ page }) => {
+test('the quiz strip at the top of the shop goes to the choice of quizzes', async ({ page }) => {
   await page.goto('/')
   const tile = page.locator('[data-shop-quiz-tile]')
   await expect(tile.getByRole('heading', { name: 'A stack built around you' })).toBeVisible()
-  await tile.getByRole('link', { name: /start the quick quiz/i }).click()
+  await tile.getByRole('link', { name: /Build my stack/ }).click()
   await expect(page).toHaveURL(/\/quiz$/)
   await expect(page.locator('[data-chooser]')).toBeVisible()
 })
 
-test('a goal on the quiz strip opens the quiz with it ticked', async ({ page }) => {
+test('a goal on the quiz strip opens the choice for that goal', async ({ page }) => {
   // Still, it rests on the quiz's first question; moving, it plays first.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   const tile = page.locator('[data-shop-quiz-tile]')
   await tile.getByRole('link', { name: 'Build muscle' }).click()
-  // The goal comes off the address once read, so a refresh doesn't restart the quiz.
-  await expect(page).toHaveURL(/\/quiz$/)
-  // It starts the questions at once, with the goal shown as a ticked chip.
-  await expect(page.locator('[data-goal-chip]')).toContainText('Build muscle')
+  await expect(page).toHaveURL(/\/quiz\?goal=muscle/)
+  await expect(page.locator('[data-goal-selected]')).toContainText('Build muscle')
+  await expect(page.getByTestId('goal-start')).toBeVisible()
+  await expect(page.getByTestId('goal-consult')).toHaveAttribute('href', '/consult?goal=muscle')
 })
 
-test('the consult is offered beside the goals, and opens from there', async ({ page }) => {
+test('the strip names both quizzes and how long each takes', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   const tile = page.locator('[data-shop-quiz-tile]')
-  // The quiz page offers the consult as a third option by default.
-  const amp = tile.getByRole('link', { name: /Or try the Amp Consult/ })
-  await expect(amp).toBeVisible({ timeout: 20_000 })
-  await amp.click()
-  await expect(page.locator('.amp-consult')).toBeVisible({ timeout: 30_000 })
-  // Read once: the address no longer asks for it.
-  await expect(page).toHaveURL(/\/quiz$/)
+  await expect(tile).toContainText('Quick quiz · about 1 minute', { timeout: 20_000 })
+  await expect(tile).toContainText('Amp Consult · 1 to 6 minutes')
 })
 
 test('the quiz homepage offers the consult as a third way in', async ({ page }) => {

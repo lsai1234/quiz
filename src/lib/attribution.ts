@@ -27,6 +27,22 @@ export const ENTRY_ROUTE_LABELS: Record<EntryRoute, string> = {
   direct: 'Direct',
 }
 
+/**
+ * Which quiz built what was bought: the stack on the results page came from
+ * the quick quiz or the Amp Consult; anything else (a shop basket, a Session
+ * Stack, a deal) was built with neither. Separate from the way in, which is
+ * where the visit started: someone who lands on the shop and then takes a quiz
+ * came in through the shop and built with that quiz.
+ */
+export const BUILT_WITH = ['quick-quiz', 'amp-consult', 'none'] as const
+export type BuiltWith = (typeof BUILT_WITH)[number]
+
+export const BUILT_WITH_LABELS: Record<BuiltWith, string> = {
+  'quick-quiz': 'Quick quiz',
+  'amp-consult': 'Amp Consult',
+  none: 'Neither',
+}
+
 export interface Attribution {
   utm_source?: string
   utm_medium?: string
@@ -37,6 +53,8 @@ export interface Attribution {
   route?: EntryRoute
   /** The goal's public slug (`lean`, never `cutting`). */
   goal?: string
+  /** Which quiz built what was bought (`BUILT_WITH`). */
+  built?: BuiltWith
 }
 
 const clip = (v: unknown, n = 100): string | undefined => {
@@ -57,6 +75,7 @@ export function sanitiseAttribution(raw: unknown): Attribution | null {
     utm_term: clip(r.utm_term),
     route: typeof r.route === 'string' && (ENTRY_ROUTES as readonly string[]).includes(r.route) ? (r.route as EntryRoute) : undefined,
     goal: goalSetupFor(clip(r.goal, 40))?.slug,
+    built: typeof r.built === 'string' && (BUILT_WITH as readonly string[]).includes(r.built) ? (r.built as BuiltWith) : undefined,
   }
   for (const k of Object.keys(out) as (keyof Attribution)[]) {
     if (out[k] === undefined) delete out[k]
@@ -79,6 +98,7 @@ export function attributionMetadata(a: Attribution | null | undefined): Record<s
   if (a.utm_term) out.utm_term = a.utm_term
   if (a.route) out.entry_route = a.route
   if (a.goal) out.goal = a.goal
+  if (a.built) out.built_with = a.built
   return out
 }
 

@@ -196,11 +196,50 @@ describe('orders by ad', () => {
     expect(adOrdersReport(orders, NOW, [{ dim: 'goal', value: 'muscle' }]).rows).toHaveLength(1)
     expect(adOrdersReport(orders, NOW, [{ dim: 'ad', value: 'b' }]).rows[0].ad).toBe('b')
   })
+
+  it('narrows by which quiz built the order, apart from the way in', () => {
+    const orders = [
+      order({ daysAgo: 1, attribution: { utm_content: 'test-shop', route: 'shop', goal: 'muscle', built: 'amp-consult' } }),
+      order({ daysAgo: 1, attribution: { utm_content: 'test-shop', route: 'shop', goal: 'muscle', built: 'quick-quiz' } }),
+      order({ daysAgo: 1, attribution: { utm_content: 'other', route: 'shop', built: 'none' } }),
+      order({ daysAgo: 1, attribution: { utm_content: 'old', route: 'shop' } }),
+    ]
+    const consult = adOrdersReport(orders, NOW, [{ dim: 'built', value: 'amp-consult' }, { dim: 'entry', value: 'shop' }])
+    expect(consult.total.d7.oneOffs).toBe(1)
+    expect(consult.ignoredFilters).toEqual([])
+    expect(adOrdersReport(orders, NOW, [{ dim: 'built', value: 'none' }]).rows.map((r) => r.ad)).toEqual(['other'])
+  })
 })
 
 describe('the goal screens’ addresses', () => {
   it('proxy rewrites exactly the goals in setup.ts', async () => {
     const { GOAL_SLUG_LIST } = await import('@/lib/goals/slugs')
     expect([...GOAL_SLUG_LIST].sort()).toEqual(GOAL_SETUP.map((g) => g.slug).sort())
+  })
+})
+
+describe('built with', () => {
+  it('keeps only the three values, and goes to Stripe as built_with', () => {
+    expect(sanitiseAttribution({ built: 'amp-consult' })).toEqual({ built: 'amp-consult' })
+    expect(sanitiseAttribution({ built: 'quick-quiz', route: 'shop' })).toEqual({ built: 'quick-quiz', route: 'shop' })
+    expect(sanitiseAttribution({ built: 'something-else' })).toBeNull()
+    expect(attributionMetadata({ utm_content: 'test-shop', route: 'shop', goal: 'muscle', built: 'amp-consult' })).toEqual({
+      utm_content: 'test-shop',
+      entry_route: 'shop',
+      goal: 'muscle',
+      built_with: 'amp-consult',
+    })
+  })
+
+  it('stays apart from the way in: landing on the shop and taking a quiz is still the shop', () => {
+    expect(entryRouteFor('/shop?goal=muscle', 'consult')).toBe('shop')
+    expect(entryRouteFor('/', 'quiz')).toBe('shop')
+  })
+
+  it('reads on a visit from the quiz it started', () => {
+    const row = (door: string | null) => ({ landing_path: '/shop', source: 'meta', door }) as unknown as SessionRow
+    expect(valueOf(row('consult'), 'built')).toBe('amp-consult')
+    expect(valueOf(row('quiz'), 'built')).toBe('quick-quiz')
+    expect(valueOf(row(null), 'built')).toBe('none')
   })
 })

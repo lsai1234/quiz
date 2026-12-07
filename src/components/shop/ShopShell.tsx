@@ -49,6 +49,9 @@ import { ShopNoResults } from './ShopNoResults'
 import { BasketDrawer } from './BasketDrawer'
 import { ShopHubCard } from './ShopHubCard'
 import { ShopQuizStrip } from './ShopQuizStrip'
+import { ShopGoalBanner } from './ShopGoalBanner'
+import { goalSetupFor, goalLabelOf } from '@/lib/goals/setup'
+import { useQuizArmState } from '@/lib/experiments/client'
 import { ShopFinder } from './ShopFinder'
 import { finderCanShow } from '@/lib/shop/finder'
 import { ShopHeroProvider, ShopTwinTiles, ShopBreak } from './ShopHeroes'
@@ -302,9 +305,19 @@ export function ShopShell() {
    * history entries between the shopper and the page they arrived from.
    */
   const hydratedFromUrl = useRef(false)
+  /*
+    A goal ad's link (`/shop?goal=muscle`): the goal is the filter (read with the
+    rest of the query), and while it stays on, the top of the shop is about it
+    (`ShopGoalBanner`). Read with the query, after hydration, so the server's and
+    the browser's first render agree; clearing its chip, or taking the goal off
+    in the filters, puts the usual banner back.
+  */
+  const [linkGoal, setLinkGoal] = useState<string | null>(null)
   useEffect(() => {
     if (hydratedFromUrl.current) return
     hydratedFromUrl.current = true
+    // A goal ad's `?goal=`, before the address is tidied into the shop's own keys.
+    setLinkGoal(goalSetupFor(new URLSearchParams(window.location.search).get('goal'))?.slug ?? null)
     const initial = decodeShopQuery(window.location.search)
     if (isEmptyQuery(initial) && initial.sort === EMPTY_QUERY.sort) return
     setQuery(initial)
@@ -475,6 +488,15 @@ export function ShopShell() {
     const shelf = p.get('shelf')
     return { match: p.get('match') === '1', shelf: shelf && /^[a-z0-9-]{1,60}$/.test(shelf) ? shelf : null }
   })
+  const linkGoalSetup = linkGoal ? goalSetupFor(linkGoal) : null
+  const goalBanner = linkGoalSetup && query.goals.includes(linkGoalSetup.goal) ? linkGoalSetup : null
+  const { heroOffer } = useQuizArmState()
+  const clearLinkGoal = () => {
+    if (!linkGoalSetup) return
+    track('shop_filter_apply', { facet: 'goal', value: linkGoalSetup.goal, on: false, results: results?.products.length ?? products.length })
+    handleQueryChange({ ...query, goals: query.goals.filter((g) => g !== linkGoalSetup.goal) })
+    setLinkGoal(null)
+  }
   const shelfFromLink = useRef(false)
   useEffect(() => {
     if (shelfFromLink.current || !arrival.shelf || isLoading) return
@@ -779,7 +801,11 @@ export function ShopShell() {
         The quiz first, as a compact strip rather than a takeover: what it is,
         one button, and a live example. The shop starts on the same screen.
       */}
-      <ShopQuizStrip />
+      {goalBanner ? (
+        <ShopGoalBanner slug={goalBanner.slug} label={goalLabelOf(goalBanner)} consult={heroOffer !== 'quiz-only'} onClear={clearLinkGoal} />
+      ) : (
+        <ShopQuizStrip />
+      )}
 
       <div className="sf-main">
       <div className="sf-shophead">

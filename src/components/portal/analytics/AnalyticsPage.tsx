@@ -81,7 +81,7 @@ const GROUPS: { id: string; label: string; dims: DimensionKey[] }[] = [
 ]
 
 /** The Ads tab's own breakdowns: tap one to narrow the page, the orders table included. */
-const AD_GROUPS: typeof GROUPS = [{ id: 'ads', label: 'Ads', dims: ['ad', 'entry', 'goal'] }]
+const AD_GROUPS: typeof GROUPS = [{ id: 'ads', label: 'Ads', dims: ['ad', 'entry', 'goal', 'built'] }]
 
 interface View {
   range: RangeKey

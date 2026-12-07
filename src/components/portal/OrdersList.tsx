@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Badge, Card, Input, Select } from '@/components/system'
 import { displayStatus, neverPaid } from '@/lib/orders/unpaid'
-import { ENTRY_ROUTES, ENTRY_ROUTE_LABELS, type Attribution } from '@/lib/attribution'
+import { BUILT_WITH_LABELS, ENTRY_ROUTES, ENTRY_ROUTE_LABELS, type Attribution } from '@/lib/attribution'
 import { GOAL_SETUP, goalLabelOf, goalSetupFor } from '@/lib/goals/setup'
 
 
@@ -194,6 +194,7 @@ export function OrdersList({ defaultChannel = 'all' }: { defaultChannel?: string
                       Ad: {o.attribution.utm_content}
                       {o.attribution.route ? ` · ${ENTRY_ROUTE_LABELS[o.attribution.route]}` : ''}
                       {o.attribution.goal ? ` · ${goalLabel(o.attribution.goal)}` : ''}
+                      {o.attribution.built && o.attribution.built !== 'none' ? ` · built with ${BUILT_WITH_LABELS[o.attribution.built]}` : ''}
                     </p>
                   )}
                 </div>

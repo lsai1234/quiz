@@ -1,5 +1,6 @@
 'use client'
 
+import { builtWithNow } from '@/lib/built-with'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { track } from '@/lib/analytics/events'
 import { LAST_CHANCE_SOURCE } from '@/lib/last-chance/source'
@@ -89,7 +90,7 @@ export function useOfferCheckout() {
           },
           // A consult stack's exclusions travel with the order (`orderSafetyFor`).
           safety: orderSafetyFor(useQuizStore.getState().answers),
-          attribution: getAttribution(useQuizStore.getState().answers.primaryGoal ?? null),
+          attribution: getAttribution(useQuizStore.getState().answers.primaryGoal ?? null, builtWithNow()),
         }),
       })
       const data: {

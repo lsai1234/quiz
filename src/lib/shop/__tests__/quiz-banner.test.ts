@@ -119,19 +119,21 @@ describe('a goal in the quiz link', () => {
 })
 
 describe('the banner’s ways in', () => {
-  it('opens the quiz with the goal ticked, whichever version the visitor is assigned', () => {
+  it('a goal opens its own screen, the choice of quiz with the goal picked, whichever version the visitor is assigned', () => {
     for (const offer of ['quiz-only', 'both'] as const) {
       const doors = bannerDoors(offer)
-      expect(doors.goalHref('muscle')).toBe('/quiz?goal=muscle&start=quiz')
+      expect(doors.goalHref('muscle')).toBe('/quiz?goal=muscle')
+      expect(doors.goalHref('cutting')).toBe('/quiz?goal=lean')
       // Never a version-specific link: `/quiz` serves the visitor's own arm.
-      expect(doors.cta.href).toBe('/quiz')
-      expect(doors.goalHref('muscle')).not.toMatch(/quizArm/)
+      expect(doors.cta).toEqual({ label: 'Build my stack', href: '/quiz' })
+      expect(doors.goalHref('muscle')).not.toMatch(/quizArm|start=/)
+      expect(doors.side).toEqual({ label: 'More goals', href: '/quiz', consult: false })
     }
   })
 
-  it('offers the consult beside the goals when the quiz page offers it, never in their way', () => {
-    expect(bannerDoors('quiz-only').side).toEqual({ label: 'More goals', href: '/quiz', consult: false })
-    expect(bannerDoors('both').side).toEqual({ label: 'Or try the Amp Consult · 1 to 6 minutes', href: CONSULT_START_HREF, consult: true })
+  it('names both quizzes, each with its length, when the quiz page offers both', () => {
+    expect(bannerDoors('both').eyebrow).toEqual(['Quick quiz · about 1 minute', 'or Amp Consult · 1 to 6 minutes'])
+    expect(bannerDoors('quiz-only').eyebrow).toEqual(['Quick quiz · about 1 minute'])
   })
 
   it('sends every way in to the consult for a visitor whose front door it is', () => {
@@ -139,7 +141,7 @@ describe('the banner’s ways in', () => {
     expect(doors.cta).toEqual({ label: 'Start with Amp', href: CONSULT_START_HREF })
     expect(doors.goalHref('hydration')).toBe(CONSULT_START_HREF)
     expect(doors.side.href).toBe(CONSULT_START_HREF)
-    expect(doors.eyebrow).toMatch(/Amp Consult/)
+    expect(doors.eyebrow.join(' ')).toMatch(/Amp Consult/)
   })
 
   it('reads the consult start link, and nothing else, as asking for the consult', () => {

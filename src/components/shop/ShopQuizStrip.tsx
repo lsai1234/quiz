@@ -40,9 +40,9 @@ import {
  * Sam, Priya, then Jo. The faces beside the button show whose it is.
  *
  * ── Where it ends ───────────────────────────────────────────────────────────
- * On the quiz's own first question. Tapping a goal opens the quiz with it
- * ticked (`/quiz?goal=…`, `lib/quiz-start-goal`), so the banner's last screen
- * is the quiz's first.
+ * On the quiz's own first question. Tapping a goal opens that goal's own
+ * screen (`/quiz?goal=…`): the quick quiz and the Amp Consult side by side,
+ * the goal already picked. "Build my stack" opens the chooser.
  *
  * ── Motion ──────────────────────────────────────────────────────────────────
  * It plays once, about 30 seconds, the first time it is on screen, then rests
@@ -373,7 +373,7 @@ export function ShopQuizStrip() {
   return (
     <section ref={rootRef} className="sf-qb" data-beat="you" aria-labelledby="shop-quiz-title" data-shop-quiz-tile>
       <div className="sf-wrap sf-qb-in">
-        <p className="sf-qb-eyebrow"><i aria-hidden />{doors.eyebrow}</p>
+        <p className="sf-qb-eyebrow sf-qbg-eyebrow"><i aria-hidden />{doors.eyebrow.map((part) => <span key={part}>{part}</span>)}</p>
         <h2 id="shop-quiz-title" className="sf-qb-title">
           A stack built around{' '}
           <span className="sf-qb-swap" aria-hidden>
@@ -382,7 +382,7 @@ export function ShopQuizStrip() {
           </span>
           <span className="sr-only">you</span>
         </h2>
-        <p className="sf-qb-lede">Answer a few quick questions about your training, diet and day, and we build the stack around them.</p>
+        <p className="sf-qb-lede">{heroOffer === 'both' ? 'Answer a few quick questions, or let Amp work it out from your week. Either way, the stack is built around you.' : 'Answer a few quick questions about your training, diet and day, and we build the stack around them.'}</p>
 
         <div className="sf-qb-stage">
           <div className="sf-qb-left">

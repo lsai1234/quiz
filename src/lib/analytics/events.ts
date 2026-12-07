@@ -15,7 +15,7 @@ import { getQuizArm } from '@/lib/experiments/client'
 import { testViewOpen } from '@/lib/samples/domain'
 import { forwardToPixel } from './meta-pixel'
 import { buildVisitContext, type VisitContext } from './visit'
-import { entryRouteFor, landingGoalOf, sanitiseAttribution, type Attribution } from '@/lib/attribution'
+import { entryRouteFor, landingGoalOf, sanitiseAttribution, type Attribution, type BuiltWith } from '@/lib/attribution'
 import { goalSlugOf } from '@/lib/goals/setup'
 
 export const SHOP_EVENTS = [
@@ -383,7 +383,8 @@ export function noteEntry(entry: { door?: 'quiz' | 'consult'; goal?: string | nu
  * @param goal the goal the stack being bought was built for, used only when
  *             the visit did not arrive with one.
  */
-export function getAttribution(goal?: string | null): Attribution | null {
+/** `built`: which quiz built what is being bought; anything not from a quiz's results page is `none`. */
+export function getAttribution(goal?: string | null, built: BuiltWith = 'none'): Attribution | null {
   if (typeof window === 'undefined') return null
   try {
     if (privacyOptedOut() || testViewOpen()) return null
@@ -396,6 +397,7 @@ export function getAttribution(goal?: string | null): Attribution | null {
       utm_term: ctx.utm_term,
       route: entryRouteFor(ctx.land, ctx.door),
       goal: landingGoalOf(ctx.land) ?? ctx.goal ?? goalSlugOf(goal ?? null),
+      built,
     })
   } catch {
     return null

@@ -30,6 +30,10 @@ interface Props {
  *
  * No intro animation: someone who tapped an ad sees the screen at once.
  */
+/** One way to build it: both cards share this, so neither reads as the main one. */
+const CARD =
+  'block w-full text-left rounded-2xl border border-white/15 bg-white/[0.04] p-4 min-h-[96px] hover:border-[#00D4FF]/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D4FF]/70'
+
 export function GoalLanding({ data, onStart }: Props) {
   const [trains, setTrains] = useState(false)
   const track: GoalTrack = data.track === 'wellbeing' && trains ? 'performance' : data.track
@@ -54,8 +58,10 @@ export function GoalLanding({ data, onStart }: Props) {
             <span
               className="inline-flex items-center px-2.5 py-1 rounded-full text-[12px] font-semibold text-[#00D4FF] border border-[#00D4FF]/35"
               style={{ fontFamily: 'var(--font-display)' }}
+              data-goal-selected
             >
-              {withLength(QUICK_QUIZ)}
+              <span aria-hidden className="mr-1.5">✓</span>
+              {data.label}
             </span>
             <h1
               className="mt-3 text-[2.15rem] leading-[1.05] font-black tracking-[-0.02em]"
@@ -112,39 +118,35 @@ export function GoalLanding({ data, onStart }: Props) {
           </div>
         )}
 
-        <p className="mt-5 text-[14px] font-semibold text-white/90" style={{ fontFamily: 'var(--font-display)' }} data-question-count>
-          {GOAL_LANDING.questions(data.questions[track])}
-        </p>
-
-        <p className="mt-2 text-[13px] leading-relaxed text-white/65" data-hub-line>
+        <p className="mt-5 text-[13px] leading-relaxed text-white/65" data-hub-line>
           {hubLine}
         </p>
 
-        <div className="mt-6">
-          <button
-            type="button"
-            onClick={() => onStart(track)}
-            className="w-full min-h-[56px] rounded-xl bg-[#00D4FF] text-[#0A0A0A] text-[17px] font-bold tracking-tight active:scale-[0.99] motion-reduce:active:scale-100 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0A0A] focus-visible:ring-white"
-            style={{ fontFamily: 'var(--font-display)' }}
-            data-testid="goal-start"
-          >
-            {GOAL_LANDING.start}
+        {/* The two ways to build it, as equals: neither picked, bigger or brighter. */}
+        <div className={`mt-6 grid gap-3 ${data.consult ? 'sm:grid-cols-2' : ''}`} role="group" aria-label={GOAL_LANDING.choose}>
+          <button type="button" onClick={() => onStart(track)} className={CARD} data-testid="goal-start">
+            <span className="block text-[17px] font-bold leading-tight text-white" style={{ fontFamily: 'var(--font-display)' }}>
+              {withLength(QUICK_QUIZ)}
+            </span>
+            <span className="mt-1.5 block text-[14px] leading-snug text-white/70" data-question-count>
+              {GOAL_LANDING.quickCard(data.questions[track])}
+            </span>
           </button>
-        </div>
-
-        <div className="mt-6 flex flex-col gap-3 text-[14px]">
           {data.consult && (
-            <Link
-              href={`/consult?goal=${encodeURIComponent(data.slug)}`}
-              className="self-start text-white/85 underline underline-offset-4 decoration-white/30 hover:text-white rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D4FF]/70"
-            >
-              {GOAL_LANDING.consult}
-              <span className="text-white/60 no-underline"> · {AMP_CONSULT.length.toLowerCase()}</span>
+            <Link href={`/consult?goal=${encodeURIComponent(data.slug)}`} className={CARD} data-testid="goal-consult">
+              <span className="block text-[17px] font-bold leading-tight text-white" style={{ fontFamily: 'var(--font-display)' }}>
+                {withLength(AMP_CONSULT)}
+              </span>
+              <span className="mt-1.5 block text-[14px] leading-snug text-white/70">{GOAL_LANDING.consultCard}</span>
             </Link>
           )}
+        </div>
+
+        <div className="mt-5 text-[14px]">
           <Link
             href={`/shop?goal=${encodeURIComponent(data.slug)}`}
-            className="self-start text-white/85 underline underline-offset-4 decoration-white/30 hover:text-white rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D4FF]/70"
+            className="text-white/85 underline underline-offset-4 decoration-white/30 hover:text-white rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D4FF]/70"
+            data-goal-browse
           >
             {GOAL_LANDING.browse(data.name)}
           </Link>

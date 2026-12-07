@@ -2,7 +2,8 @@ import { GOALS_DATA } from '@/lib/quiz-goals'
 import type { Goal } from '@/lib/types'
 import type { IconName } from '@/components/ui/Icon'
 import type { HeroOffer } from '@/lib/experiments/consult'
-import { CONSULT_START_HREF, startGoalHref } from '@/lib/quiz-start-goal'
+import { CONSULT_START_HREF } from '@/lib/quiz-start-goal'
+import { goalLandingHref, goalSlugOf } from '@/lib/goals/setup'
 import { AMP_CONSULT, QUICK_QUIZ, withLength } from '@/lib/entry-copy'
 
 /**
@@ -184,11 +185,11 @@ export function dotWaves(example: number, count: number, picks: number[]): [numb
  * Where the banner's ways in go, for what the quiz page offers this visitor
  * (the hub's consult rollout, `heroOfferFor`).
  *
- *   quiz-only     a goal opens the quiz with it ticked; "More goals" opens it
- *                 from the start.
- *   both          the same, and the small link beside the question becomes
- *                 "Or ask Amp": the consult, offered, never in the way of a
- *                 one-tap start.
+ *   both          the banner names both quizzes, each with its length, as
+ *                 equals. "Build my stack" opens the chooser (`/quiz`), and a
+ *                 goal opens that goal's own screen (`/quiz?goal=…`), where the
+ *                 two are offered side by side with the goal already picked.
+ *   quiz-only     the same ways in, naming only the quick quiz.
  *   consult-only  this visitor's front door is the consult (a split test, or
  *                 the consult for everyone), so every way in opens it. A goal
  *                 isn't carried in: the consult asks its own way.
@@ -197,7 +198,8 @@ export function dotWaves(example: number, count: number, picks: number[]): [numb
  * the visitor is assigned, so the hub's v1/v2 split stays a fair comparison.
  */
 export interface BannerDoors {
-  eyebrow: string
+  /** The line above the title: each way in with its length. */
+  eyebrow: string[]
   cta: { label: string; href: string }
   goalHref: (goal: Goal) => string
   side: { label: string; href: string; consult: boolean }
@@ -206,18 +208,16 @@ export interface BannerDoors {
 export function bannerDoors(offer: HeroOffer): BannerDoors {
   if (offer === 'consult-only') {
     return {
-      eyebrow: withLength(AMP_CONSULT),
+      eyebrow: [withLength(AMP_CONSULT)],
       cta: { label: 'Start with Amp', href: CONSULT_START_HREF },
       goalHref: () => CONSULT_START_HREF,
       side: { label: 'More goals', href: CONSULT_START_HREF, consult: true },
     }
   }
   return {
-    eyebrow: withLength(QUICK_QUIZ),
-    cta: { label: 'Start the quick quiz', href: '/quiz' },
-    goalHref: (goal) => startGoalHref(goal),
-    side: offer === 'both'
-      ? { label: `Or try the ${withLength(AMP_CONSULT)}`, href: CONSULT_START_HREF, consult: true }
-      : { label: 'More goals', href: '/quiz', consult: false },
+    eyebrow: offer === 'both' ? [withLength(QUICK_QUIZ), `or ${withLength(AMP_CONSULT)}`] : [withLength(QUICK_QUIZ)],
+    cta: { label: 'Build my stack', href: '/quiz' },
+    goalHref: (goal) => (goalSlugOf(goal) ? goalLandingHref(goalSlugOf(goal)!) : '/quiz'),
+    side: { label: 'More goals', href: '/quiz', consult: false },
   }
 }

@@ -54,8 +54,8 @@ function kindOf(o: Order): 'plan' | 'oneOff' | null {
   return 'oneOff'
 }
 
-/** Filters on the analytics page that an order can answer: the ad, the way in, the goal. */
-const ORDER_DIMS = new Set(['ad', 'entry', 'goal'])
+/** Filters on the analytics page that an order can answer: the ad, the way in, the goal, which quiz built it. */
+const ORDER_DIMS = new Set(['ad', 'entry', 'goal', 'built'])
 
 function matches(o: Order, filters: SegmentFilter[]): boolean {
   const a = o.attribution ?? null
@@ -63,6 +63,8 @@ function matches(o: Order, filters: SegmentFilter[]): boolean {
     if (f.dim === 'ad') return f.value === '__none__' ? !a?.utm_content : a?.utm_content === f.value
     if (f.dim === 'entry') return (a?.route ?? entryRouteFor(null)) === f.value
     if (f.dim === 'goal') return a?.goal === f.value
+    // Orders from before it was recorded say nothing: they match no value.
+    if (f.dim === 'built') return a?.built === f.value
     return true
   })
 }

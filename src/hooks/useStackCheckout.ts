@@ -1,5 +1,6 @@
 'use client'
 
+import { builtWithNow } from '@/lib/built-with'
 import { useState, useCallback, useRef } from 'react'
 import type { SupplierAddress } from '@/lib/supplier/types'
 import {
@@ -265,7 +266,7 @@ export function useStackCheckout() {
           ...(subOpts.guide ? { guide: subOpts.guide } : {}),
           ...(subOpts.source ? { source: subOpts.source } : {}),
           // Which ad, which way in, which goal. Checked server-side.
-          attribution: getAttribution(answers?.primaryGoal ?? answers?.goals?.[0] ?? null),
+          attribution: getAttribution(answers?.primaryGoal ?? answers?.goals?.[0] ?? null, builtWithNow()),
         }
         await runFinalize(payload, result.checkout)
         return
@@ -308,7 +309,7 @@ export function useStackCheckout() {
             // The stack guide's seed. Checked server-side; kept with the order.
             ...(subOpts.guide ? { guide: subOpts.guide } : {}),
             // Which ad, which way in, which goal. Checked server-side.
-            attribution: getAttribution(answers?.primaryGoal ?? answers?.goals?.[0] ?? null),
+            attribution: getAttribution(answers?.primaryGoal ?? answers?.goals?.[0] ?? null, builtWithNow()),
           }),
         })
         const data: { checkoutUrl?: string; mock?: boolean; orderId?: string; error?: string; bonusChanged?: boolean; guide?: string | null } | null =

@@ -18,7 +18,7 @@
  * beacon was lost, and the funnel can only ever narrow — the shape a funnel has
  * to have for "where are people falling off?" to have an answer.
  */
-import { ENTRY_ROUTE_LABELS, entryRouteFor, landingGoalOf, splitCampaign } from '@/lib/attribution'
+import { BUILT_WITH_LABELS, ENTRY_ROUTE_LABELS, entryRouteFor, landingGoalOf, splitCampaign } from '@/lib/attribution'
 import { goalLabelOf, goalSetupFor, goalSlugOf } from '@/lib/goals/setup'
 import type { SessionRow } from './sessions'
 
@@ -453,6 +453,7 @@ export const DIMENSIONS = {
   ad: { label: 'Ad', base: 'visits' },
   entry: { label: 'Way in', base: 'visits' },
   goal: { label: 'Goal', base: 'visits' },
+  built: { label: 'Built with', base: 'visits' },
   country: { label: 'Country', base: 'visits' },
   landing_path: { label: 'First page', base: 'visits' },
   age_bracket: { label: 'Age', base: 'starters' },
@@ -494,6 +495,12 @@ export function valueOf(r: SessionRow, dim: DimensionKey): string | null {
   }
   // Worked out from the first page and the first quiz started, as on the order.
   if (dim === 'entry') return r.landing_path === null && r.source === null ? null : entryRouteFor(r.landing_path, r.door)
+  // The quiz they started, as on the order; a visit that started none built with neither.
+  if (dim === 'built') {
+    if (r.door === 'consult') return 'amp-consult'
+    if (r.door === 'quiz') return 'quick-quiz'
+    return r.landing_path === null && r.source === null ? null : 'none'
+  }
   // The goal a goal link carried, else the one they made their main goal in the quiz.
   if (dim === 'goal') return landingGoalOf(r.landing_path) ?? goalSlugOf(r.primary_goal)
   // Every shared card has its own link; together they are one way in.
@@ -517,6 +524,7 @@ const LABELS: Partial<Record<DimensionKey, Record<string, string>>> = {
   arm: { v1: 'Original quiz', v2: 'Adaptive quiz' },
   door: { quiz: 'Quick quiz', consult: 'Amp Consult' },
   entry: ENTRY_ROUTE_LABELS,
+  built: BUILT_WITH_LABELS,
   landing_path: { '/': 'Home page (the shop)', '/quiz': 'The quiz', '/s/*': 'A shared stack card', '/shop': 'Shop' },
   weekday: Object.fromEntries(WEEKDAYS.map((d, i) => [String(i), d])),
   hour: Object.fromEntries(Array.from({ length: 24 }, (_, h) => [String(h), `${pad(h)}:00`])),
