@@ -24,10 +24,14 @@ export function startGoalFrom(search: string): Goal | null {
   return goalSetupFor(new URLSearchParams(search).get(START_GOAL_PARAM))?.goal ?? null
 }
 
-/** The link to a goal's own screen, by its public slug. */
+/**
+ * The shop banner's goal link: the quiz, started straight away from the goal
+ * (`start=quiz`), because tapping the goal on the banner was the first answer.
+ * Without `start=quiz` the same address shows the goal's own screen.
+ */
 export function startGoalHref(goal: Goal): string {
   const slug = goalSetupFor(goal)?.slug ?? goal
-  return `/quiz?${START_GOAL_PARAM}=${encodeURIComponent(slug)}`
+  return `/quiz?${START_GOAL_PARAM}=${encodeURIComponent(slug)}&start=quiz`
 }
 
 let chip: Goal | null = null

@@ -24,7 +24,7 @@ export const GOALS_DATA: Array<{ id: Goal; label: string; icon: string }> = [
 export const WELLBEING_DATA: Array<{ id: Goal; label: string; icon: string }> = [
   { id: 'sleep-better',    label: 'Sleep better',        icon: 'moon' },
   { id: 'less-stress',     label: 'Less stress',         icon: 'wave' },
-  { id: 'focus',           label: 'Focus & brain fog',   icon: 'crosshair' },
+  { id: 'focus',           label: 'Focus',               icon: 'crosshair' },
   { id: 'immune',          label: 'Immune support',      icon: 'shield' },
   { id: 'skin-hair-nails', label: 'Skin, hair & nails',  icon: 'sparkle' },
   { id: 'gut-health',      label: 'Gut health',          icon: 'spiral' },

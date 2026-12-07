@@ -1,4 +1,5 @@
 import type { Goal } from '@/lib/types'
+import type { ConsultGoal } from '@/lib/consult/types'
 import { GOALS_DATA, WELLBEING_DATA } from '@/lib/quiz-goals'
 
 /**
@@ -35,26 +36,28 @@ export interface GoalSetup {
   track: GoalTrack
   bundle: string | null
   amp: 'calm' | 'charged' | 'watching'
+  /** The Amp Consult's nearest goal tile, ticked by `/consult?goal={slug}`. */
+  consult: ConsultGoal
 }
 
 export const GOAL_SETUP: readonly GoalSetup[] = [
   // ── Performance ──
-  { slug: 'muscle',      goal: 'muscle',      name: 'muscle',             track: 'performance', bundle: 'leg-day-loading', amp: 'charged' },
-  { slug: 'lean',        goal: 'cutting',     name: 'lean',               track: 'performance', bundle: null,              amp: 'charged' },
-  { slug: 'energy',      goal: 'energy',      name: 'energy',             track: 'performance', bundle: 'early-shift',     amp: 'charged' },
-  { slug: 'performance', goal: 'performance', name: 'performance',        track: 'performance', bundle: 'game-day',        amp: 'charged' },
-  { slug: 'recovery',    goal: 'recovery',    name: 'recovery',           track: 'performance', bundle: 'wind-down-sunday', amp: 'calm' },
-  { slug: 'mass',        goal: 'bulking',     name: 'mass',               track: 'performance', bundle: null,              amp: 'charged' },
-  { slug: 'hydration',   goal: 'hydration',   name: 'hydration',          track: 'performance', bundle: 'game-day',        amp: 'watching' },
-  { slug: 'health',      goal: 'health',      name: 'health',             track: 'performance', bundle: null,              amp: 'calm' },
+  { slug: 'muscle',      goal: 'muscle',      name: 'muscle',             track: 'performance', bundle: 'leg-day-loading', amp: 'charged', consult: 'performance' },
+  { slug: 'lean',        goal: 'cutting',     name: 'lean',               track: 'performance', bundle: null,              amp: 'charged', consult: 'performance' },
+  { slug: 'energy',      goal: 'energy',      name: 'energy',             track: 'performance', bundle: 'early-shift',     amp: 'charged', consult: 'energy' },
+  { slug: 'performance', goal: 'performance', name: 'performance',        track: 'performance', bundle: 'game-day',        amp: 'charged', consult: 'performance' },
+  { slug: 'recovery',    goal: 'recovery',    name: 'recovery',           track: 'performance', bundle: 'wind-down-sunday', amp: 'calm', consult: 'sleep' },
+  { slug: 'mass',        goal: 'bulking',     name: 'mass',               track: 'performance', bundle: null,              amp: 'charged', consult: 'performance' },
+  { slug: 'hydration',   goal: 'hydration',   name: 'hydration',          track: 'performance', bundle: 'game-day',        amp: 'watching', consult: 'performance' },
+  { slug: 'health',      goal: 'health',      name: 'health',             track: 'performance', bundle: null,              amp: 'calm', consult: 'allround' },
   // ── Everyday ──
-  { slug: 'sleep',           goal: 'sleep-better',    name: 'sleep',                track: 'wellbeing', bundle: 'wind-down-sunday', amp: 'calm' },
-  { slug: 'stress',          goal: 'less-stress',     name: 'stress',               track: 'wellbeing', bundle: 'deadline-week',    amp: 'calm' },
-  { slug: 'focus',           goal: 'focus',           name: 'focus',                track: 'wellbeing', bundle: null,               amp: 'watching' },
-  { slug: 'immune',          goal: 'immune',          name: 'immune support',       track: 'wellbeing', bundle: null,               amp: 'calm' },
-  { slug: 'skin-hair-nails', goal: 'skin-hair-nails', name: 'skin, hair and nails', track: 'wellbeing', bundle: null,               amp: 'calm' },
-  { slug: 'gut',             goal: 'gut-health',      name: 'gut health',           track: 'wellbeing', bundle: null,               amp: 'calm' },
-  { slug: 'menopause',       goal: 'menopause',       name: 'menopause support',    track: 'wellbeing', bundle: null,               amp: 'calm' },
+  { slug: 'sleep',           goal: 'sleep-better',    name: 'sleep',                track: 'wellbeing', bundle: 'wind-down-sunday', amp: 'calm', consult: 'sleep' },
+  { slug: 'stress',          goal: 'less-stress',     name: 'stress',               track: 'wellbeing', bundle: 'deadline-week',    amp: 'calm', consult: 'sleep' },
+  { slug: 'focus',           goal: 'focus',           name: 'focus',                track: 'wellbeing', bundle: null,               amp: 'watching', consult: 'focus' },
+  { slug: 'immune',          goal: 'immune',          name: 'immune support',       track: 'wellbeing', bundle: null,               amp: 'calm', consult: 'allround' },
+  { slug: 'skin-hair-nails', goal: 'skin-hair-nails', name: 'skin, hair and nails', track: 'wellbeing', bundle: null,               amp: 'calm', consult: 'allround' },
+  { slug: 'gut',             goal: 'gut-health',      name: 'gut health',           track: 'wellbeing', bundle: null,               amp: 'calm', consult: 'allround' },
+  { slug: 'menopause',       goal: 'menopause',       name: 'menopause support',    track: 'wellbeing', bundle: null,               amp: 'calm', consult: 'allround' },
 ]
 
 const BY_KEY = new Map<string, GoalSetup>()

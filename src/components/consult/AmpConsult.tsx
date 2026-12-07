@@ -1,6 +1,8 @@
 'use client'
 
 import { pinpointReactionLine, pinpointView } from '@/lib/consult/pinpoint/screen'
+import type { ConsultGoal } from '@/lib/consult/types'
+import { AMP_CONSULT, withLength } from '@/lib/entry-copy'
 import { roundHeading, roundView } from '@/lib/consult/patterns/round'
 import { isConsultVersion } from '@/lib/experiments/consult'
 import { expectedQuestions } from '@/lib/consult/pinpoint/expect'
@@ -92,11 +94,20 @@ interface Props {
    * preview at /quizv2 sets it from whether the server has an OpenAI key.
    */
   ai?: boolean
+  /**
+   * Which consult to run whatever the hub says (a `?consultVersion=` link still
+   * wins). `/consult`, where the ads link, is always the pattern-led one.
+   */
+  version?: 'classic' | 'patterns'
+  /** A goal to start with ticked (`/consult?goal=sleep`). Only on a fresh consult. */
+  startGoal?: ConsultGoal | null
+  /** Say which way in this is and how long it takes, on the first scene (`/consult`). */
+  showLength?: boolean
 }
 
 const PINPOINT_SCENES: SceneId[] = ['follow-move', 'follow-rest', 'follow-fuel', 'pinpoint']
 
-export function AmpConsult({ onExit, onComplete, onHandoff, initial, loadProducts, reopen, ai }: Props) {
+export function AmpConsult({ onExit, onComplete, onHandoff, initial, loadProducts, reopen, ai, version: forcedVersion, startGoal, showLength }: Props) {
   const persist = !initial
   const [reopened] = useState(() => (reopen ? finishedConsult() : null))
   const [state, dispatch] = useReducer(flowReducer, undefined, () =>
@@ -215,11 +226,18 @@ export function AmpConsult({ onExit, onComplete, onHandoff, initial, loadProduct
     const v = new URLSearchParams(window.location.search).get('consultVersion')
     return isConsultVersion(v) ? v : null
   })
-  const version = linkVersion ?? (hubResolved ? hubVersion : null)
+  const version = linkVersion ?? forcedVersion ?? (hubResolved ? hubVersion : null)
   useEffect(() => {
     if (!persist || boot !== 'ready' || !version) return
     dispatch({ type: 'version', engine: version === 'patterns' ? 'patterns' : null })
   }, [persist, boot, version])
+  // A goal from the link, ticked on a fresh consult only: never over a resumed one.
+  const presetDone = useRef(false)
+  useEffect(() => {
+    if (presetDone.current || !persist || boot !== 'ready' || !startGoal) return
+    presetDone.current = true
+    if (state.history.length === 0 && state.answers.goals.length === 0) dispatch({ type: 'answer', patch: { goals: [startGoal] } })
+  }, [persist, boot, startGoal, state.history.length, state.answers.goals.length])
   // The founder preview decides for itself (it's on whenever the server has a
   // key); everywhere else follows the hub's switch.
   const consultAi = ai ?? hubAi
@@ -604,6 +622,14 @@ export function AmpConsult({ onExit, onComplete, onHandoff, initial, loadProduct
             ) : undefined
           }
         >
+          {showLength && state.history.length === 0 && (
+            <p
+              data-consult-length
+              style={{ marginBottom: 'var(--amp-space-3)', color: 'var(--amp-ink-2)', fontSize: 'var(--amp-text-meta)', textAlign: 'center' }}
+            >
+              {withLength(AMP_CONSULT)}
+            </p>
+          )}
           {comfortNote === state.sceneId && (
             <div className="amp-anim-rise" style={{ marginBottom: 'var(--amp-space-4)' }}>
               <Hint>I’ve made everything a little bigger. “Standard size” undoes it.</Hint>

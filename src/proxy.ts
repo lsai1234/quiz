@@ -59,11 +59,36 @@ const PLAUSIBLE = /^[A-Za-z0-9-]{2,32}$/
  */
 const QUIZ_PARAMS = ['ref', 'then', 'test', 'quizArm', 'consultArm', 'emailGate', 'person', 'track']
 
+/**
+ * ── A goal's own screen ─────────────────────────────────────────────────────
+ * `/quiz?goal=muscle` is what an ad for a goal links to. A known goal is
+ * served by `/quiz/goal/[slug]` (the address bar keeps the link, tags and
+ * all), so `/quiz` stays static for everyone else. `start=quiz` (the shop
+ * banner) goes straight into the quiz instead; an unknown goal gets the chooser.
+ * The slugs are listed here rather than imported: proxy keeps no app modules.
+ */
+export const GOAL_SLUGS = new Set([
+  'muscle', 'lean', 'energy', 'performance', 'recovery', 'mass', 'hydration', 'health',
+  'sleep', 'stress', 'focus', 'immune', 'skin-hair-nails', 'gut', 'menopause',
+])
+
+function goalScreen(req: NextRequest): URL | null {
+  if (req.nextUrl.pathname !== '/quiz') return null
+  const goal = req.nextUrl.searchParams.get('goal')?.toLowerCase()
+  if (!goal || !GOAL_SLUGS.has(goal) || req.nextUrl.searchParams.get('start') === 'quiz') return null
+  const url = req.nextUrl.clone()
+  url.pathname = `/quiz/goal/${goal}`
+  return url
+}
+
 export function proxy(req: NextRequest) {
   const toQuiz = req.nextUrl.pathname === '/' && QUIZ_PARAMS.some((k) => req.nextUrl.searchParams.has(k))
+  const goalUrl = goalScreen(req)
   const response = toQuiz
     ? NextResponse.redirect(new URL(`/quiz${req.nextUrl.search}`, req.url), 307)
-    : NextResponse.next()
+    : goalUrl
+      ? NextResponse.rewrite(goalUrl)
+      : NextResponse.next()
 
   const ref = req.nextUrl.searchParams.get('ref')
   if (ref && PLAUSIBLE.test(ref)) {

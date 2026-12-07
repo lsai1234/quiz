@@ -98,15 +98,23 @@ describe('the quiz banner', () => {
 })
 
 describe('a goal in the quiz link', () => {
-  it('accepts a training goal', () => {
+  it('accepts every goal, by its public slug or the quiz’s own id', () => {
     expect(startGoalFrom('?goal=muscle')).toBe('muscle')
     expect(startGoalFrom('?ref=abc&goal=hydration')).toBe('hydration')
+    expect(startGoalFrom('?goal=sleep')).toBe('sleep-better')
+    expect(startGoalFrom('?goal=sleep-better')).toBe('sleep-better')
+    expect(startGoalFrom('?goal=lean')).toBe('cutting')
   })
 
   it('ignores anything else', () => {
     expect(startGoalFrom('')).toBeNull()
-    expect(startGoalFrom('?goal=sleep-better')).toBeNull()
+    expect(startGoalFrom('?goal=world-peace')).toBeNull()
     expect(startGoalFrom('?goal=<script>')).toBeNull()
+  })
+
+  it('starts the quiz straight away from the shop banner', () => {
+    expect(startGoalHref('muscle')).toBe('/quiz?goal=muscle&start=quiz')
+    expect(startGoalHref('cutting')).toBe('/quiz?goal=lean&start=quiz')
   })
 })
 

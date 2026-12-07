@@ -197,3 +197,10 @@ describe('orders by ad', () => {
     expect(adOrdersReport(orders, NOW, [{ dim: 'ad', value: 'b' }]).rows[0].ad).toBe('b')
   })
 })
+
+describe('the goal screens’ addresses', () => {
+  it('proxy rewrites exactly the goals in setup.ts', async () => {
+    const { GOAL_SLUGS } = await import('@/proxy')
+    expect([...GOAL_SLUGS].sort()).toEqual(GOAL_SETUP.map((g) => g.slug).sort())
+  })
+})

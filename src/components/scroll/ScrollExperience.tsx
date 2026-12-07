@@ -13,7 +13,14 @@ import dynamic from 'next/dynamic'
 import { hasActiveConsultSession } from '@/lib/consult/persist'
 import { CHANGE_ANSWERS_HASH, clearResultsOpen, resultsOpenFor } from '@/lib/consult/results-tab'
 import { HUB_PLAN_COPY } from '@/lib/hub-plan/copy'
-import { START_GOAL_PARAM, START_PARAM, setPendingStartGoal, startGoalFrom, wantsConsult } from '@/lib/quiz-start-goal'
+import { START_GOAL_PARAM, START_PARAM, setGoalChip, setPendingStartGoal, wantsConsult } from '@/lib/quiz-start-goal'
+import { goalSetupFor, type GoalTrack } from '@/lib/goals/setup'
+import type { GoalLandingData } from '@/lib/goals/landing'
+import { pickWellbeingQuestions } from '@/lib/quiz-followups'
+import type { Goal } from '@/lib/types'
+import { GoalLanding } from '@/components/entry/GoalLanding'
+import { EntryHeader } from '@/components/entry/EntryHeader'
+import type { ConsultGoal } from '@/lib/consult/types'
 
 /** The quiz in hub mode, after joining the hub on its own: no results page, straight to the hub. */
 const HubSetupFinish = dynamic(() => import('./HubSetupFinish').then((m) => m.HubSetupFinish), { ssr: false })
@@ -37,9 +44,40 @@ const Act4Reveal = dynamic(loadReveal, {
   loading: () => <div className="bg-[#F5F5F0] min-h-screen" />,
 })
 
-type Act = 1 | 2 | 3 | 4 | 5
+/** Act 0 is a goal's own screen (`/quiz?goal=…`), before the quiz. */
+type Act = 0 | 1 | 2 | 3 | 4 | 5
+
+/** Take one parameter off the address without a navigation, keeping the rest (an ad's tags). */
+function dropParam(name: string) {
+  const params = new URLSearchParams(window.location.search)
+  if (!params.has(name)) return
+  params.delete(name)
+  const rest = params.toString()
+  window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash)
+}
+
+/**
+ * Start the quick quiz with a goal already chosen: from a goal's screen, or a
+ * goal tapped on the shop's quiz banner. "What's the main goal?" is skipped
+ * (unless the goal has follow-ups, which that step then asks alone), the track
+ * is the goal's, and the first question shows the goal as a ticked chip.
+ */
+function startQuizFromGoal(goal: Goal, track: GoalTrack) {
+  const q = useQuizStore.getState()
+  q.reset()
+  clearResultsOpen()
+  q.setConsultExclusions(null)
+  q.setAnswer('track', track)
+  q.setGoals([goal])
+  setPendingStartGoal(goal)
+  setGoalChip(goal)
+  q.setStep(pickWellbeingQuestions([goal]).length > 0 ? 0 : 1)
+  dropParam(START_GOAL_PARAM)
+  dropParam(START_PARAM)
+}
 
 const TRANSITIONS: Record<Act, string> = {
+  0: '',
   1: 'animate-[fade-in_0.6s_ease_both]',
   2: 'animate-[slide-from-right_0.5s_cubic-bezier(0.22,1,0.36,1)_both]',
   // Act 3 enters with no wrapper fade so the charge rail can morph seamlessly
@@ -49,8 +87,21 @@ const TRANSITIONS: Record<Act, string> = {
   5: 'animate-[slide-from-right_0.5s_cubic-bezier(0.22,1,0.36,1)_both]',
 }
 
-export function ScrollExperience() {
-  const [act, setAct] = useState<Act>(1)
+interface Props {
+  /**
+   * A goal's own screen (`/quiz?goal=muscle`, rewritten by `proxy.ts` to
+   * `/quiz/goal/[slug]`). Shown first, in place of the chooser.
+   */
+  landing?: GoalLandingData
+  /**
+   * `/consult`: the pattern-led Amp Consult straight away, with no chooser,
+   * and the goal from `?goal=` ticked.
+   */
+  consultEntry?: { goal: ConsultGoal | null }
+}
+
+export function ScrollExperience({ landing, consultEntry }: Props = {}) {
+  const [act, setAct] = useState<Act>(landing ? 0 : consultEntry ? 2 : 1)
   /**
    * `/?then=hub`: they've just joined the hub on its own (`lib/hub-plan`). The
    * quiz runs straight away, and its end saves their training answers and
@@ -63,7 +114,7 @@ export function ScrollExperience() {
    * the same hero before it, the same analysis and reveal after it once the
    * handoff (level 3 of the consult build) is wired.
    */
-  const [consult, setConsult] = useState(false)
+  const [consult, setConsult] = useState(Boolean(consultEntry))
   const [animKey, setAnimKey] = useState(0)
   const [reducedMotion, setReducedMotion] = useState(false)
   // Resume-prompt state. `hydrated` flips once the persisted store has been
@@ -133,28 +184,22 @@ export function ScrollExperience() {
     }
 
     /*
-      `/quiz?goal=muscle`: a goal tapped on the shop's quiz banner. That tap
-      was the quiz's first answer, so the quiz starts on the training track
-      with the goal ticked. The parameter comes off the address straight away,
-      so a refresh doesn't start the quiz over.
+      `/quiz?goal=muscle&start=quiz`: a goal tapped on the shop's quiz banner.
+      That tap was the quiz's first answer, so the quiz starts straight away
+      from the goal. Without `start=quiz` a known goal shows its own screen
+      (`landing`, act 0); an unknown one is dropped and the chooser shows.
     */
-    const startGoal = startGoalFrom(window.location.search)
-    if (startGoal) {
-      const q = useQuizStore.getState()
-      q.reset()
-      clearResultsOpen()
-      q.setAnswer('track', 'performance')
-      q.setGoals([startGoal])
-      setPendingStartGoal(startGoal)
-      const params = new URLSearchParams(window.location.search)
-      params.delete(START_GOAL_PARAM)
-      const rest = params.toString()
-      window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash)
+    const linked = new URLSearchParams(window.location.search)
+    const linkedGoal = goalSetupFor(linked.get(START_GOAL_PARAM))
+    if (linkedGoal && linked.get(START_PARAM) === 'quiz') {
+      startQuizFromGoal(linkedGoal.goal, linkedGoal.track)
       setResumeDismissed(true)
       setAct(2)
       setAnimKey((k) => k + 1)
       return
     }
+    if (landing || consultEntry) return
+    if (linked.has(START_GOAL_PARAM)) dropParam(START_GOAL_PARAM)
 
     if (new URLSearchParams(window.location.search).get('then') === 'hub') {
       // The hub is about training: the performance track asks how they train.
@@ -231,6 +276,7 @@ export function ScrollExperience() {
         }
       })()
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   /*
@@ -337,7 +383,19 @@ export function ScrollExperience() {
           </div>
         </div>
       )}
-      {!restoring && <div key={animKey} className={TRANSITIONS[act]}>
+      {/* No entrance on arrival: a direct link shows its screen at once. */}
+      {!restoring && <div key={animKey} className={animKey === 0 ? '' : TRANSITIONS[act]}>
+        {act === 0 && landing && (
+          <GoalLanding
+            data={landing}
+            onStart={(track) => {
+              startQuizFromGoal(landing.goal, track)
+              setResumeDismissed(true)
+              setConsult(false)
+              goTo(2)
+            }}
+          />
+        )}
         {act === 1 && (
           <Act1Hero
             onEnterQuiz={() => {
@@ -353,8 +411,12 @@ export function ScrollExperience() {
             reducedMotion={reducedMotion}
           />
         )}
+        {act === 2 && consult && consultEntry && <div className="bg-[#0A0A0A]"><EntryHeader /></div>}
         {act === 2 && consult && (
           <AmpConsult
+            version={consultEntry ? 'patterns' : undefined}
+            startGoal={consultEntry?.goal ?? null}
+            showLength={Boolean(consultEntry)}
             reopen={reopenConsult}
             onExit={() => { setConsult(false); setReopenConsult(false); goTo(1) }}
             // The consult has already loaded the results page's data into the

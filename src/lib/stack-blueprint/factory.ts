@@ -710,7 +710,7 @@ function buildWellbeingReason(goal: Goal, product: CatalogueProduct, answers: Qu
     else if (wb.stressPattern === 'all-day') suffix = ' Chosen for the all-day tension you described.'
     else if (wb.stressPattern === 'morning-fog' || wb.stressPattern === 'afternoon-crash') suffix = ' Supports steadier energy through the dips you described.'
   } else if (goal === 'focus') {
-    suffix = ' Chosen for your focus and brain fog goal.'
+    suffix = ' Chosen for your focus goal.'
   } else if (goal === 'immune') {
     if (wb.immuneBaseline === 'often') suffix = ' You said you catch everything going round — this is the foundation to build from.'
     else if (wb.immuneBaseline === 'rarely') suffix = ' A light insurance pick, since you said you rarely get ill.'
