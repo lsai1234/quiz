@@ -74,14 +74,15 @@ const nextConfig: NextConfig = {
 
       // The customer hub moved /hub → /myhub and the founders' hub /portal →
       // /founderhub when the site moved to the apex domain. Emails already in
-      // people's inboxes deep-link into /hub?change=… — query strings are
-      // carried over by Next automatically, so those keep working. Temporary
+      // people's inboxes deep-link into /hub?change=… (see `app/hub/page.tsx`). Temporary
       // (307) rather than permanent: these paths stay ours to reuse, and a 308
       // is cached by the browser until it is cleared. The *host* redirect off
       // quiz.getchrgd.co.uk is the opposite case and should be a 301 — see
       // docs/DOMAIN_SETUP.md.
-      { source: '/hub', destination: '/myhub', permanent: false },
-      { source: '/hub/:path*', destination: '/myhub/:path*', permanent: false },
+      // `/hub` itself is now the public member hub page (what the ads link
+      // to); the page sends a link carrying the members' hub's own parameters
+      // (an email's `?change=…`) on to /myhub, so those still work.
+      { source: '/hub/:path+', destination: '/myhub/:path+', permanent: false },
       { source: '/portal', destination: '/founderhub', permanent: false },
       { source: '/portal/:path*', destination: '/founderhub/:path*', permanent: false },
     ];

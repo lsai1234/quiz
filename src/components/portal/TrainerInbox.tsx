@@ -585,11 +585,12 @@ const withoutChecks = <
     welcomeVideo?: unknown
     introVideo?: unknown
     aiDrafts?: unknown
+    qualifiedPT?: unknown
   },
 >(
   d: T,
 ) => {
-  const { checksPlans: _a, qualificationsConfirmed: _b, welcomeVideo: _c, introVideo: _d, aiDrafts: _e, ...rest } = d
+  const { checksPlans: _a, qualificationsConfirmed: _b, welcomeVideo: _c, introVideo: _d, aiDrafts: _e, qualifiedPT: _f, ...rest } = d
   return rest
 }
 
@@ -703,6 +704,14 @@ function ProfileSettings({ view, onSaved, video }: { view: Inbox; onSaved: (v: I
               })
             }
             data-trainer-qualifications-confirmed
+          />
+          <Checkbox
+            label="Qualified personal trainer"
+            hint="Ticked, the public member hub page (/hub) calls them a “qualified personal trainer”. Unticked, a “co-founder and fitness expert”. Tick only for a qualification they hold."
+            checked={view.trainer.qualifiedPT}
+            disabled={saving}
+            onChange={(e) => void save(undefined, { qualifiedPT: e.target.checked })}
+            data-trainer-qualified-pt
           />
           {video && (
             <div className="grid sm:grid-cols-2" style={{ gap: 'var(--space-4)' }} data-trainer-videos>

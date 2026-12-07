@@ -288,6 +288,17 @@ export interface TrainerProfile {
    * founder approves it. Off until a founder turns it on.
    */
   aiDrafts: boolean
+  /**
+   * They hold a personal training qualification. Ticked, the public hub page
+   * (`/hub`) calls them a "qualified personal trainer"; unticked, a
+   * "co-founder and fitness expert". Tick only for a qualification they hold.
+   */
+  qualifiedPT: boolean
+}
+
+/** How the public hub page describes the trainer (`/hub`). */
+export function trainerDescription(trainer: Pick<TrainerProfile, 'qualifiedPT'>): string {
+  return trainer.qualifiedPT ? 'qualified personal trainer' : 'co-founder and fitness expert'
 }
 
 export const DEFAULT_TRAINER: TrainerProfile = {
@@ -306,6 +317,7 @@ export const DEFAULT_TRAINER: TrainerProfile = {
   welcomeVideo: null,
   introVideo: null,
   aiDrafts: false,
+  qualifiedPT: false,
 }
 
 const text = (v: unknown, max: number, fallback: string) => (typeof v === 'string' ? v.trim().slice(0, max) : fallback)
@@ -330,6 +342,7 @@ export function normaliseTrainer(raw: unknown): TrainerProfile {
     welcomeVideo: typeof r.welcomeVideo === 'string' && /^m_[A-Za-z0-9_-]{22}$/.test(r.welcomeVideo) ? r.welcomeVideo : null,
     introVideo: typeof r.introVideo === 'string' && /^m_[A-Za-z0-9_-]{22}$/.test(r.introVideo) ? r.introVideo : null,
     aiDrafts: r.aiDrafts === true,
+    qualifiedPT: r.qualifiedPT === true,
   }
 }
 
