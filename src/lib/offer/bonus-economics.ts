@@ -19,6 +19,7 @@
  */
 
 import type { CatalogueProduct } from '@/lib/catalogue/types'
+import { isAccessory } from '@/lib/catalogue/accessory'
 import { masterVariant } from '@/lib/catalogue/master'
 import { getPricingConfig, priceOneOffLines, unitCostOf, type PricingConfig } from '@/lib/stack-blueprint/pricing'
 import { customerDeliveryCharge } from '@/lib/pricing/delivery'
@@ -65,7 +66,7 @@ export interface ExampleStack {
  */
 export function exampleStacks(catalogue: readonly CatalogueProduct[]): ExampleStack[] {
   const eligible = catalogue
-    .filter((p) => !p.isSubscriptionOnly && p.variants.some((v) => v.available))
+    .filter((p) => !p.isSubscriptionOnly && !isAccessory(p) && p.variants.some((v) => v.available))
     .map((p) => ({ p, item: costedItem(p) }))
     .filter((x): x is { p: CatalogueProduct; item: CostedItem } => x.item !== null)
     .sort(

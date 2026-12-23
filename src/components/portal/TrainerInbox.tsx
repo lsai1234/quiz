@@ -205,7 +205,7 @@ function InboxList({ rows, onOpen }: { rows: InboxRow[]; onOpen: (id: string) =>
   if (!rows.length) {
     return (
       <Card padding="roomy">
-        <p style={BODY}>No questions yet. When a member asks, it lands here, and the trainer’s alert email goes out if one is set.</p>
+        <p style={BODY}>No questions yet. When a member comments, it lands here and both founders’ phones are notified.</p>
       </Card>
     )
   }
@@ -727,7 +727,7 @@ function ProfileSettings({ view, onSaved, video }: { view: Inbox; onSaved: (v: I
           <div className="grid sm:grid-cols-3" style={{ gap: 'var(--space-3)' }}>
             <Input label="Answers within (hours)" inputMode="numeric" value={draft.replyHours} onChange={set('replyHours')} />
             <Input label="Questions a day, per member" inputMode="numeric" value={draft.dailyLimit} onChange={set('dailyLimit')} />
-            <Input label="Alert email" type="email" value={draft.notifyEmail} onChange={set('notifyEmail')} placeholder="trainer@…" hint="Private. Emailed when a question starts a wait." />
+            <Input label="Alert email" type="email" value={draft.notifyEmail} onChange={set('notifyEmail')} placeholder="trainer@…" hint="Optional. Phones with notifications on are told either way (Settings → Notifications)." />
           </div>
           <div className="flex items-center" style={{ gap: 'var(--space-3)' }}>
             <Button variant="primary" size="sm" loading={saving} onClick={() => void save()} data-trainer-save>

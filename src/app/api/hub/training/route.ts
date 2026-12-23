@@ -116,9 +116,11 @@ export async function POST(req: Request) {
     // The rule-based builder, instantly: AI never writes to a member's plan
     // unreviewed. It only drafts changes for the trainer to approve.
     const sessions = buildWeek(prefs, seed)
+    const before = record.plan
     const built = logChange(newPlan(user.id, prefs, now, seed, sessions, 'rules'), { by: 'you', text: CHANGES_COPY.built }, now)
     record = { ...record, plan: await queueCheck(built, now) }
     await saveTraining(record)
+    await tellTrainer(user.id, before, record.plan)
     return NextResponse.json(await stateFor(user, record, now))
   }
 
@@ -296,8 +298,10 @@ export async function POST(req: Request) {
   if (plan && said) plan = logChange(plan, { by: 'you', text: said }, now)
   // A new setup, a rebuilt week or a new programme goes back to the trainer; small changes don't.
   if (plan && RECHECK.has(String(body.action))) plan = await queueCheck(plan, now)
+  const before = record.plan
   record = { ...record, plan }
   await saveTraining(record)
+  await tellTrainer(user.id, before, plan)
   return NextResponse.json(await stateFor(user, record, now))
 }
 
@@ -321,6 +325,13 @@ async function queueCheck(plan: TrainingPlan, now: Date): Promise<TrainingPlan> 
   const settings = await getOfferSettings()
   if (!trainerChecksPlans(settings)) return plan
   return { ...plan, check: { state: 'waiting', since: now.toISOString(), at: null, by: null } }
+}
+
+/** The founders' phones, when a plan starts waiting; not again while it already is. */
+async function tellTrainer(userId: string, before: TrainingPlan | null, after: TrainingPlan | null): Promise<void> {
+  if (after?.check?.state !== 'waiting' || before?.check?.state === 'waiting') return
+  const { alertFoundersOfTrainer } = await import('@/lib/push/trainer-alert')
+  await alertFoundersOfTrainer('plan-check', userId, (await getOfferSettings()).trainer.replyHours)
 }
 
 /** A member's own swap, marked: a rebuild names it before replacing it. */

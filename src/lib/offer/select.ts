@@ -13,7 +13,10 @@
  *   Bonus   Per tier, the best-fitting product in the pool that clears every
  *           exclusion, isn't already in that tier, is in stock, and leaves the
  *           order above the margin floor, on a tier that qualifies and meets
- *           the minimum. Ties go to the lower cost to us. None → null.
+ *           the minimum. Ties go to the lower cost to us. None → null. A
+ *           shaker or other accessory may be the bonus (never the hero): there
+ *           is nothing in it to take, so no exclusion applies, and with no fit
+ *           of its own it comes after any supplement in the pool that fits.
  *
  * Pure and deterministic: the same answers, catalogue and settings always give
  * the same hero and the same bonus (every ordering ends on the product id).
@@ -22,6 +25,7 @@
 import type { CatalogueProduct } from '@/lib/catalogue/types'
 import { isAccessory } from '@/lib/catalogue/accessory'
 import { CLAIMS, type Claim } from '@/lib/consult/claims'
+import { ingredientsOf } from '@/lib/consult/knowledge'
 import { getPricingConfig, unitCostOf, type PricingConfig } from '@/lib/stack-blueprint/pricing'
 import { costFromSupplierPrice } from '@/lib/pricing/vat'
 import { goalsBackedBy } from '@/lib/results/goal-claims'
@@ -53,6 +57,22 @@ export function offerable(product: CatalogueProduct): boolean {
     !isAccessory(product) &&
     product.variants.some((v) => v.available && v.price > 0)
   )
+}
+
+/**
+ * An accessory with nothing in it to take, such as a shaker. The exclusions are
+ * about what goes in a person's body (vegan, stimulants, medication), so they
+ * don't apply to it. Anything filed as an accessory that does carry an
+ * ingredient, a stimulant or a warning is judged like any other product.
+ */
+export function nothingToTake(product: CatalogueProduct): boolean {
+  return isAccessory(product) && !product.hasStimulants && !product.contraindications?.length && ingredientsOf(product).size === 0
+}
+
+/** Can go in the parcel as the free bonus today: anything offerable, and an accessory with nothing to take. */
+export function giftable(product: CatalogueProduct): boolean {
+  if (offerable(product)) return true
+  return !product.isSubscriptionOnly && nothingToTake(product) && product.variants.some((v) => v.available && v.price > 0)
 }
 
 /* ── The hero ───────────────────────────────────────────────────────────── */
@@ -173,9 +193,9 @@ export function chooseBonus(inputs: OfferInputs, person: PersonFit, tier: TierFo
   const choices: BonusChoice[] = []
   for (const id of pool) {
     const product = byId.get(id)
-    if (!product || inTier.has(id) || person.keepOut(product) !== null) continue
+    if (!product || inTier.has(id) || (!nothingToTake(product) && person.keepOut(product) !== null)) continue
     sawFit = true
-    const item = offerable(product) ? costedItem(product) : null
+    const item = giftable(product) ? costedItem(product) : null
     if (!item) {
       sawStock = true
       continue

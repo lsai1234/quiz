@@ -18,7 +18,7 @@ import type { PricingConfig } from '@/lib/stack-blueprint/pricing'
 import type { StackLevel } from '@/lib/types'
 import { activeBonusPool, activeHeroIds, STACK_LEVELS, type OfferSettings } from './settings'
 import { bonusFloor, costedItem, stackMargin, type CostedItem } from './bonus-economics'
-import { offerable } from './select'
+import { giftable, nothingToTake } from './select'
 
 export type BonusRefusal = 'not-ready' | 'off' | 'not-in-pool' | 'tier' | 'not-a-stack' | 'in-basket' | 'stock' | 'excluded' | 'minimum' | 'margin' | 'code'
 
@@ -79,9 +79,9 @@ export function checkBonusClaim(input: {
   if (!input.isStack || input.lines.length < 2) return refuse('not-a-stack')
   if (input.lines.some((l) => l.product.id === product.id)) return refuse('in-basket')
   if (input.codeApplied && bonus.codes === 'code-cancels-bonus') return refuse('code')
-  const item = offerable(product) ? costedItem(product) : null
+  const item = giftable(product) ? costedItem(product) : null
   if (!item) return refuse('stock')
-  if (!meetsSafetyConstraints(product, input.constraints)) return refuse('excluded')
+  if (!nothingToTake(product) && !meetsSafetyConstraints(product, input.constraints)) return refuse('excluded')
 
   const basket: CostedItem[] = input.lines.flatMap((l) =>
     Array.from({ length: Math.max(1, l.quantity) }, () => ({ id: l.product.id, title: l.product.title, price: l.price, supplierCost: l.cost, grams: l.product.weightGrams ?? null })),

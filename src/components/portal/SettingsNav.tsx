@@ -105,7 +105,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         slug: 'notifications',
         title: 'Notifications',
         blurb:
-          'A notification on your phone for every new order, and the number waiting for review on the hub’s icon.',
+          'A notification on your phone for every new order and whenever a member needs the trainer, and the number waiting for review on the hub’s icon.',
         icon: 'bell',
       },
       {

@@ -4,6 +4,7 @@ import { rateLimiter } from '@/lib/consult/ai/guard'
 import { getOfferSettings } from '@/lib/offer/store'
 import { coachingOn, trainerLive } from '@/lib/offer/settings'
 import { hubAccess, isOpen } from '@/lib/hub/access'
+import { alertFoundersOfTrainer } from '@/lib/push/trainer-alert'
 import { sendQuestionEmail } from '@/lib/trainer/emails'
 import { firstNameOf, memberTrainerView, viewOf } from '@/lib/trainer/server'
 import { getThread, markMemberRead, rateAnswer, sendFeedback, setShareOk, TrainerError } from '@/lib/trainer/store'
@@ -89,7 +90,8 @@ export async function POST(req: Request) {
       { target, reasons: cleanReasons(body.reasons, target), comment: body.comment },
       settings.trainer.dailyLimit,
     )
-    // The team's alert (internal), and the suggested change, made once this response has gone.
+    // The team's alerts (both founders' phones, and the trainer's email if set), and the suggested change, made once this response has gone.
+    await alertFoundersOfTrainer('comment', user.id, settings.trainer.replyHours)
     await sendQuestionEmail(thread, message, settings.trainer, wasWaiting)
     const { suggestLater } = await import('@/lib/trainer/feedback-draft')
     await suggestLater(user.id, message.id)

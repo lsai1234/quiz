@@ -36,6 +36,7 @@ interface Prefs {
   orders: boolean
   subscribers: boolean
   renewals: boolean
+  trainer: boolean
 }
 
 interface State {
@@ -312,9 +313,15 @@ export function NotificationSettings() {
               checked={state.prefs.renewals}
               onChange={(e) => void savePrefs({ renewals: e.target.checked })}
             />
+            <Checkbox
+              label="Trainer comments and plan checks"
+              hint="When a member comments on their training plan, or a new plan is waiting for a check. Never their name or what they wrote."
+              checked={state.prefs.trainer}
+              onChange={(e) => void savePrefs({ trainer: e.target.checked })}
+            />
             <p style={meta}>
               The same for both of you. A checkout nobody paid for never notifies. Lock-screen
-              notifications show the amount, the first item and the order reference — never the
+              order notifications show the amount, the first item and the order reference — never the
               customer’s name or address.
             </p>
           </div>

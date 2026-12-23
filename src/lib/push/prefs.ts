@@ -1,5 +1,5 @@
 /**
- * Which orders the founders hear about. Shared by both founders — it is a
+ * What the founders hear about. Shared by both founders — it is a
  * question about the business ("do renewals count as news?"), not about a phone.
  */
 import { kvGet, kvSet } from '@/lib/db/kv'
@@ -14,9 +14,11 @@ export interface PushPrefs {
    * month, and a buzz that is always routine stops being read.
    */
   renewals: boolean
+  /** A member's comment for the trainer, or a training plan waiting for a check. */
+  trainer: boolean
 }
 
-export const DEFAULT_PREFS: PushPrefs = { orders: true, subscribers: true, renewals: false }
+export const DEFAULT_PREFS: PushPrefs = { orders: true, subscribers: true, renewals: false, trainer: true }
 
 const KV_KEY = 'push:prefs'
 

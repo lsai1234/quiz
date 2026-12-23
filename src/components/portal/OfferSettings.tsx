@@ -218,7 +218,7 @@ const SERVICE_ROWS: { key: keyof ServiceSettings; title: string; level: string; 
   { key: 'checkIns', title: 'Amp check-ins', level: 'Every box', note: 'Every two weeks after an order, a check-in in their hub: 30 seconds on their days, training and what they use, and one-tap changes to the box. Its email is off for now.' },
   { key: 'training', title: 'Training plan', level: 'Every box', note: 'A weekly training plan in the hub, built from their answers and theirs to change, open for 90 days after any order or while on a monthly plan. Turn on once a qualified coach has reviewed the exercise library (review pack, Training).' },
   { key: 'deals', title: 'Member deals', level: 'Every box', note: 'A price in the hub on each product a member has bought, opening a week before it is due to run out and ending with their hub. Priced like the one-product deal (Pricing → Last-chance offer): free delivery first, then the deepest percent off that still keeps your floor. No profitable deal, no deal.' },
-  { key: 'guarantee', title: 'First-box guarantee', level: 'Every box', note: 'Money back on the first box if it isn’t right. Turn on once the terms at /legal/guarantee are agreed; refunds are made by hand from the order.' },
+  { key: 'guarantee', title: 'First-box guarantee', level: 'Every box', note: 'Off: we don’t offer it, and nothing on the site mentions it. On would promise a full refund of the first box, with terms at /legal/guarantee (no page while it’s off).' },
 ]
 
 function ServicesCard({ view, saving, onSwitch }: { view: OfferView; saving: boolean; onSwitch: (s: Partial<ServiceSettings>) => void }) {
@@ -359,7 +359,7 @@ function BonusCard({ view, saving, onSave }: { view: OfferView; saving: boolean;
         <div>
           <h2 style={HEADING}>Free bonus</h2>
           <p style={{ ...META, marginTop: 'var(--space-1)' }}>
-            A free product with the full stack, picked for each person from the pool below. Stacks only, never the hero on its own, and never at a
+            A free product with the full stack, picked for each person from the pool below. A shaker works too: it goes to anyone no supplement in the pool suits better, so for a shaker with every stack, make it the only thing in the pool. Stacks only, never the hero on its own, and never at a
             higher stack price, a smaller saving or an extra delivery charge.
           </p>
         </div>

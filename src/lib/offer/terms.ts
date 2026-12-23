@@ -35,7 +35,7 @@ export function freeGiftTerms(bonus: BonusSettings): TermsSection[] {
       heading: 'What it costs you',
       lines: [
         'Nothing. The gift never makes your stack cost more, never makes your stack saving smaller and never adds a delivery charge. It shows on your receipt as a £0.00 line.',
-        'Which gift you get is chosen from the products we’re giving away at the time, to suit your answers. You can’t swap it for cash or for another product.',
+        'Which gift you get is chosen from what we’re giving away at the time. If it’s something you take, it suits your answers. You can’t swap it for cash or for another product.',
       ],
     },
     {
@@ -103,17 +103,6 @@ export function guaranteeTerms(): TermsSection[] {
       lines: [
         'What you paid for the first box, including delivery, to the card you paid with, within 14 days of us agreeing it. A free gift and any discount stay with the order and aren’t refunded as cash.',
         'On a monthly plan, the refund covers the first box only. Your plan carries on unless you cancel it, which you can do at any time in your account.',
-      ],
-    },
-    {
-      heading: 'Ask your trainer',
-      lines: [
-        'While it’s on, you can tell our trainer from your plan when an exercise, a workout or the plan isn’t right for you. A real person, one of our team, reads every comment and decides every change.',
-        'An AI tool may help them by reading your comment, without your name or contact details, and suggesting a change from the options our own rules already allow. It never writes advice, a comment that mentions pain or looks medical is never sent to it, and nothing changes in your plan until a person approves it.',
-        'Answers are general fitness coaching, not medical advice. For an injury, pain or a health condition, see your GP or a physio first, and please don’t send medical details.',
-        'Your hub shows how soon the trainer usually answers. It’s what we work to, not a guaranteed response time, and there’s a daily limit so everyone gets an answer.',
-        'What you send and the answers are kept with your account, included in your data export, and deleted with your account.',
-        'Form checks have closed. A clip you sent before then can only be watched by you and our team, and it’s deleted 30 days after you sent it.',
       ],
     },
     {
