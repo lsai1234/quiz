@@ -39,7 +39,7 @@ export function ServingsCheck({ catalogue, config }: { catalogue: CatalogueProdu
         <table className="w-full" style={{ fontSize: 'var(--text-meta)', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ color: 'var(--ink-3)', textAlign: 'left' }}>
-              {['Product', 'Each time', 'How often', 'A month', 'Packs', '£ a month'].map((h, i) => (
+              {['Product', 'Each time', 'How often', 'A month', 'Packs', 'Price a month'].map((h, i) => (
                 <th key={h} scope="col" style={{ padding: 'var(--space-2)', borderBottom: '1px solid var(--edge)', fontWeight: 'var(--weight-strong)', textAlign: i >= 4 ? 'right' : 'left', whiteSpace: 'nowrap' }}>
                   {h}
                 </th>

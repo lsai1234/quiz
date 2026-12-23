@@ -441,7 +441,8 @@ test('workshop: the story moves by tap and swipe, a fix redraws the ring, and sw
   // A tap on the right of the card goes on; on the left, back.
   await page.mouse.click(box.x + box.width * 0.85, box.y + box.height * 0.3)
   await expect(story).toHaveAttribute('data-story', 'spotted')
-  await page.mouse.click(box.x + box.width * 0.1, box.y + box.height * 0.3)
+  // Higher up on the left: the dev server's own badge sits over the card lower down.
+  await page.mouse.click(box.x + box.width * 0.1, box.y + box.height * 0.2)
   await expect(story).toHaveAttribute('data-story', 'day')
   // Swipe left: on.
   // On the part of the story that's on screen now (tapping a fix can scroll the page).

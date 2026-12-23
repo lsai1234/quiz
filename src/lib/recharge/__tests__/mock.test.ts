@@ -297,11 +297,14 @@ describe('setLineQuantity', () => {
 
 describe('skip + one-off', () => {
   it('skip banks a credit equal to the box value and takes it out of its next box', () => {
-    const s = sub()
+    // A fixed midday. On the real clock this failed for an hour before midnight
+    // UTC in winter: the sample plan starts two months back, in summer time.
+    const now = new Date('2026-06-10T12:00:00Z')
+    const s = createMockSubscription(MOCK_CATALOGUE, 'test@example.com', null, now)
     const line = s.lines[0]
-    const boxWith = (x: typeof s) => buildDeliverySchedule(x, MOCK_CATALOGUE, 6).find((d) => d.items.some((i) => i.lineId === line.id))!
+    const boxWith = (x: typeof s) => buildDeliverySchedule(x, MOCK_CATALOGUE, 6, now).find((d) => d.items.some((i) => i.lineId === line.id))!
     const was = boxWith(s)
-    const next = skipNextDelivery(s, line.id)
+    const next = skipNextDelivery(s, line.id, now)
     const nl = next.lines.find((l) => l.id === line.id)!
     expect(nl.pendingCredit).toBeCloseTo(line.pricePerDelivery, 2)
     // The box it was due in no longer has it, and the next one with it is later.
