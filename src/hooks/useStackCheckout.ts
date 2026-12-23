@@ -191,6 +191,8 @@ export function useStackCheckout() {
         partnerCode?: string | null
         /** Its rate, for the displayed totals only. The server decides the real one. */
         partnerDiscountPct?: number | null
+        /** That code is a founder's cost-price one, for the displayed totals only. */
+        costPrice?: boolean
         /**
          * Where a free stack is going.
          *
@@ -239,6 +241,7 @@ export function useStackCheckout() {
           // Display only — the server re-validates the code and recomputes the
           // first month from its own numbers in `finalizeCheckout`.
           partnerDiscountPct: subOpts.partnerDiscountPct,
+          costPrice: subOpts.costPrice,
         })
         if (!result.ok) {
           setState({ status: 'error', messages: result.errors.map(validationErrorMessage) })
@@ -249,6 +252,7 @@ export function useStackCheckout() {
           level: subOpts.level,
           introDiscountOverride: subOpts.introDiscountOverride,
           partnerDiscountPct: subOpts.partnerDiscountPct,
+          costPrice: subOpts.costPrice,
           defaultChangePolicy: subOpts.defaultChangePolicy,
           changePolicyByProductId: subOpts.changePolicyByProductId,
           // Snapshot the member's hard exclusions with the plan. The server

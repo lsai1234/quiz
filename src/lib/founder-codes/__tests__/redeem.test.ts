@@ -115,16 +115,23 @@ describe('revoking', () => {
 })
 
 describe('where a founder code applies', () => {
-  it('works on the one-off journeys and nowhere else', () => {
-    expect(founderCodeWorksOn('shop')).toBe(true)
-    expect(founderCodeWorksOn('quiz')).toBe(true)
+  it.each(['free', 'unlock'] as const)('%s works on the one-off journeys and nowhere else', (kind) => {
+    expect(founderCodeWorksOn(kind, 'shop')).toBe(true)
+    expect(founderCodeWorksOn(kind, 'quiz')).toBe(true)
     // A code that made a SUBSCRIPTION free would make every renewal free, long
     // after the code itself expired. 24 hours means nothing against a recurring
     // charge, so the recurring path cannot reach one.
-    expect(founderCodeWorksOn('subscription')).toBe(false)
+    expect(founderCodeWorksOn(kind, 'subscription')).toBe(false)
     // And an unstated channel is refused rather than allowed — the opposite of
     // the partner codes, because the downside here is 100% off forever.
-    expect(founderCodeWorksOn(null)).toBe(false)
+    expect(founderCodeWorksOn(kind, null)).toBe(false)
+  })
+
+  it('cost price works on a monthly plan too, but still not on an unstated channel', () => {
+    expect(founderCodeWorksOn('cost', 'shop')).toBe(true)
+    expect(founderCodeWorksOn('cost', 'quiz')).toBe(true)
+    expect(founderCodeWorksOn('cost', 'subscription')).toBe(true)
+    expect(founderCodeWorksOn('cost', null)).toBe(false)
   })
 
   it('refuses a real code on a subscription, out loud', async () => {

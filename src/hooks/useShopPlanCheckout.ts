@@ -8,6 +8,7 @@ import type { CatalogueProduct } from '@/lib/catalogue/types'
 import type { CheckoutPayload } from '@/lib/checkout/types'
 import type { ConsentSubmission, ConsentVersions } from '@/lib/legal/consent'
 import { buildShopPlan } from '@/lib/checkout/shop-plan'
+import { costCodeOf } from '@/lib/founder-codes/codes'
 import { track } from '@/lib/analytics/events'
 import { getAttribution } from '@/lib/analytics/events'
 
@@ -95,7 +96,7 @@ export function useShopPlanCheckout() {
     (resolved: ResolvedBasketLine[], catalogue: CatalogueProduct[], partnerCode: string | null, routine: BasketRoutine | null = null) => {
       const lines = resolved.map((l) => ({ productId: l.product.id, variantId: l.variant.id, quantity: l.quantity }))
       const shopRoutine = routine ? { ...routine, source: 'member' as const } : null
-      const preview = buildShopPlan(lines, catalogue, undefined, undefined, shopRoutine)
+      const preview = buildShopPlan(lines, catalogue, undefined, undefined, shopRoutine, costCodeOf(partnerCode))
       if (!preview.ok) {
         setState({ status: 'error', message: preview.message })
         return

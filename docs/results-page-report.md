@@ -385,7 +385,7 @@ Live codes are rows in the `partner_codes` table, which can't be read here. **Li
 | Daily code | IGNITE25 | 25% | As above. Works on quiz stacks, bundles, subscriptions **and single shop products** (store-code exception in `redeem.ts`). |
 | Store code (founder campaign) | e.g. `SUMMER15`; the code mentions `LAUNCH25` | 1–50%, set in hub | Anyone, any order, optional end date. One can be promoted on the results page. Works on shop products too. (`store-codes/index.ts`) |
 | Partner code | e.g. `SARAH20` (generated as first name + %) | default **25%** (`partners.codeDiscountPct`) | **First order only** by default. Optional max uses, min spend, start/end. Bundles, quiz stacks and subscriptions only, **not** single shop products. Can arrive by link (`?ref=` cookie) and auto-apply. The partner earns 15% first-order commission and 5% renewal for 3 months. |
-| Founder code | `FH-FREE-…`, `FH-…` | `free` (everything £0, no delivery), `cost` (goods and delivery at PowerBody cost), `unlock` (full price, waives the £15 minimum) | Single use, expires 24 h after issue, **one-off only** (the subscription tab is disabled). (`src/lib/founder-codes/`) |
+| Founder code | `FH-FREE-…`, `FH-…` | `free` (everything £0, no delivery), `cost` (goods and delivery at PowerBody cost), `unlock` (full price, waives the £15 minimum) | Single use, expires 24 h after issue, **one-off only** for `free` and `unlock` (the subscription tab is disabled); `cost` works once or every month. (`src/lib/founder-codes/`) |
 | Partner starter stack | a claim, not a typed code | free stack up to £100 of goods | Partner accounts only, one-off only, Essentials/Balanced only. (`src/lib/partner-starter/`) |
 
 **Can codes stack? No.**

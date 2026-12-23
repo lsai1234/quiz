@@ -20,6 +20,7 @@
  *
  * Server-only.
  */
+import { isCostPlan, variantOfLine } from '@/lib/recharge/plan-terms'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
 import type { MemberSubscription } from '@/lib/recharge/types'
 import type { QuizAnswers } from '@/lib/types'
@@ -40,7 +41,7 @@ import { anyCategoryCandidate, findReplacement, isDueForAutoApply } from './poli
 import { getChange, listChanges, listDueForAutoApply, saveChange, updateChange } from './repo'
 import { constraintsFor } from './safety'
 import { listSnapshots, saveSnapshots } from './snapshots'
-import { OPEN_STATUSES, PRICE_KINDS, type ChangeEvent, type ChangeResolution } from './types'
+import { OPEN_STATUSES, PRICE_KINDS, type ChangeEvent, type ChangeResolution, type PriceMove } from './types'
 
 export interface RunOptions {
   /** Injected in tests; otherwise read from the supplier and the database. */
@@ -133,6 +134,9 @@ export async function runChangeDetection(opts: RunOptions = {}): Promise<ChangeD
     // The SKU this line resolved to, for lines written before they kept one —
     // so the product now holding it (after a merge) is never its own "swap".
     const asResolved = { ...line, sku: line.sku ?? sku }
+    // "Closest equivalent" is judged on shop prices; a cost-price line holds a cost.
+    const own = isCostPlan(subscription) ? catalogue.find((p) => p.id === line.productId) : undefined
+    if (own) asResolved.pricePerDelivery = (variantOfLine(line, own)?.price ?? own.basePrice) * line.quantity
     const replacement = findReplacement({ candidates: available, line: asResolved, constraints, config })
     // Distinguish "the category is empty" from "nothing here is safe for you" —
     // they read very differently to someone whose plan just shrank.
@@ -166,6 +170,8 @@ export async function runChangeDetection(opts: RunOptions = {}): Promise<ChangeD
   // member nothing.
   for (const { sku, move } of diff.priceMoves) {
     for (const { userId, subscription } of subscriptions) {
+      // A cost-price plan isn't a decision: it follows the cost (below).
+      if (isCostPlan(subscription)) continue
       for (const line of subscription.lines) {
         if (skuForLine(line, catalogue) !== sku) continue
 
@@ -180,6 +186,20 @@ export async function runChangeDetection(opts: RunOptions = {}): Promise<ChangeD
         if (existing) event.autoApplyAt = existing.autoApplyAt
         if (!opts.dryRun) await saveChange(event)
         result.events.push(event)
+      }
+    }
+  }
+
+  // Cost-price plans pay what we pay, so every move is passed on in full: a drop
+  // from the next payment, a rise once its notice has run.
+  if (!opts.dryRun) {
+    for (const { sku, move } of diff.costMoves) {
+      for (const { userId, subscription } of subscriptions) {
+        if (!isCostPlan(subscription)) continue
+        for (const line of subscription.lines) {
+          if (skuForLine(line, catalogue) !== sku) continue
+          result.events.push(await followCost({ userId, subscription, line, sku, move, now, config }))
+        }
       }
     }
   }
@@ -209,6 +229,52 @@ export async function runChangeDetection(opts: RunOptions = {}): Promise<ChangeD
   }
 
   return result
+}
+
+/**
+ * One cost move on one line of a cost-price plan, passed on through the same
+ * path as any other price change (`applyDueChanges`): decided already, so it
+ * never waits on a founder and can't be absorbed.
+ *
+ * Dated, unlike an ordinary price event, because a plan follows every move and
+ * not only the first. A newer move closes one still waiting out its notice:
+ * the line ends up at the latest cost, not whichever was applied last.
+ */
+async function followCost(input: {
+  userId: string
+  subscription: MemberSubscription
+  line: MemberSubscription['lines'][number]
+  sku: string
+  move: PriceMove
+  now: Date
+  config: PricingConfig
+}): Promise<ChangeEvent> {
+  const { userId, subscription, line, sku, move, now, config } = input
+  const kind = move.newWholesale > move.previousWholesale ? 'price-increase' : 'price-decrease'
+  const id = `${changeEventId(userId, line.id, kind)}_${now.toISOString().slice(0, 10)}`
+  const waiting = (await listChanges({ status: OPEN_STATUSES, kind: PRICE_KINDS })).filter(
+    (e) => e.userId === userId && e.lineId === line.id && e.id !== id,
+  )
+  for (const e of waiting) await closeEvent(e.id, 'Superseded: the cost moved again before this one applied')
+
+  const base = createChangeEvent({ kind, userId, subscription, line, sku, price: move, now, config })
+  const resolution: ChangeResolution = { type: 'pass-on', newUnitPrice: line.pricePerDelivery / Math.max(1, line.quantity), newCost: move.newWholesale }
+  const after = applyResolution(subscription, line.id, resolution, { now, config }).subscription
+  // A rise is judged on what they pay now: after a closed rise, a "drop" can still be one.
+  const rises = after.flatMonthly > subscription.flatMonthly
+  const effectiveFrom = rises ? earliestIncreaseDate(subscription, now, config) : now.toISOString()
+  const event: ChangeEvent = {
+    ...base,
+    id,
+    status: 'scheduled',
+    resolution,
+    resolutionSource: 'system',
+    resolutionDetail: `Cost-price plan: ${subscription.flatMonthly.toFixed(2)} → ${after.flatMonthly.toFixed(2)}/mo from ${effectiveFrom.slice(0, 10)}`,
+    autoApplyAt: effectiveFrom,
+  }
+  await saveChange(event)
+  if (rises) await queuePriceNotice(event, { monthlyBefore: subscription.flatMonthly, monthlyAfter: after.flatMonthly }, effectiveFrom, config)
+  return event
 }
 
 /** Close open out-of-stock events whose product is buyable again. */
@@ -317,6 +383,13 @@ export async function applyChangeEvent(
     outcome = applyResolution(subscription, event.lineId, effective, applyOpts)
   }
 
+  // A cost belongs to one product: if this line has been swapped since, the new
+  // product is already at its own cost.
+  const swapped = subscription.lines.some((l) => l.id === event.lineId && l.productId !== event.productId)
+  if (resolution.type === 'pass-on' && resolution.newCost !== undefined && swapped) {
+    return closeEvent(event.id, 'That product has since been swapped for another')
+  }
+
   // `hold`, `absorb` and `dismiss` deliberately leave the plan alone; the event
   // still closes. Only a genuinely missing line is a no-op worth reporting.
   if (outcome.rejected === 'line-not-found') {
@@ -332,7 +405,7 @@ export async function applyChangeEvent(
     // Stripe before us. It's what actually takes the money, so if it refuses
     // the new amount we must not store a plan that disagrees with the card
     // charge — the event stays open with the reason on it instead.
-    const billingError = await syncBilling(event, outcome.subscription)
+    const billingError = await syncBilling(event, subscription, outcome.subscription)
     if (billingError) {
       return updateChange(event.id, (e) => {
         e.error = billingError
@@ -413,9 +486,10 @@ async function creditHeldLine(event: ChangeEvent, before: MemberSubscription, af
  * or null when there was nothing to do (mock mode, no Stripe subscription, or
  * the amount hasn't moved).
  */
-async function syncBilling(event: ChangeEvent, next: MemberSubscription): Promise<string | null> {
+async function syncBilling(event: ChangeEvent, before: MemberSubscription, next: MemberSubscription): Promise<string | null> {
   const previous = event.billingPreview?.currentMonthly
-  if (previous !== undefined && Math.abs(next.flatMonthly - previous) < 0.01) return null
+  // A cost-price plan is always pushed: its delivery can move when its price doesn't.
+  if (!isCostPlan(next) && previous !== undefined && Math.abs(next.flatMonthly - previous) < 0.01) return null
   if (!next.stripeSubscriptionId) return null
 
   const { getPaymentSource } = await import('@/lib/payments')
@@ -424,6 +498,11 @@ async function syncBilling(event: ChangeEvent, next: MemberSubscription): Promis
   try {
     const { updateSubscriptionAmount } = await import('@/lib/payments/stripe')
     await updateSubscriptionAmount(next.stripeSubscriptionId, next.flatMonthly)
+    if (isCostPlan(next)) {
+      const { syncDeliveryLine } = await import('@/lib/payments/subscription-sync')
+      const delivery = await syncDeliveryLine(next, before)
+      if (!delivery.ok) return delivery.error ?? 'the delivery line'
+    }
     return null
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)

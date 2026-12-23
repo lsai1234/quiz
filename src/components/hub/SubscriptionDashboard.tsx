@@ -19,6 +19,7 @@ import { routineMatters, routineWords } from '@/lib/recharge/routine'
 import { RoutineSheet } from './RoutineSheet'
 import { TryNewCard } from './TryNewCard'
 import { useBoxPerks } from '@/hooks/useBoxPerks'
+import { planTermsOf } from '@/lib/recharge/plan-terms'
 import { computeAddImpact, projectedEconomics, nextDispatchDate, setLineChoice as setLineChoiceOf } from '@/lib/recharge/mock'
 import { formatGBP } from '@/lib/stack-blueprint/pricing'
 import { recommendForSubscription } from '@/lib/feedback'
@@ -668,7 +669,7 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
             setPending({
               title: 'Add to this box', subtitle: product.title,
               monthlyBefore: sub.flatMonthly, monthlyAfter: sub.flatMonthly,
-              oneOffNow: oneOffUnitPrice(product, undefined, sub.subscriptionDiscountRate ?? undefined), effectiveFrom: selectedDelivery.date,
+              oneOffNow: oneOffUnitPrice(product, undefined, planTermsOf(sub)), effectiveFrom: selectedDelivery.date,
               note: 'A one-off in this box only, added to this box’s payment. It ships with the box, so there’s no delivery charge, and your monthly plan is unchanged.',
               confirmLabel: 'Add to box',
               onConfirm: () => void addExtra(product.id),
@@ -679,7 +680,7 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
             setPending({
               title: 'Add to every delivery', subtitle: product.title,
               monthlyBefore: imp.currentMonthly, monthlyAfter: imp.newMonthly,
-              effectiveFrom: imp.effectiveFrom, economics: projectedEconomics(product),
+              effectiveFrom: imp.effectiveFrom, economics: projectedEconomics(product, undefined, undefined, planTermsOf(sub)),
               note: rateNote(imp.rate) || undefined,
               confirmLabel: 'Add to plan',
               onConfirm: () => addLine(product, products),
@@ -717,7 +718,7 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
             setPending({
               title: 'Add to your plan', subtitle: product.title,
               monthlyBefore: imp.currentMonthly, monthlyAfter: imp.newMonthly,
-              effectiveFrom: imp.effectiveFrom, economics: projectedEconomics(product),
+              effectiveFrom: imp.effectiveFrom, economics: projectedEconomics(product, undefined, undefined, planTermsOf(sub)),
               note: rateNote(imp.rate) || undefined,
               confirmLabel: 'Add to plan',
               onConfirm: () => addLine(product, products),

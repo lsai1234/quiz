@@ -19,7 +19,7 @@
 import type { CatalogueProduct, StackSlot } from '@/lib/catalogue/types'
 import type { MemberSubscription } from '@/lib/recharge/types'
 import { getPricingConfig, type PricingConfig } from '@/lib/stack-blueprint/pricing'
-import { storedRateOf } from '@/lib/recharge/plan-rate'
+import { isCostPlan, planTermsOf } from '@/lib/recharge/plan-terms'
 import { extraPrice, tryPrice } from './extra-price'
 import { nextBox } from './next-box'
 import { tryBlocker, tryWaiting } from './try-rules'
@@ -50,9 +50,11 @@ export function tryOffer(
   now: Date = new Date(),
 ): TryOffer | null {
   if (!sub || !settings.on || sub.status !== 'active' || tryWaiting(sub)) return null
+  // Already at cost: there is nothing left to take off.
+  if (isCostPlan(sub)) return null
   const box = nextBox(sub, [...catalogue], now)
   if (!box) return null
-  const rate = storedRateOf(sub, config)
+  const rate = planTermsOf(sub, config)
   const dismissed = new Set(sub.tryDismissed ?? [])
   const rank = (p: CatalogueProduct) => {
     const i = ORDER.indexOf(p.stackSlots[0])

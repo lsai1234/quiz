@@ -6,7 +6,7 @@ import { getPaymentSource } from '@/lib/payments'
 import { reportErrorAsync } from '@/lib/monitoring/report'
 import { ADD_REFUSAL_COPY, extraMetadata, planExtra, withExtra, withoutExtra } from '@/lib/hub/next-box'
 import { formatGBP } from '@/lib/stack-blueprint/pricing'
-import { storedRateOf } from '@/lib/recharge/plan-rate'
+import { planTermsOf } from '@/lib/recharge/plan-terms'
 import { tryOffer } from '@/lib/hub/try-new'
 import { nextBoxNumber, thankYouFor } from '@/lib/hub/thank-you'
 import { getOfferSettings } from '@/lib/offer/store'
@@ -48,8 +48,8 @@ export async function GET(req: Request) {
         day: summary.day,
         nextBox: summary.nextBox ? { id: summary.nextBox.id, date: summary.nextBox.date } : null,
         productIds: summary.lines.map((l) => l.productId),
-        // Their plan saving: what anything added to a box is priced at.
-        rate: sub ? storedRateOf(sub) : null,
+        // Their plan's terms (its saving, or cost price): what anything added to a box is priced at.
+        rate: sub ? planTermsOf(sub) : null,
       }
     : null
   const { planPerks } = await getOfferSettings()

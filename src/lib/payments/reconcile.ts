@@ -121,11 +121,11 @@ export async function reconcile(deps: {
 export async function reconcileWithStripe(): Promise<ReconcileResult | null> {
   const { getPaymentSource } = await import('./index')
   if (getPaymentSource() !== 'stripe') return null
-  const [{ listSubscriptions, isPlanDocument, saveSubscription }, { getStripeClient }, { billingDayOfAnchor }, { recurringDeliveryOption }, { kvSet }] = await Promise.all([
+  const [{ listSubscriptions, isPlanDocument, saveSubscription }, { getStripeClient }, { billingDayOfAnchor }, { planDelivery }, { kvSet }] = await Promise.all([
     import('@/lib/db/hub-data'),
     import('./stripe'),
     import('@/lib/recharge/billing-day'),
-    import('@/lib/pricing/delivery'),
+    import('@/lib/recharge/plan-terms'),
     import('@/lib/db/kv'),
   ])
   const stripe = getStripeClient()
@@ -148,7 +148,7 @@ export async function reconcileWithStripe(): Promise<ReconcileResult | null> {
         throw err
       }
     },
-    expectedMonthly: (sub) => sub.flatMonthly + (recurringDeliveryOption(sub.flatMonthly)?.price ?? 0),
+    expectedMonthly: (sub) => sub.flatMonthly + (planDelivery(sub)?.price ?? 0),
     saveDay: async (userId, sub, day) => {
       await saveSubscription(userId, { ...sub, dispatchDayOfMonth: day })
     },

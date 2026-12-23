@@ -27,6 +27,12 @@ export function looksLikeFounderCode(input: string): boolean {
   return /^FH-(FREE|COST|MIN)-[0-9A-Z]{8}$/.test(normaliseFounderCode(input))
 }
 
+/** The code, when it is a cost-price one: the only kind a monthly plan can carry. */
+export function costCodeOf(input: string | null | undefined): string | null {
+  const code = normaliseFounderCode(input ?? '')
+  return looksLikeFounderCode(code) && code.startsWith('FH-COST-') ? code : null
+}
+
 /** When a code generated now should die. */
 export function founderCodeExpiry(from: Date = new Date()): string {
   return new Date(from.getTime() + FOUNDER_CODE_TTL_HOURS * 60 * 60 * 1000).toISOString()

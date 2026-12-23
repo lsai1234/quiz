@@ -289,6 +289,19 @@ export interface MemberSubscription {
    * discount carries through the whole subscription. Defaults to the base rate.
    */
   subscriptionDiscountRate?: number
+  /**
+   * Set on a plan started with a founder's cost-price code: every product and
+   * the delivery are charged at what they cost us, every month, and nothing else
+   * comes off (`plan-terms`). Written by checkout only; a save from the hub can't
+   * add, change or remove it.
+   */
+  costPrice?: {
+    /** The code it was started with. */
+    code: string
+    since: string
+    /** Delivery a month at what the parcel costs us (£), for what's on the plan now. */
+    delivery: number
+  } | null
   /** Day of the month deliveries/charges land (1–28). */
   dispatchDayOfMonth: number
   /**

@@ -7,6 +7,7 @@ import { ProductTile } from '@/components/stack-review/ProductTile'
 import { Icon } from '@/components/ui/Icon'
 import { formatGBP } from '@/lib/stack-blueprint/pricing'
 import { skipCredit, oneOffUnitPrice } from '@/lib/recharge/schedule'
+import { planTermsOf } from '@/lib/recharge/plan-terms'
 import { projectedEconomics } from '@/lib/recharge/mock'
 import type { Delivery, DeliveryItem } from '@/lib/recharge/schedule'
 import type { MemberSubscription } from '@/lib/recharge/types'
@@ -116,7 +117,7 @@ export function DeliveryDetailSheet({ subscription, delivery, catalogue, onSkip,
               <p className="text-[11px] text-[var(--ink-3)] mb-2">Just this box (one-off, full price) or every delivery (joins your plan & spreads the cost).</p>
               <div className="space-y-2 max-h-72 overflow-y-auto">
                 {addable.map((p) => {
-                  const econ = projectedEconomics(p)
+                  const econ = projectedEconomics(p, undefined, undefined, planTermsOf(subscription))
                   return (
                     <div key={p.id} className="rounded-xl p-3" style={{ background: 'var(--surface-1)', border: `1px solid var(--edge)` }}>
                       <div className="flex items-center gap-2.5">
@@ -133,7 +134,7 @@ export function DeliveryDetailSheet({ subscription, delivery, catalogue, onSkip,
                       <div className={`grid ${delivery.isNext ? 'grid-cols-2' : 'grid-cols-1'} gap-2 mt-2`}>
                         {delivery.isNext && (
                           <Button variant="secondary" size="sm" onClick={() => { onAddItem(p); setAdding(false) }}>
-                            Just this box · +{formatGBP(oneOffUnitPrice(p, undefined, subscription.subscriptionDiscountRate ?? undefined))}
+                            Just this box · +{formatGBP(oneOffUnitPrice(p, undefined, planTermsOf(subscription)))}
                           </Button>
                         )}
                         <Button variant="primary" size="sm" onClick={() => { onAddRecurring(p); setAdding(false) }}>

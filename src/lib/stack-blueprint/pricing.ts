@@ -1,4 +1,5 @@
 import { everyLabel } from '@/lib/hub/line-facts'
+import { costFromSupplierPrice } from '@/lib/pricing/vat'
 import type { StackBlueprint } from './types'
 import type { CatalogueProduct, ConsumptionCadence } from '@/lib/catalogue/types'
 import type { QuizAnswers, Budget, StackLevel, StackPreference } from '@/lib/types'
@@ -1851,6 +1852,12 @@ export interface SubscriptionPlanOptions {
    * checkout so the receipt on screen shows what the card will be charged.
    */
   partnerDiscountPct?: number | null
+  /**
+   * A founder's cost-price code is on: every product at what it costs us, once
+   * or every month, and no other discount (`lib/recharge/plan-terms`). For the
+   * figures on screen; the server prices it again from the code.
+   */
+  costPrice?: boolean
 }
 
 /**
@@ -1918,6 +1925,7 @@ export function buildSubscriptionPlan(
 ): SubscriptionLine[] {
   const round = (n: number) => Math.round(n * 100) / 100
   const usageByProductId = opts.usageByProductId ?? {}
+  const costPrice = opts.costPrice === true
   const level = stackLevelOf({ ...blueprint, level: opts.level ?? blueprint.level })
 
   // ── Pass 1: build raw, deduplicated lines (no discount applied yet) ──
@@ -1970,7 +1978,9 @@ export function buildSubscriptionPlan(
 
   return rawLines.map((r) => {
     const unitCost = unitCostOf(r.productRef, r.unitPrice, config)
-    const discountedUnit = discountWithFloor(r.unitPrice, rate, unitCost, config)
+    const discountedUnit = costPrice
+      ? round(costFromSupplierPrice(r.variant?.cost ?? unitCost, config))
+      : discountWithFloor(r.unitPrice, rate, unitCost, config)
     return {
       product: r.product,
       coversSlotIds: r.coversSlotIds,
@@ -2107,16 +2117,20 @@ export function calculatePricing(
 
   // ── One-off bundle (tiered discount, margin-floored per line) ──
   const oneOffLines: { price: number; rrp: number; cost: number }[] = []
+  let oneOffAtCost = 0
   for (const slot of blueprint.slots) {
     const product = catalogue.find((p) => p.id === slot.selectedProductId)
     if (!product) continue
     const price = slotPrice(slot, product)
     oneOffLines.push({ price, rrp: slotRrp(slot, product), cost: unitCostOf(product, price, config) })
+    const chosen = product.variants.find((v) => v.id === slot.selectedVariantId) ?? product.variants.find((v) => v.available) ?? product.variants[0]
+    oneOffAtCost += round(costFromSupplierPrice(chosen?.cost ?? unitCostOf(product, price, config), config))
   }
   const rrpTotal = oneOffLines.reduce((s, l) => s + l.rrp, 0)
   // Delegated so the price shown here and the price billed to Stripe come from
   // one implementation and cannot drift apart — see `priceOneOffLines`.
-  const oneOff = priceOneOffLines(oneOffLines, config, clampRate(opts.partnerDiscountPct))
+  const priced = priceOneOffLines(oneOffLines, config, clampRate(opts.partnerDiscountPct))
+  const oneOff = opts.costPrice ? { ...priced, total: round(oneOffAtCost), tierPct: 0, tierLabel: null, partnerPct: 0 } : priced
   const oneOffSubtotal = oneOff.subtotal
   const bundleTier = { pct: oneOff.tierPct, tier: oneOff.tierLabel ? { label: oneOff.tierLabel } : null }
   const oneOffTotal = oneOff.total
@@ -2126,7 +2140,7 @@ export function calculatePricing(
 
   // ── Monthly subscription (resolved, deduplicated, quantity-aware) ──
   const subPlan = buildSubscriptionPlan(blueprint, catalogue, answers, config, { ...opts, level: bundleLevel })
-  const subscriptionDiscountRate = resolveSubscriptionRate(
+  const subscriptionDiscountRate = opts.costPrice ? 0 : resolveSubscriptionRate(
     subPlan.reduce((s, l) => s + l.monthlyBaseline, 0),
     subPlan.length,
     config,
@@ -2161,12 +2175,12 @@ export function calculatePricing(
   // with the old 25% card came to 40% off against a floor set at ~37%. Applying
   // it line by line puts the intro under the same rule as the subscribe-&-save
   // rate, and the two now compound against one floor rather than around it.
-  const introRate = subPlan.length > 0 ? resolveIntroDiscount(opts.introDiscountOverride, config) : 0
+  const introRate = subPlan.length > 0 && !opts.costPrice ? resolveIntroDiscount(opts.introDiscountOverride, config) : 0
   // A partner's code rides on the same leg, REPLACING the subscribe-&-save rung
   // for this one month rather than compounding with it — its rate is off list,
   // restated here as the equivalent off the subscribed price. See
   // `firstMonthRate`. Months two onwards are untouched, on the rung as normal.
-  const introDiscount = firstMonthRate(introRate, opts.partnerDiscountPct, subscriptionDiscountRate)
+  const introDiscount = opts.costPrice ? 0 : firstMonthRate(introRate, opts.partnerDiscountPct, subscriptionDiscountRate)
   const subscriptionFirstMonth = round(
     subPlan.reduce((s, line) => {
       // `unitsPerShipment` is always ≥ 1, so this recovers the subscribe-&-save
@@ -2200,7 +2214,7 @@ export function calculatePricing(
   const subscriptionMonthlyMargin = round(subscriptionTotal - monthlyCost)
   const subscriptionCommittedMargin = round(subscriptionMinTermTotal - committedCost)
   const subscriptionProfitableOnCancel = subPlan.length > 0 && subscriptionCommittedMargin >= 0
-  const subscriptionMinOrderMet = subPlan.length > 0 && subscriptionTotal >= config.minSubscriptionMonthly
+  const subscriptionMinOrderMet = subPlan.length > 0 && (opts.costPrice || subscriptionTotal >= config.minSubscriptionMonthly)
 
   // Per-slot counts: how many flip to a refill, how many can't subscribe at all.
   let subscriptionSwappedCount = 0

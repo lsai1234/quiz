@@ -66,7 +66,8 @@ export type ChangeResolution =
   /** Price move: we absorb it. Member's price is untouched. */
   | { type: 'absorb' }
   /** Price move: passed to the member at `newUnitPrice`, after notice. */
-  | { type: 'pass-on'; newUnitPrice: number }
+  /** `newCost` (PowerBody's price, ex VAT) on a cost-price plan, whose price IS the cost. */
+  | { type: 'pass-on'; newUnitPrice: number; newCost?: number }
   /** Not a real problem — close it with no change. */
   | { type: 'dismiss' }
 

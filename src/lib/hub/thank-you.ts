@@ -14,6 +14,7 @@
  */
 import type { CatalogueProduct, CatalogueVariant } from '@/lib/catalogue/types'
 import type { MemberSubscription } from '@/lib/recharge/types'
+import { isCostPlan } from '@/lib/recharge/plan-terms'
 import type { PlanPerkSettings } from '@/lib/offer/settings'
 import { constraintsFor, meetsSafetyConstraints } from '@/lib/changes/safety'
 
@@ -31,6 +32,8 @@ export function thankYouFor(
   catalogue: readonly CatalogueProduct[],
 ): ThankYouGift | null {
   if (!settings.on || sub.status === 'cancelled') return null
+  // Cost price has no margin to pay for a gift.
+  if (isCostPlan(sub)) return null
   const milestone = settings.milestones.find((m) => m.box === box && m.productId)
   if (!milestone) return null
   const product = catalogue.find((p) => p.id === milestone.productId)

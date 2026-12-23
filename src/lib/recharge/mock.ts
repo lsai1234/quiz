@@ -8,7 +8,7 @@
  */
 
 import { billingDayOf, nextPlanDate } from './billing-day'
-import type { CatalogueProduct } from '@/lib/catalogue/types'
+import type { CatalogueProduct, CatalogueVariant } from '@/lib/catalogue/types'
 import { SLOT_LABELS } from '@/lib/catalogue/types'
 import type { QuizAnswers } from '@/lib/types'
 import type { StackBlueprint } from '@/lib/stack-blueprint'
@@ -21,6 +21,7 @@ import {
   getPricingConfig,
   getSubscriptionProduct,
   sizeConsumption,
+  type PricingConfig,
   type Usage,
   type SubscriptionPlanOptions,
 } from '@/lib/stack-blueprint/pricing'
@@ -28,6 +29,7 @@ import { basisForProduct } from '@/lib/feedback'
 import { deliveriesMadeFor, nextBoxCycle, roundInterval, syncDeliveryCounts, withInterval } from './clock'
 import { answersFor, ESTIMATED_ROUTINE, routineFromAnswers } from './routine'
 import { planRateChange, withPlanRate } from './plan-rate'
+import { costUnitOf, planTermsOf, type PlanTerms } from './plan-terms'
 import type { ChangePolicy, MemberSubscription, MemberSubscriptionLine, SafetyConstraints } from './types'
 
 const round = (n: number) => Math.round(n * 100) / 100
@@ -279,13 +281,12 @@ export function swapSubscriptionLine(
   newProduct: CatalogueProduct,
   config = getPricingConfig(),
 ): MemberSubscription {
-  const rate = subRateOf(sub, config)
+  const terms = planTermsOf(sub, config)
   const lines = sub.lines.map((line) => {
     if (line.id !== lineId) return line
     const variant = newProduct.variants.find((v) => v.available) ?? newProduct.variants[0]
     const unitPrice = variant?.price ?? newProduct.basePrice
-    const cost = unitCostOf(newProduct, unitPrice, config)
-    const discountedUnit = discountWithFloor(unitPrice, rate, cost, config)
+    const discountedUnit = unitAt(newProduct, variant, unitPrice, terms, config)
     return {
       ...line,
       productId: newProduct.id,
@@ -351,11 +352,15 @@ export function swappableForLine(
 // settlement on removal, intro discount never re-applied, one-offs at full price.
 
 /** A unit's discounted subscription price for `product` (margin-floored, at the member's bundle rate). */
-export function discountedUnitFor(product: CatalogueProduct, config = getPricingConfig(), rate = config.subscriptionDiscount): { unitPrice: number; discountedUnit: number } {
+export function discountedUnitFor(product: CatalogueProduct, config = getPricingConfig(), terms: PlanTerms = config.subscriptionDiscount): { unitPrice: number; discountedUnit: number } {
   const variant = product.variants.find((v) => v.available) ?? product.variants[0]
   const unitPrice = variant?.price ?? product.basePrice
-  const cost = unitCostOf(product, unitPrice, config)
-  return { unitPrice, discountedUnit: discountWithFloor(unitPrice, rate, cost, config) }
+  return { unitPrice, discountedUnit: unitAt(product, variant, unitPrice, terms, config) }
+}
+
+/** One unit at a plan's terms. A saving is floored on the product's cost, as it always was; cost price is the variant's own. */
+function unitAt(product: CatalogueProduct, variant: CatalogueVariant | undefined, unitPrice: number, terms: PlanTerms, config: PricingConfig): number {
+  return terms === 'cost' ? costUnitOf(product, variant, config) : discountWithFloor(unitPrice, terms, unitCostOf(product, unitPrice, config), config)
 }
 
 /** Amortised monthly value of a single line (pricePerDelivery spread over its cadence). */
@@ -402,11 +407,13 @@ export function projectedEconomics(
   product: CatalogueProduct,
   answers?: QuizAnswers | null,
   config = getPricingConfig(),
+  /** The plan it would join (`planTermsOf`). */
+  terms: PlanTerms = config.subscriptionDiscount,
 ): LineEconomics {
   const sizing = sizeConsumption(product, answers, config)
   const variant = product.variants.find((v) => v.available) ?? product.variants[0]
   const listUnit = variant?.price ?? product.basePrice
-  const { discountedUnit } = discountedUnitFor(product, config)
+  const { discountedUnit } = discountedUnitFor(product, config, terms)
   return {
     listUnit: round(listUnit),
     discountedUnit: round(discountedUnit),
@@ -583,7 +590,7 @@ export function addLine(
   // rest of the plan is; it used to assume three training days a week for anyone.
   const sizing = sizeConsumption(subProduct, answers ?? answersFor(sub.routine), config)
   const variant = subProduct.variants.find((v) => v.available) ?? subProduct.variants[0]
-  const { discountedUnit } = discountedUnitFor(subProduct, config, subRateOf(sub, config))
+  const { discountedUnit } = discountedUnitFor(subProduct, config, planTermsOf(sub, config))
 
   const newLine: MemberSubscriptionLine = {
     id: `line-add-${Date.now()}-${subProduct.id}`,
@@ -736,7 +743,7 @@ export function setLineUsage(
   config = getPricingConfig(),
 ): MemberSubscription {
   const sizing = sizeConsumption(product, answers ?? answersFor(sub.routine), config, usageLevel)
-  const { discountedUnit } = discountedUnitFor(product, config, subRateOf(sub, config))
+  const { discountedUnit } = discountedUnitFor(product, config, planTermsOf(sub, config))
   const lines = sub.lines.map((l) =>
     l.id === lineId
       ? {

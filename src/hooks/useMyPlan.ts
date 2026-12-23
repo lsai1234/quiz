@@ -17,7 +17,7 @@ export interface MyPlan {
   nextBox: { id: string; date: string } | null
   productIds: string[]
   /** Their plan saving (0–1): what anything added to a box is priced at. */
-  rate?: number | null
+  rate?: number | 'cost' | null
 }
 
 export interface MyPlanState {

@@ -44,6 +44,7 @@ import { discountedUnitFor, flatMonthlyOf, MAX_LINE_UNITS } from './mock'
 import { nextBoxCycle, roundInterval, shipsAtCycle, withInterval } from './clock'
 import { cycleForMonth } from './schedule'
 import { withPlanRate } from './plan-rate'
+import { costUnitOf, isCostPlan, planTermsOf, variantOfLine } from './plan-terms'
 import type { DeliveryOverride, MemberSubscription, MemberSubscriptionLine } from './types'
 
 const round = (n: number) => Math.round(n * 100) / 100
@@ -131,6 +132,8 @@ export function normaliseIncomingSubscription(
   /* The subscribe-&-save rate is set once, from the bundle tier the member
      signed up on. It is not theirs to edit. */
   const rate = previous.subscriptionDiscountRate
+  /* Nor is cost price: the stored mark stands, whatever was sent. */
+  const costPlan = isCostPlan(previous)
   /* The next box still to come: where a new product's first box is, and where a
      change of how often counts from. */
   const nextCycle = nextBoxCycle(previous, now)
@@ -154,14 +157,19 @@ export function normaliseIncomingSubscription(
        or swapped line is priced the way `addLine` would price it. */
     let unit: number
     const carriedOver = before && before.productId === line.productId
-    if (carriedOver) {
+    /* At cost there is no margin to hide a dearer size behind, so a different
+       variant is a different price. */
+    const newVariant = carriedOver && costPlan && ((before.variantId ?? null) !== (line.variantId ?? null) || (before.sku ?? null) !== (line.sku ?? null))
+    if (carriedOver && !newVariant) {
       unit = before.pricePerDelivery / Math.max(1, before.quantity)
     } else {
       const product = catalogue.find((p) => p.id === line.productId)
       if (!product) {
         return { ok: false, reason: `We don’t recognise one of the products on this plan.` }
       }
-      unit = discountedUnitFor(product, config, rate).discountedUnit
+      unit = costPlan
+        ? costUnitOf(product, variantOfLine(line, product), config)
+        : discountedUnitFor(product, config, planTermsOf(previous, config)).discountedUnit
     }
 
     const pricePerDelivery = round(quantity * unit)
@@ -241,6 +249,7 @@ export function normaliseIncomingSubscription(
     lines,
     deliveryOverrides: keepRemovals(previous, incoming.deliveryOverrides, now),
     subscriptionDiscountRate: rate,
+    costPrice: previous.costPrice,
     flatMonthly: sameLines ? previous.flatMonthly : flatMonthlyOf(lines),
   }
 

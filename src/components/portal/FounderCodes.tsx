@@ -69,6 +69,10 @@ function detailFor(kind: FounderCodeKind, vat: SupplierVat): string[] {
             ? 'Products at what PowerBody charge us, ex VAT — any VAT they charge us is reclaimed.'
             : 'Products at what PowerBody charge us, ex VAT — their invoices carry no VAT for us (Pricing → Rules → VAT).',
         'Delivery goes UP, to what PowerBody actually charge to ship the parcel — not our customer rate, which is often free.',
+        'Works on a one-off order or a monthly plan. A plan started with it stays at cost price every month, for products and delivery, for as long as it runs.',
+        'Nothing else ever comes off with it: no plan saving, partner code, first-month offer, free gift or thank-you gift.',
+        'If PowerBody change a price, the plan follows it: a drop from the next payment, a rise after the usual notice.',
+        'It doesn’t cover the card fee on each payment, or the extra for a monthly plan sent to the Highlands.',
         'A product with no recorded supplier cost falls back to the modelled cost ratio, so it is an estimate rather than the invoice.',
       ]
     case 'unlock':

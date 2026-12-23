@@ -8,6 +8,7 @@ import type { IconName } from '@/components/ui/Icon'
 import { formatGBP } from '@/lib/stack-blueprint/pricing'
 import { CHANGE_REASONS, recommendReplacements, replacementRationale } from '@/lib/feedback'
 import type { ChangeReason } from '@/lib/feedback'
+import { planTermsOf } from '@/lib/recharge/plan-terms'
 import { computeSwapImpact, projectedEconomics } from '@/lib/recharge/mock'
 import { BillingImpact } from './BillingImpact'
 import type { MemberSubscription, MemberSubscriptionLine } from '@/lib/recharge/types'
@@ -203,7 +204,7 @@ export function ChangeProductFlow({ subscription, line, catalogue, onConfirm, on
               monthlyAfter={impact.newMonthly}
               oneOffNow={oneOff > 0 ? oneOff : 0}
               credit={oneOff < 0 ? Math.abs(oneOff) : 0}
-              economics={projectedEconomics(selected)}
+              economics={projectedEconomics(selected, undefined, undefined, planTermsOf(subscription))}
               note={applyToNextBox
                 ? `Ships in your next box on ${effectiveDate}.`
                 : 'Your current box is unchanged; this applies from your next payment.'}

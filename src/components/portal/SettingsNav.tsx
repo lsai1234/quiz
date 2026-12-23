@@ -86,7 +86,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         slug: 'codes',
         title: 'Founder codes',
         blurb:
-          'One-off codes for buying from our own shop — free, at cost price, or just to get under the minimum order.',
+          'Single-use codes for buying from our own shop: free, at cost price (once or every month), or just to get under the minimum order.',
         icon: 'lock',
       },
       {

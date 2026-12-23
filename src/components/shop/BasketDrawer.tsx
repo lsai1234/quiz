@@ -145,9 +145,11 @@ export function BasketDrawer({
 
   /*
     Every month: the basket as a plan, at the plan saving (`buildShopPlan`, the
-    function the server charges from). A founder code is for one-off orders
-    only, so it rules the monthly plan out while it is applied.
+    function the server charges from). A cost-price code puts it at cost, every
+    month; the other founder codes are for one-off orders only, so they rule the
+    monthly plan out while one is applied.
   */
+  const costCode = founderKind === 'cost' ? appliedCode?.code ?? null : null
   const shopPlan = useMemo(
     () =>
       buildShopPlan(
@@ -156,8 +158,9 @@ export function BasketDrawer({
         config,
         undefined,
         routine ? { ...routine, source: 'member' } : null,
+        costCode,
       ),
-    [resolved, products, config, routine],
+    [resolved, products, config, routine, costCode],
   )
   const monthly = plan === 'monthly' && !hasPlan
   const toBox = intoBox && Boolean(boxPlan)
@@ -190,14 +193,15 @@ export function BasketDrawer({
     setBoxBusy(false)
     mine.reload()
   }
-  const monthlyBlock = founderKind ? 'Founder codes are for one-off orders, so this basket can’t be monthly while one is applied.' : !shopPlan.ok ? shopPlan.message : null
+  const monthlyBlock = founderKind && !costCode ? 'Your code is for a one-off order, so this basket can’t be monthly while it’s applied.' : !shopPlan.ok ? shopPlan.message : null
   const planReady = monthly && !monthlyBlock && shopPlan.ok
   // A code is checked for one way of buying; switching asks for it again,
-  // rather than showing a code as applied to a plan it may not work on.
+  // rather than showing a code as applied to a plan it may not work on. A
+  // cost-price code works on both, so it stays.
   const choosePlan = (next: 'once' | 'monthly') => {
     if (next === plan) return
     setPlan(next)
-    if (appliedCode) onCodeChange(null)
+    if (appliedCode && !costCode) onCodeChange(null)
   }
 
   /**
@@ -391,8 +395,10 @@ export function BasketDrawer({
                     <li data-plan-saving>
                       <Icon name="percent" size={15} />
                       <span>
+                        {costCode ? 'Cost price every month, for as long as you keep the plan. No other discounts or gifts are added.' : <>
                         Subscribe and save {Math.round(shopPlan.rate * 100)}%: {formatGBP(shopPlan.saving)} off a month.
                         {shopPlan.nextBand && ` It’s ${Math.round(shopPlan.nextBand.rate * 100)}% once your plan comes to ${formatGBP(shopPlan.nextBand.atShopPrices)} a month at shop prices.`}
+                        </>}
                       </span>
                     </li>
                     <li>
@@ -402,9 +408,9 @@ export function BasketDrawer({
                         <PlanRhythms plan={shopPlan.subscription} products={products ?? []} routine={routine} onRoutine={setRoutine} />
                       </span>
                     </li>
-                    <li><Icon name="truck" size={15} />{shopPlan.delivery ? `${formatGBP(shopPlan.delivery.price)} delivery a month` : 'Free UK delivery every month'}</li>
+                    <li><Icon name="truck" size={15} />{shopPlan.delivery ? `${formatGBP(shopPlan.delivery.price)} delivery a month${costCode ? ', at cost' : ''}` : 'Free UK delivery every month'}</li>
                     <li><Icon name="sliders" size={15} />It’s run from your hub: add, swap or remove products, skip a month, pause or cancel any time</li>
-                    <li><Icon name="home" size={15} />{memberPrices ? 'The member hub comes with it, with member prices when you top up' : 'The member hub comes with it'}</li>
+                    <li><Icon name="home" size={15} />{memberPrices && !costCode ? 'The member hub comes with it, with member prices when you top up' : 'The member hub comes with it'}</li>
                     {/* The terms' "Take it off my plan": a shop plan has no
                         answers to choose a safe swap from, so it is said here,
                         before anyone subscribes, and changeable in the hub. */}
@@ -447,7 +453,7 @@ export function BasketDrawer({
 
               {/* Under a founder code the postage is not the customer ladder, so
                   it is its own line rather than progress towards an offer. */}
-              {founderKind && (
+              {founderKind && !monthly && !toBox && (
                 <p className="sf-drawer-row">
                   <span>{founderKind === 'cost' ? 'Delivery at cost' : 'Delivery'}</span>
                   <b className="sf-num">{deliveryCharge > 0 ? formatGBP(deliveryCharge) : 'Free'}</b>
@@ -470,14 +476,14 @@ export function BasketDrawer({
                         <b className="sf-num">{formatGBP(Math.round((shopPlan.monthly + shopPlan.saving) * 100) / 100)}</b>
                       </p>
                       <p className="sf-drawer-row">
-                        <span>Plan saving ({Math.round(shopPlan.rate * 100)}%)</span>
+                        <span>{costCode ? 'Cost price' : `Plan saving (${Math.round(shopPlan.rate * 100)}%)`}</span>
                         <b className="sf-num">−{formatGBP(shopPlan.saving)}</b>
                       </p>
                     </>
                   )}
                   {shopPlan.delivery && (
                     <p className="sf-drawer-row">
-                      <span>Delivery, every month</span>
+                      <span>{costCode ? 'Delivery at cost, every month' : 'Delivery, every month'}</span>
                       <b className="sf-num">{formatGBP(shopPlan.delivery.price)}</b>
                     </p>
                   )}

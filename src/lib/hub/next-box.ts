@@ -27,7 +27,7 @@ import { buildDeliverySchedule, nextDelivery } from '@/lib/recharge/schedule'
 import { type PricingConfig } from '@/lib/stack-blueprint/pricing'
 import { extraPrice, tryPrice } from './extra-price'
 import { tryBlocker, tryWaiting } from './try-rules'
-import { storedRateOf } from '@/lib/recharge/plan-rate'
+import { isCostPlan, planTermsOf } from '@/lib/recharge/plan-terms'
 
 /** Enough for a real top-up, few enough that a box stays a box. */
 export const MAX_BOX_EXTRAS = 8
@@ -96,12 +96,12 @@ export function planExtra(input: {
   if (!box) return { ok: false, reason: 'no-box' }
   if ((sub.deliveryOverrides?.[box.id]?.addedItems ?? []).length >= MAX_BOX_EXTRAS) return { ok: false, reason: 'full' }
   // Their own plan saving, on anything they add (`extraPrice`).
-  let price = extraPrice(product, variant, input.config, storedRateOf(sub, input.config))
+  let price = extraPrice(product, variant, input.config, planTermsOf(sub, input.config))
   let kind: 'try' | undefined
   if (input.offer === 'try') {
     // The first-time price, re-checked here whatever the hub was shown (`try-new`).
     const settings = input.tryNew
-    if (!settings?.on || tryBlocker(sub, product) || tryWaiting(sub)) return { ok: false, reason: 'try-not-offered' }
+    if (!settings?.on || isCostPlan(sub) || tryBlocker(sub, product) || tryWaiting(sub)) return { ok: false, reason: 'try-not-offered' }
     const first = tryPrice(product, variant, settings.maxPct, input.config)
     if (first > price - 0.5) return { ok: false, reason: 'try-not-offered' }
     price = first

@@ -51,6 +51,8 @@ export interface SnapshotDiff {
   recovered: string[]
   /** Cost moves beyond `priceChangeThresholdPct`. Consumed by the price flow (P7). */
   priceMoves: { sku: string; move: PriceMove }[]
+  /** Every cost move, however small: what a cost-price plan follows. */
+  costMoves: { sku: string; move: PriceMove }[]
 }
 
 const pct = (from: number, to: number): number => (from > 0 ? (to - from) / from : 0)
@@ -72,7 +74,7 @@ export function diffSupplierFeed(
   const prevBySku = new Map(previous.map((s) => [s.sku, s]))
   const seen = new Set<string>()
 
-  const diff: SnapshotDiff = { next: [], outOfStock: [], discontinued: [], recovered: [], priceMoves: [] }
+  const diff: SnapshotDiff = { next: [], outOfStock: [], discontinued: [], recovered: [], priceMoves: [], costMoves: [] }
 
   // ── SKUs present in today's feed ──
   for (const entry of feed) {
@@ -100,17 +102,16 @@ export function diffSupplierFeed(
     }
 
     const delta = pct(prev.wholesalePrice, entry.wholesalePrice)
-    if (Math.abs(delta) >= config.priceChangeThresholdPct && prev.wholesalePrice > 0) {
-      diff.priceMoves.push({
-        sku: entry.sku,
-        move: {
-          previousWholesale: prev.wholesalePrice,
-          newWholesale: entry.wholesalePrice,
-          previousRrp: prev.rrp,
-          newRrp: entry.rrp,
-          wholesaleDeltaPct: round4(delta),
-        },
-      })
+    if (prev.wholesalePrice > 0 && entry.wholesalePrice > 0 && Math.abs(entry.wholesalePrice - prev.wholesalePrice) >= 0.005) {
+      const move: PriceMove = {
+        previousWholesale: prev.wholesalePrice,
+        newWholesale: entry.wholesalePrice,
+        previousRrp: prev.rrp,
+        newRrp: entry.rrp,
+        wholesaleDeltaPct: round4(delta),
+      }
+      diff.costMoves.push({ sku: entry.sku, move })
+      if (Math.abs(delta) >= config.priceChangeThresholdPct) diff.priceMoves.push({ sku: entry.sku, move })
     }
   }
 

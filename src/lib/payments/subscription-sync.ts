@@ -107,14 +107,14 @@ export async function syncCancellation(sub: MemberSubscription): Promise<SyncOut
  */
 export async function syncDeliveryLine(
   sub: MemberSubscription,
-  previousMonthly: number,
+  previous: Pick<MemberSubscription, 'flatMonthly' | 'costPrice'>,
 ): Promise<SyncOutcome> {
   const id = stripeIdFor(sub)
   if (!id) return { ok: true }
 
-  const { recurringDeliveryOption } = await import('@/lib/pricing/delivery')
-  const before = recurringDeliveryOption(previousMonthly)?.price ?? 0
-  const after = recurringDeliveryOption(sub.flatMonthly)
+  const { planDelivery } = await import('@/lib/recharge/plan-terms')
+  const before = planDelivery(previous)?.price ?? 0
+  const after = planDelivery(sub)
   if (Math.abs((after?.price ?? 0) - before) < 0.01) return { ok: true }
 
   try {
@@ -203,5 +203,5 @@ export async function syncSubscriptionToStripe(
   // — and until this ran, it got the first and never the second: a plan that
   // grew past the free line kept paying postage, and one that shrank below it
   // was never charged any, in both cases for as long as it lived.
-  return syncDeliveryLine(next, previous.flatMonthly)
+  return syncDeliveryLine(next, previous)
 }

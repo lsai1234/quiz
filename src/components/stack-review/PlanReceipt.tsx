@@ -16,6 +16,7 @@ import type { CodeKind } from '@/components/checkout/PartnerCodeBox'
 import { ProductTile } from './ProductTile'
 import { ShopAlaCarte } from './ShopAlaCarte'
 import { customerDeliveryCharge } from '@/lib/pricing/delivery'
+import { costDeliveryFor } from '@/lib/recharge/plan-terms'
 import { FREE_GIFT_TERMS_PATH, OFFER_COPY } from '@/lib/offer/copy'
 import { HUB_PREVIEW_COPY } from '@/lib/deals/copy'
 
@@ -61,10 +62,12 @@ interface Props {
   starterStack?: { label: string } | null
   /**
    * Set when only a one-off can be bought, with the sentence that says why —
-   * a founder code, which the subscription checkout cannot honour. The monthly
+   * a founder code the subscription checkout cannot honour. The monthly
    * tab is shut and this replaces the minimum-order note under it.
    */
   oneOffOnly?: string | null
+  /** A founder's cost-price code is on: products and delivery at what they cost us, and nothing else off. */
+  costPrice?: boolean
   /**
    * Handed the checkout button as it mounts, so the page can watch whether it
    * is on screen and retire the sticky bar that would otherwise sit on top of
@@ -212,7 +215,7 @@ function Row({ label, value, accent, strike }: { label: string; value: string; a
  * details" disclosure, not here.
  */
 export function PlanReceipt({
-  slots, products, subscriptionPlan, pricing, planType, onPlanChange, onCheckout, onCustomise, isLoading = false, partnerCode = null, codeKind = null, starterStack = null, oneOffOnly = null, onCtaRef, bonus = null, bonusNote = null, tierLabels, saveLabel, hubMonthly = null, planLabels = null,
+  slots, products, subscriptionPlan, pricing, planType, onPlanChange, onCheckout, onCustomise, isLoading = false, partnerCode = null, codeKind = null, starterStack = null, oneOffOnly = null, costPrice = false, onCtaRef, bonus = null, bonusNote = null, tierLabels, saveLabel, hubMonthly = null, planLabels = null,
 }: Props) {
   const config = getPricingConfig()
   const {
@@ -253,7 +256,7 @@ export function PlanReceipt({
   // Free delivery qualifies on the SUBTOTAL, before the bundle discount — so a
   // basket can't lose the perk by earning a discount. See qualifiesForFreeDelivery.
   const deliveryBasis = isSub ? subscriptionTotal : oneOffSubtotal
-  const freeDelivery = qualifiesForFreeDelivery(deliveryBasis, config)
+  const freeDelivery = !costPrice && qualifiesForFreeDelivery(deliveryBasis, config)
   const freeDeliveryRemaining = Math.max(0, Math.round((config.freeDeliveryThreshold - deliveryBasis) * 100) / 100)
   const deliveryCharge = customerDeliveryCharge(deliveryBasis, 'uk-1', config)
 
@@ -287,6 +290,17 @@ export function PlanReceipt({
       return { slot, product, variant }
     })
     .filter((line): line is NonNullable<typeof line> => line !== null)
+
+  // At cost, the parcel is what it costs us: a month's box, or this one.
+  const costDelivery = costPrice
+    ? costDeliveryFor(
+        isSub
+          ? subscriptionPlan.map((l) => ({ productId: l.product.id, variantId: l.variantId, quantity: l.unitsPerShipment }))
+          : stackLines.map((l) => ({ productId: l.product.id, variantId: l.variant.id, quantity: 1 })),
+        products,
+        config,
+      )
+    : null
 
   // Line items reflect the active plan: monthly lines when subscribed, per-slot
   // products otherwise.
@@ -325,7 +339,8 @@ export function PlanReceipt({
    * when there is nothing to subscribe to, in which case the chooser is a
    * single option and there is nothing to compare.
    */
-  const comparison = canSubscribe
+  // Not at cost price: both columns are the same price a pack, so there is nothing to compare.
+  const comparison = canSubscribe && !costPrice
     ? planComparison(subscriptionPlan, {
         oneOffTotal,
         subscriptionTotal,
@@ -467,6 +482,7 @@ export function PlanReceipt({
               {subscriptionDiscountPct > 0 && (
                 <Row label={saveLabel ?? `${tierLabels?.[bundleLevel] ?? TIER_META[bundleLevel].label} bundle · Subscribe & Save`} value={`up to ${subscriptionDiscountPct}% off`} accent />
               )}
+              {costPrice && <Row label="Cost price, every month" value={`−${formatGBP(Math.max(0, pricing.subscriptionSaving))}`} accent />}
               {hasIntro && (
                 <Row
                   label={
@@ -524,7 +540,9 @@ export function PlanReceipt({
                   that saves £21 while the receipt only accounts for £6 of it
                   reads as a mistake in the customer's favour — the last thing
                   you want someone thinking at the moment they pay. */}
-              {codeApplied ? (
+              {costPrice ? (
+                hasOneOffSaving && <Row label="Cost price" value={`−${formatGBP(oneOffSaving)}`} accent />
+              ) : codeApplied ? (
                 <>
                   <Row label={`${codeLabel} · ${partnerDiscountPct}% off`} value={`−${formatGBP(oneOffSaving)}`} accent />
                   {bundleDiscountPct > 0 && bundleTierLabel && (
@@ -641,7 +659,7 @@ export function PlanReceipt({
             "+£2.95 delivery" line would contradict the line above it. */}
         {/* One-off and free, it is a row of the receipt above. Subscribed and
             free, it is still said here, under the monthly total. */}
-        {config.freeDeliveryThreshold > 0 && !starterStack && (isSub || !freeDelivery) && (
+        {(costDelivery !== null || config.freeDeliveryThreshold > 0) && !starterStack && (isSub || !freeDelivery) && (
           <div
             className="mt-3 flex items-center justify-center gap-2 text-xs font-semibold"
             style={
@@ -650,7 +668,9 @@ export function PlanReceipt({
                 : { color: 'var(--color-muted)' }
             }
           >
-            {freeDelivery ? (
+            {costDelivery !== null ? (
+              `+${formatGBP(costDelivery)} delivery at cost${isSub ? ', every month' : ''}`
+            ) : freeDelivery ? (
               <>
                 <Icon name="truck" size={14} />
                 Free delivery included

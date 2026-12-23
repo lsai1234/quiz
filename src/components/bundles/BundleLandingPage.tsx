@@ -134,14 +134,22 @@ export function BundleLandingPage({ bundle }: Props) {
   // so what is shown and what is charged come from the same number.
   const [partnerCode, setPartnerCode] = useState<AppliedCode | null>(null)
 
+  // A founder's cost-price code works once or every month; the other two are for one-off orders only.
+  const costPrice = partnerCode?.founderKind === 'cost'
+  const onceOnlyCode = partnerCode?.founderKind != null && !costPrice
+  useEffect(() => {
+    if (onceOnlyCode && planType === 'subscription') setPlanType('oneoff')
+  }, [onceOnlyCode, planType, setPlanType])
+
   const subOpts = useMemo(
     () => ({
+      costPrice,
       introDiscountOverride: revealedIntroDiscount,
       partnerDiscountPct: partnerCode?.discountPct ?? null,
       partnerCode: partnerCode?.code ?? null,
       source: 'bundle' as const,
     }),
-    [revealedIntroDiscount, partnerCode],
+    [revealedIntroDiscount, partnerCode, costPrice],
   )
 
   const handleCheckout = useCallback(
@@ -337,7 +345,7 @@ export function BundleLandingPage({ bundle }: Props) {
           </div>
         )}
 
-        {planType === 'subscription' && scratchRevealAvailable() && subscriptionPlan.length > 0 && (
+        {planType === 'subscription' && !costPrice && scratchRevealAvailable() && subscriptionPlan.length > 0 && (
           <ScratchToReveal
             monthlyTotal={pricing.subscriptionTotal}
             revealed={revealedIntroDiscount}
@@ -365,6 +373,8 @@ export function BundleLandingPage({ bundle }: Props) {
           onCheckout={handleCheckout}
           partnerCode={partnerCode?.code ?? null}
           codeKind={partnerCode?.kind ?? null}
+          costPrice={costPrice}
+          oneOffOnly={onceOnlyCode ? 'Your code is for a one-off order, so subscribing isn’t available with it.' : null}
           onCustomise={() => stackRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })}
           isLoading={checkoutState.status === 'loading'}
         />

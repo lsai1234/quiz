@@ -9,6 +9,7 @@ import { cardFacts } from '@/lib/results/card-facts'
 import { formatPerServing } from '@/lib/shop/per-serving'
 import { Icon } from '@/components/ui/Icon'
 import { formatGBP } from '@/lib/stack-blueprint/pricing'
+import { planTermsOf } from '@/lib/recharge/plan-terms'
 import { computeAddImpact, projectedEconomics } from '@/lib/recharge/mock'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
 import type { MemberSubscription } from '@/lib/recharge/types'
@@ -39,7 +40,7 @@ function ProductCard({
   onAdd: (product: CatalogueProduct) => void
 }) {
   const impact = computeAddImpact(subscription, p, catalogue)
-  const econ = projectedEconomics(p)
+  const econ = projectedEconomics(p, undefined, undefined, planTermsOf(subscription))
   return (
     <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface-1)', border: `1px solid var(--edge)` }}>
       <div className="p-4">

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { redeemPartnerCode, type RedeemChannel } from '@/lib/partners/redeem'
 import { isHousePartner } from '@/lib/partners/house'
-import { checkFounderCode } from '@/lib/founder-codes/redeem'
+import { checkFounderCode, reusableOnUnpaidPlan } from '@/lib/founder-codes/redeem'
+import { getSubscription } from '@/lib/db/hub-data'
 import { codeAttemptAllowed, recordCodeMiss } from '@/lib/founder-codes/guess-limit'
 import { FOUNDER_CODE_LABELS } from '@/lib/founder-codes/types'
 import { getHubUser } from '@/lib/auth/session'
@@ -59,7 +60,14 @@ export async function POST(req: Request) {
    * that is not ours returns null here and falls through to the partner path
    * untouched, so nothing about this branch is visible to an ordinary customer.
    */
-  const founder = await checkFounderCode(body.code, { channel: body.channel ?? null })
+  let founder = await checkFounderCode(body.code, { channel: body.channel ?? null })
+  if (founder && !founder.ok && body.channel !== 'shop') {
+    // Back from the payment page with their own cost-price code: still theirs.
+    const member = await getHubUser().catch(() => null)
+    const plan = member ? await getSubscription(member.id).catch(() => null) : null
+    const own = await reusableOnUnpaidPlan(body.code, member?.id, plan)
+    if (own) founder = { ok: true, code: own, kind: own.kind }
+  }
   if (founder) {
     if (!founder.ok) {
       recordCodeMiss(ip)

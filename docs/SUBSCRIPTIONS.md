@@ -19,7 +19,7 @@ every month" adds the product and opens the basket set to monthly.
 | Minimum | `minSubscriptionMonthly` a month, as a quiz plan. |
 | Term | None. No plan has a minimum term: the settings that used to raise one no longer do (`calculatePricing`), and the basket says "Cancel any time". |
 | Delivery | A monthly line under the free-delivery line (`recurringDeliveryOption`), as a quiz plan. |
-| Codes | A partner's code comes off the first payment only, as on a quiz plan; founder codes are for one-off orders. |
+| Codes | A partner's code comes off the first payment only, as on a quiz plan; a founder's cost-price code puts the plan at cost price every month with nothing else off (`lib/recharge/plan-terms`); the other founder codes are for one-off orders. |
 | The day | The day it's bought. Stripe bills on that day each month and every box is raised by that payment, so the hub, the calendar and the confirmation all say it (`recharge/billing-day`). |
 | The hub | Opens with the plan and stays open while it runs (`lib/hub/access`), as for any plan. Member prices on top-ups (`lib/deals`) come with it only while that service is switched on; the basket says so only then. |
 | Unavailable products | Taken out and the member told (`defaultChangePolicy: 'remove'`): a shop plan has no quiz answers to swap against safely. Changeable in the hub. |

@@ -22,6 +22,7 @@ import type { CatalogueProduct } from '@/lib/catalogue/types'
 import type { MemberSubscription } from '@/lib/recharge/types'
 import { discountWithFloor, getPricingConfig, unitCostOf, type PricingConfig } from '@/lib/stack-blueprint/pricing'
 import { subRateOf } from '@/lib/recharge/mock'
+import { isCostPlan, unitAtTerms } from '@/lib/recharge/plan-terms'
 import type { ChangeEvent, PriceMove } from './types'
 
 const round = (n: number) => Math.round(n * 100) / 100
@@ -129,7 +130,10 @@ export function summarisePriceGroup(input: GroupInput): PriceGroupImpact {
 
     // Re-price at the member's own bundle rate, floored — their subscribe-&-save
     // survives a supplier increase rather than quietly evaporating with it.
-    const discounted = discountWithFloor(passOnUnitPrice, subRateOf(sub, config), newCost, config)
+    // A cost-price plan follows the cost itself, all of it, whatever share is passed on.
+    const discounted = isCostPlan(sub)
+      ? unitAtTerms(passOnUnitPrice, newCost, 'cost', config)
+      : discountWithFloor(passOnUnitPrice, subRateOf(sub, config), newCost, config)
     const perDelivery = round(line.quantity * discounted)
     const monthlyAfter = round(
       sub.flatMonthly - line.pricePerDelivery / line.deliveryIntervalMonths + perDelivery / line.deliveryIntervalMonths,

@@ -13,7 +13,7 @@ import type { CatalogueProduct } from '@/lib/catalogue/types'
 import type { MemberSubscription, PlanSource } from '@/lib/recharge/types'
 import type { Order } from '@/lib/orders/types'
 import { buildDeliverySchedule, nextDelivery, upcomingBoxesForLine } from '@/lib/recharge/schedule'
-import { recurringDeliveryOption } from '@/lib/pricing/delivery'
+import { planDelivery } from '@/lib/recharge/plan-terms'
 
 export interface PlanSummary {
   status: 'active' | 'paused' | 'cancelled'
@@ -48,7 +48,7 @@ const round = (n: number) => Math.round(n * 100) / 100
 
 export function planSummary(sub: MemberSubscription | null, catalogue: CatalogueProduct[], now: Date = new Date()): PlanSummary | null {
   if (!sub) return null
-  const postage = recurringDeliveryOption(sub.flatMonthly)?.price ?? 0
+  const postage = planDelivery(sub)?.price ?? 0
   const box = sub.status === 'active' ? nextDelivery(buildDeliverySchedule(sub, catalogue, 3, now)) : null
   return {
     status: sub.status === 'paused' ? 'paused' : sub.status === 'cancelled' ? 'cancelled' : 'active',

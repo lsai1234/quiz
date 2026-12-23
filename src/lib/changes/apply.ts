@@ -39,6 +39,7 @@ import {
   swapSubscriptionLine,
 } from '@/lib/recharge/mock'
 import { skipNextDelivery } from '@/lib/recharge/schedule'
+import { costUnitOf, isCostPlan, unitAtTerms, withCostDelivery } from '@/lib/recharge/plan-terms'
 import {
   discountWithFloor,
   getPricingConfig,
@@ -177,7 +178,11 @@ export function applySubstitution(
 
   if (newLine.pricePerDelivery > oldLine.pricePerDelivery) {
     // Cap at what they already pay — but only if the floor allows it.
-    const floorPerDelivery = round(newLine.quantity * marginFloorUnit(replacement, config))
+    // A cost-price plan has no margin to absorb it with: its floor is the cost.
+    const floorUnit = isCostPlan(sub)
+      ? costUnitOf(replacement, replacement.variants.find((v) => v.available) ?? replacement.variants[0], config)
+      : marginFloorUnit(replacement, config)
+    const floorPerDelivery = round(newLine.quantity * floorUnit)
 
     if (oldLine.pricePerDelivery < floorPerDelivery) {
       return { subscription: sub, billingChange: null, rejected: 'below-margin-floor' }
@@ -243,6 +248,8 @@ export function applyPassOn(
   lineId: string,
   newUnitListPrice: number,
   opts: ApplyOptions = {},
+  /** What PowerBody now charge us (ex VAT), for a cost-price plan. */
+  newCost?: number,
 ): ApplyResult {
   const config = opts.config ?? getPricingConfig()
   const now = opts.now ?? new Date()
@@ -253,7 +260,9 @@ export function applyPassOn(
   const cost = product
     ? unitCostOf(product, newUnitListPrice, config)
     : newUnitListPrice * config.defaultCostRatio
-  const discountedUnit = discountWithFloor(newUnitListPrice, subRateOf(sub, config), cost, config)
+  const discountedUnit = isCostPlan(sub)
+    ? unitAtTerms(newUnitListPrice, newCost ?? cost, 'cost', config)
+    : discountWithFloor(newUnitListPrice, subRateOf(sub, config), cost, config)
 
   const lines = sub.lines.map((l) =>
     l.id === lineId ? { ...l, pricePerDelivery: round(l.quantity * discountedUnit) } : l,
@@ -282,6 +291,14 @@ export function applyResolution(
   resolution: ChangeResolution,
   opts: ApplyOptions = {},
 ): ApplyResult {
+  const result = resolve(sub, lineId, resolution, opts)
+  // A cost-price plan pays for the parcel it now is.
+  return result.rejected || !opts.catalogue?.length || !isCostPlan(sub)
+    ? result
+    : { ...result, subscription: withCostDelivery(result.subscription, opts.catalogue, opts.config) }
+}
+
+function resolve(sub: MemberSubscription, lineId: string, resolution: ChangeResolution, opts: ApplyOptions): ApplyResult {
   switch (resolution.type) {
     case 'substitute': {
       const replacement = opts.catalogue?.find((p) => p.id === resolution.replacementProductId)
@@ -293,7 +310,7 @@ export function applyResolution(
     case 'remove':
       return applyRemoval(sub, lineId, opts)
     case 'pass-on':
-      return applyPassOn(sub, lineId, resolution.newUnitPrice, opts)
+      return applyPassOn(sub, lineId, resolution.newUnitPrice, opts, resolution.newCost)
     case 'hold':
       return applyHold(sub, lineId)
     case 'absorb':
@@ -332,6 +349,8 @@ export function removalWouldBreakPlan(
 ): boolean {
   const remaining = sub.lines.filter((l) => l.id !== lineId)
   if (remaining.length === 0) return true
+  // The minimum is about margin; a cost-price plan has none, whatever its size.
+  if (isCostPlan(sub)) return false
   return flatMonthlyOf(remaining) < config.minSubscriptionMonthly
 }
 

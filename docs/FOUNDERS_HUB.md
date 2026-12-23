@@ -511,6 +511,26 @@ A product with no recorded `cost` falls back to `defaultCostRatio`, so on those
 lines "cost price" is the model's estimate rather than the invoice. The hub says
 so where the code is issued.
 
+### Cost price every month
+
+A cost-price code also starts a monthly plan, from the shop, the quiz or a
+bundle page. It must be used within its 24 hours; the plan it starts then stays
+at cost for as long as it runs (`MemberSubscription.costPrice`, priced by
+`lib/recharge/plan-terms`).
+
+- **Everything on the plan is at cost,** including products added, swapped or
+  put in a next box later, and the delivery line is what the parcel costs us.
+- **Nothing else comes off:** no plan saving, partner or store code, first-month
+  offer, free gift, thank-you gift or "try something new" price. The monthly
+  minimum is waived.
+- **It follows PowerBody's prices.** Every cost move is passed on without a
+  founder deciding: a drop from the next payment, a rise after the usual notice.
+- **Not covered:** the card fee on each payment, and the extra for a Highlands
+  parcel (a recurring charge has one delivery price, so it is the mainland cost; the order queue flags the difference).
+- **Going back from the payment page** doesn't burn it: the same member can start
+  again with it inside the 24 hours, until the plan is paid for.
+- **Cancelling ends it.** A new plan needs a new code.
+
 ### Why they are not partner codes
 
 They live in their own domain (`lib/founder-codes`, migration v17) rather than
@@ -538,10 +558,10 @@ same field.
   code both reach that line and exactly one of them wins. The claim is taken
   **before** the order is raised, and a checkout that fails afterwards releases
   it.
-- **One-off orders only.** A code that made a *subscription* free would make
+- **Free and minimum codes are for one-off orders only.** A code that made a *subscription* free would make
   every renewal free, long after the code expired — 24 hours means nothing
-  against a recurring charge. `founderCodeWorksOn` refuses `subscription`, and
-  refuses an unstated channel too (the opposite default to the partner codes,
+  against a recurring charge. `founderCodeWorksOn` refuses them on
+  `subscription`, and refuses an unstated channel too (the opposite default to the partner codes,
   because the downside here is 100% off forever).
 - **Typed, never inherited.** A partner's code is banked into a cookie for
   thirty days on purpose. A founder code is read only from what was typed at

@@ -4,7 +4,8 @@ import type { MemberSubscription, MemberSubscriptionLine, PlanRoutine } from '@/
 import { cleanRoutine, ESTIMATED_ROUTINE, rhythmFor, sizeFor } from '@/lib/recharge/routine'
 import { bandFor, nextBand } from '@/lib/recharge/plan-rate'
 import { discountWithFloor, formatGBP, getPricingConfig, unitCostOf, type PricingConfig } from '@/lib/stack-blueprint/pricing'
-import { recurringDeliveryOption, type DeliveryOption } from '@/lib/pricing/delivery'
+import type { DeliveryOption } from '@/lib/pricing/delivery'
+import { atCostPrice, planDelivery } from '@/lib/recharge/plan-terms'
 import { MAX_LINE_QTY } from '@/lib/basket/helpers'
 
 /**
@@ -25,8 +26,11 @@ import { MAX_LINE_QTY } from '@/lib/basket/helpers'
  *   minimum      `minSubscriptionMonthly` a month, as for a quiz plan
  *   term         none: cancel any time, as for a quiz plan
  *   delivery     a monthly delivery line under the free-delivery line
- *                (`recurringDeliveryOption`), as for a quiz plan
+ *                (`planDelivery`), as for a quiz plan
  *   the hub      opens with the plan and stays open while it runs
+ *
+ * With a cost-price code (`costCode`) the saving is replaced: products and
+ * delivery at what they cost us, no bands, no minimum (`plan-terms`).
  *
  * It used to be the basket's one-off price, every product every month: no plan
  * saving, and a creatine tub that lasts three months sent every month.
@@ -61,7 +65,7 @@ export type ShopPlanResult =
       delivery: DeliveryOption | null
       /** What the plan saving takes off a month (£). */
       saving: number
-      /** The plan saving, 0–1. */
+      /** The plan saving, 0–1. 0 at cost price, which has none. */
       rate: number
       /**
        * The next band up, or null at the top: its saving, the monthly it starts
@@ -107,6 +111,8 @@ export function buildShopPlan(
   config: PricingConfig = getPricingConfig(),
   now: Date = new Date(),
   routineInput?: unknown,
+  /** A founder's cost-price code: the plan is at cost, every month. */
+  costCode?: string | null,
 ): ShopPlanResult {
   const routine: PlanRoutine = cleanRoutine(routineInput) ?? ESTIMATED_ROUTINE
   const minimum = config.minSubscriptionMonthly
@@ -158,7 +164,7 @@ export function buildShopPlan(
     return { ...l, pricePerDelivery: round(unit * l.units) }
   })
   const monthly = round(priced.reduce((sum, l) => sum + l.pricePerDelivery / l.every, 0))
-  if (monthly < minimum) {
+  if (!costCode && monthly < minimum) {
     return {
       ok: false,
       reason: 'minimum',
@@ -191,7 +197,7 @@ export function buildShopPlan(
   }))
 
   const minMonths = shopPlanMinMonths()
-  const subscription: MemberSubscription = {
+  const atSaving: MemberSubscription = {
     id: `shop-${now.getTime()}`,
     status: 'active',
     customerEmail: '',
@@ -211,12 +217,27 @@ export function buildShopPlan(
     lines,
   }
 
+  const atCost = costCode ? atCostPrice(atSaving, catalogue, { code: costCode, since: startedAt }, config) : null
+  if (atCost) {
+    return {
+      ok: true,
+      subscription: atCost,
+      monthly: atCost.flatMonthly,
+      minMonths,
+      delivery: planDelivery(atCost, config),
+      saving: round(listMonthly - atCost.flatMonthly),
+      rate: 0,
+      nextBand: null,
+      routine,
+    }
+  }
+
   return {
     ok: true,
-    subscription,
+    subscription: atSaving,
     monthly,
     minMonths,
-    delivery: recurringDeliveryOption(monthly, config),
+    delivery: planDelivery(atSaving, config),
     saving: round(listMonthly - monthly),
     rate: band.rate,
     nextBand: (() => {

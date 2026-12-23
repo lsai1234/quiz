@@ -20,13 +20,23 @@ import type { CheckoutPayload } from './types'
 import type { MemberSubscription } from '@/lib/recharge/types'
 import { billingDayOf } from '@/lib/recharge/billing-day'
 import { roundInterval } from '@/lib/recharge/clock'
+import { MAX_LINE_UNITS } from '@/lib/recharge/mock'
 import { cleanRoutine, ESTIMATED_ROUTINE, routineFromAnswers } from '@/lib/recharge/routine'
 import { getSubscription, saveSubscription, saveQuiz } from '@/lib/db/hub-data'
 import { getPaymentSource } from '@/lib/payments'
 import { syncPortalRuntime } from '@/lib/portal/store'
 import { clampRate, discountWithFloor, firstMonthRate, formatGBP, getPricingConfig, resolveIntroDiscount, unitCostOf } from '@/lib/stack-blueprint/pricing'
 import { recordIntroClaim } from '@/lib/stack-blueprint/intro-allocation'
-import { recurringDeliveryOption } from '@/lib/pricing/delivery'
+import { atCostPrice, planDelivery } from '@/lib/recharge/plan-terms'
+import { looksLikeFounderCode } from '@/lib/founder-codes/codes'
+import {
+  checkFounderCode,
+  claimFounderCodeForCheckout,
+  markFounderCodeUsed,
+  planRedemptionId,
+  releaseFounderCode,
+  reusableOnUnpaidPlan,
+} from '@/lib/founder-codes/redeem'
 import { redeemPartnerCode, recordCodeUse } from '@/lib/partners/redeem'
 import {
   consentErrorMessage,
@@ -203,14 +213,14 @@ export class ShopPlanRefused extends Error {
 }
 
 /** The payload with its plan rebuilt from the basket's products (see step 2b). */
-async function withShopPlan(payload: CheckoutPayload): Promise<CheckoutPayload> {
+async function withShopPlan(payload: CheckoutPayload, costCode: string | null): Promise<CheckoutPayload> {
   const [{ getResolvedCatalogue }, { buildShopPlan }] = await Promise.all([
     import('@/lib/catalogue/resolve'),
     import('./shop-plan'),
   ])
   const { products } = await getResolvedCatalogue()
   // Sized from the routine the basket carried (checked there), or our estimate.
-  const plan = buildShopPlan(payload.shop?.lines ?? [], products, getPricingConfig(), new Date(), payload.shop?.routine)
+  const plan = buildShopPlan(payload.shop?.lines ?? [], products, getPricingConfig(), new Date(), payload.shop?.routine, costCode)
   if (!plan.ok) throw new ShopPlanRefused(plan.message, plan.reason)
   return {
     ...payload,
@@ -222,9 +232,38 @@ async function withShopPlan(payload: CheckoutPayload): Promise<CheckoutPayload> 
 }
 
 /**
- * A quiz or bundle plan priced below what we sell it for. Thrown before
- * anything is stored or charged.
+ * A founder code that can't start this plan (used, expired, cancelled, or not
+ * for monthly). Thrown before anything is stored or charged: carrying on would
+ * quietly charge full price to someone who has just been shown cost price.
  */
+export class FounderCodeRefused extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'FounderCodeRefused'
+  }
+}
+
+/**
+ * A quiz or bundle plan at cost price. Its products, how many and how often come
+ * from the browser as for any quiz plan, held to the hub's own limits; every
+ * price is worked out here.
+ */
+async function quizPlanAtCost(sub: MemberSubscription, code: string): Promise<MemberSubscription> {
+  const config = getPricingConfig()
+  const { getResolvedCatalogue } = await import('@/lib/catalogue/resolve')
+  const { products } = await getResolvedCatalogue()
+  const lines = (sub.lines ?? []).map((l) => ({
+    ...l,
+    quantity: Math.min(MAX_LINE_UNITS, Math.max(1, Math.round(Number(l.quantity) || 1))),
+    deliveryIntervalMonths: Math.min(config.maxDeliveryMonths, roundInterval(Number(l.deliveryIntervalMonths) || 1)),
+  }))
+  const plan = lines.length > 0 ? atCostPrice({ ...sub, lines }, products, { code, since: new Date().toISOString() }, config) : null
+  if (!plan) {
+    throw new PlanPriceRefused('Something in your plan isn’t on sale any more, so we can’t price it. Go back to your stack and try again. You have not been charged.')
+  }
+  return plan
+}
+
 /**
  * They already have a plan that Stripe bills (active or paused).
  *
@@ -248,6 +287,10 @@ export function blocksNewPlan(existing: MemberSubscription | null): boolean {
   return Boolean(existing?.stripeSubscriptionId) && (existing!.status === 'active' || existing!.status === 'paused')
 }
 
+/**
+ * A quiz or bundle plan priced below what we sell it for. Thrown before
+ * anything is stored or charged.
+ */
 export class PlanPriceRefused extends Error {
   constructor(message: string) {
     super(message)
@@ -379,6 +422,30 @@ export async function finalizeCheckout(
   incoming: CheckoutPayload,
   options: FinalizeOptions | string = {},
 ): Promise<FinalizeResult> {
+  // A cost-price code is spent once the payment page (or the mock plan) exists,
+  // and given back if anything fails before then.
+  const hold: CodeHold = { claim: null }
+  try {
+    const result = await runCheckout(userId, email, incoming, options, hold)
+    if (hold.claim?.token) await markFounderCodeUsed(hold.claim.code, hold.claim.token, planRedemptionId(userId))
+    return result
+  } catch (err) {
+    if (hold.claim?.token) await releaseFounderCode(hold.claim.code, hold.claim.token)
+    throw err
+  }
+}
+
+interface CodeHold {
+  claim: { code: string; token: string | null } | null
+}
+
+async function runCheckout(
+  userId: string,
+  email: string | null,
+  incoming: CheckoutPayload,
+  options: FinalizeOptions | string,
+  hold: CodeHold,
+): Promise<FinalizeResult> {
   const opts: FinalizeOptions = typeof options === 'string' ? { origin: options } : options
   const origin = opts.origin
 
@@ -395,20 +462,31 @@ export async function finalizeCheckout(
   }
 
   // 2a. One plan per account: a live one is changed from the hub, never replaced here.
-  if (blocksNewPlan(await getSubscription(userId).catch(() => null))) throw new PlanAlreadyExists()
+  const existing = await getSubscription(userId).catch(() => null)
+  if (blocksNewPlan(existing)) throw new PlanAlreadyExists()
+
+  // 2a-ii. A founder's cost-price code. The plan is priced at cost from here on,
+  //     by us, and nothing else comes off it: no partner's code, first-month
+  //     offer or free gift. The code itself is taken in step 3d, once nothing
+  //     else can refuse the plan.
+  const cost = await costCodeFor(userId, incoming.partnerCode, existing)
 
   // 2b. A shop basket bought monthly: the plan is built HERE, from our
   //     catalogue and our prices (`buildShopPlan`). The browser sent products
   //     and quantities; whatever plan it also sent was for showing in the
   //     account gate and is thrown away. No quiz, no gift, no guide: a shop
   //     plan carries none of them.
-  const payload: CheckoutPayload = incoming.shop ? await withShopPlan(incoming) : incoming
+  const payload: CheckoutPayload = incoming.shop
+    ? await withShopPlan(incoming, cost?.code ?? null)
+    : cost
+      ? { ...incoming, subscription: await quizPlanAtCost(incoming.subscription, cost.code) }
+      : incoming
   const fromShop = Boolean(incoming.shop)
 
   // 2c. A quiz or bundle plan arrives priced by the browser. It is checked
   //     against what we sell those products for at the deepest saving we
   //     offer, and against the monthly minimum, before anything is stored.
-  if (!fromShop) await assertPlanPrice(payload.subscription)
+  if (!fromShop && !cost) await assertPlanPrice(payload.subscription)
 
   // 3. The partner code, re-validated here against OUR monthly total. What the
   //    browser sent is a string; the discount is decided on this side. A code
@@ -424,7 +502,7 @@ export async function finalizeCheckout(
     : payload.quiz
   const quizAnswers = quiz?.answers
 
-  const redemption = payload.partnerCode
+  const redemption = payload.partnerCode && !cost
     ? await redeemPartnerCode(payload.partnerCode, {
         subtotal: payload.subscription.flatMonthly,
         email: email || payload.subscription.customerEmail || null,
@@ -447,10 +525,17 @@ export async function finalizeCheckout(
   //     more refuses it before anything is stored.
   let codePct = redemption?.ok ? redemption.discountPct : 0
   let gift: SubscriptionBonus | null = null
+  if (payload.bonus != null && cost) {
+    throw new BonusUnavailable('The free gift can’t come with a cost-price plan. Nothing has been charged.', 'set-price')
+  }
   if (payload.bonus != null) {
     gift = await resolveSubscriptionBonus(userId, email, payload, quizAnswers, redemption?.ok ? { code: redemption.code.code, pct: codePct } : null)
     if (gift?.codeNotApplied) codePct = 0
   }
+
+  // 3d. Take the code. Two checkouts racing for it both get here and one wins.
+  //     Anything that fails after this gives it back (`finalizeCheckout`).
+  if (cost) hold.claim = await claimCostCode(cost)
 
   // 4. Store the member's bundle + quiz answers on their account, banking the
   //    first-month discount they revealed as we go.
@@ -458,6 +543,8 @@ export async function finalizeCheckout(
   const subscription = claimIntroDiscount(
     {
       ...payload.subscription,
+      // Ours to set, whatever the browser's copy says.
+      costPrice: cost ? payload.subscription.costPrice : null,
       customerEmail: email || payload.subscription.customerEmail,
       // It starts now, by our clock, and Stripe bills it on this day of the
       // month from here on (`billing-day`). The browser's copy said the 15th
@@ -562,7 +649,7 @@ export async function finalizeCheckout(
       // other order. ONE rate, as its own monthly line: Stripe has no shipping
       // options in subscription mode, and passing them anyway is what made every
       // subscription checkout fail to start.
-      delivery: recurringDeliveryOption(subscription.flatMonthly, getPricingConfig()),
+      delivery: planDelivery(subscription, getPricingConfig()),
       // The free bonus: £0.00 on the first invoice only.
       firstInvoiceLines: gift
         ? [{ name: `Free: ${gift.variantTitle ? `${gift.title} – ${gift.variantTitle}` : gift.title}`, unitPrice: 0, quantity: 1, metadata: { line: 'bonus', productId: gift.productId } }]
@@ -621,6 +708,30 @@ export async function finalizeCheckout(
   // The stack guide was made with the confirmation; the in-page receipt links to it.
   const guide = (await getSubscription(userId).catch(() => null))?.guideToken ?? null
   return { checkoutUrl: '#mock-subscription', mock: true, guide }
+}
+
+interface CostCode {
+  code: string
+  /** Already theirs, on a plan they never paid for: nothing to take again. */
+  held: boolean
+}
+
+/** The cost-price code on this checkout, or null when there is no founder code on it. */
+async function costCodeFor(userId: string, typed: string | null | undefined, existing: MemberSubscription | null): Promise<CostCode | null> {
+  if (!looksLikeFounderCode(typed ?? '')) return null
+  const own = await reusableOnUnpaidPlan(typed, userId, existing)
+  if (own) return { code: own.code, held: true }
+  const check = await checkFounderCode(typed, { channel: 'subscription' })
+  if (!check) throw new FounderCodeRefused('We don’t recognise that code. Take it off to carry on. You have not been charged.')
+  if (!check.ok) throw new FounderCodeRefused(`${check.reason} Take it off to carry on. You have not been charged.`)
+  return { code: check.code.code, held: false }
+}
+
+async function claimCostCode(cost: CostCode): Promise<{ code: string; token: string | null }> {
+  if (cost.held) return { code: cost.code, token: null }
+  const claim = await claimFounderCodeForCheckout(cost.code, { channel: 'subscription' })
+  if (!claim?.ok) throw new FounderCodeRefused(`${claim?.reason ?? 'That code has stopped working.'} Take it off to carry on. You have not been charged.`)
+  return { code: claim.code.code, token: claim.token }
 }
 
 /**

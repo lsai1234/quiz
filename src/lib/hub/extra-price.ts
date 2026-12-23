@@ -1,10 +1,11 @@
 import type { CatalogueProduct, CatalogueVariant } from '@/lib/catalogue/types'
-import { discountWithFloor, getPricingConfig, unitCostOf, type PricingConfig } from '@/lib/stack-blueprint/pricing'
+import { unitAtTerms, type PlanTerms } from '@/lib/recharge/plan-terms'
+import { getPricingConfig, unitCostOf, type PricingConfig } from '@/lib/stack-blueprint/pricing'
 
 /**
  * What one extra in a subscriber's next box costs (`hub/next-box`): the
  * variant's price with the member's OWN plan saving (13%, 15% or 20%, by their
- * plan's size), never below the margin floor. It ships in the box that's going
+ * plan's size), never below the margin floor, or at cost on a cost-price plan. It ships in the box that's going
  * anyway, so there's no delivery to pay for it. The same price the hub's
  * calendar quotes for "just this box". In its own file so the shop can show it
  * without the delivery schedule's code.
@@ -16,10 +17,10 @@ export function extraPrice(
   product: CatalogueProduct,
   variant: CatalogueVariant,
   config: PricingConfig = getPricingConfig(),
-  rate: number = config.subscriptionDiscount,
+  terms: PlanTerms = config.subscriptionDiscount,
 ): number {
   const cost = variant.cost ?? unitCostOf(product, variant.price, config)
-  return Math.round(discountWithFloor(variant.price, rate, cost, config, product.vatRate) * 100) / 100
+  return Math.round(unitAtTerms(variant.price, cost, terms, config, product.vatRate) * 100) / 100
 }
 
 /**

@@ -24,11 +24,14 @@
  * (`reprice`) run the same function, so the figure on the review screen is the
  * figure saved.
  */
-import type { CatalogueProduct, CatalogueVariant } from '@/lib/catalogue/types'
+import type { CatalogueProduct } from '@/lib/catalogue/types'
 import type { StackLevel } from '@/lib/types'
 import { discountWithFloor, getPricingConfig, unitCostOf, type PricingConfig } from '@/lib/stack-blueprint/pricing'
 import type { MemberSubscription, MemberSubscriptionLine } from './types'
 import { intervalOf } from './clock'
+import { isCostPlan, variantOfLine, withCostDelivery } from './plan-terms'
+
+export { variantOfLine }
 
 const round = (n: number) => Math.round(n * 100) / 100
 
@@ -52,16 +55,6 @@ export function planBands(config: PricingConfig = getPricingConfig()): PlanBand[
 
 type PricedLine = Pick<MemberSubscriptionLine, 'productId' | 'quantity' | 'deliveryIntervalMonths' | 'pricePerDelivery'> &
   Partial<Pick<MemberSubscriptionLine, 'variantId' | 'sku'>>
-
-/** The variant a line is for: by id, then SKU, then the first one on sale. */
-export function variantOfLine(line: Partial<Pick<MemberSubscriptionLine, 'variantId' | 'sku'>>, product: CatalogueProduct): CatalogueVariant | undefined {
-  return (
-    (line.variantId ? product.variants.find((v) => v.id === line.variantId) : undefined) ??
-    (line.sku ? product.variants.find((v) => v.sku === line.sku) : undefined) ??
-    product.variants.find((v) => v.available) ??
-    product.variants[0]
-  )
-}
 
 /**
  * What a plan is worth a month at shop prices. A product no longer in the
@@ -137,6 +130,8 @@ export function storedRateOf(sub: Pick<MemberSubscription, 'subscriptionDiscount
 /**
  * The plan after a change, with its saving following its size: when the change
  * takes it into another band, every line is re-priced at that band's saving.
+ * A cost-price plan has no saving to move: only its delivery is worked out again
+ * for what's now on it.
  */
 export function withPlanRate(
   previous: MemberSubscription,
@@ -144,6 +139,13 @@ export function withPlanRate(
   catalogue: readonly CatalogueProduct[],
   config: PricingConfig = getPricingConfig(),
 ): MemberSubscription {
+  if (isCostPlan(previous)) {
+    return withCostDelivery(
+      { ...next, costPrice: previous.costPrice, subscriptionDiscountRate: previous.subscriptionDiscountRate },
+      catalogue,
+      config,
+    )
+  }
   const stored = storedRateOf(previous, config)
   const before = bandFor(listMonthlyOf(previous.lines, catalogue, stored), config)
   const after = bandFor(listMonthlyOf(next.lines, catalogue, stored), config)

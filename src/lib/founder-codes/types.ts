@@ -34,6 +34,9 @@ export type FounderCodeKind =
    * Charging our own delivery rate on a cost-price order would be the same
    * mistake the margin model exists to prevent, one screen further down: the
    * goods would be at cost and the postage would be a loss.
+   *
+   * The only kind that works on a monthly plan, which then stays at cost every
+   * month (`lib/recharge/plan-terms`).
    */
   | 'cost'
   /**
@@ -90,7 +93,7 @@ export const FOUNDER_CODE_LABELS: Record<FounderCodeKind, { title: string; blurb
   cost: {
     title: 'Cost price',
     blurb:
-      'Products at what PowerBody charge us, and delivery at what they actually charge us to ship it — not our customer rate.',
+      'Products and delivery at what they cost us, on a one-off order or a monthly plan. A plan started with it stays at cost price every month, with no other discounts or gifts.',
   },
   unlock: {
     title: 'Below the minimum',

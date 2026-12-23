@@ -48,6 +48,7 @@ export type OfferId =
   | 'partner-code'
   | 'store-code'
   | 'founder-code'
+  | 'founder-cost-code'
   | 'basket-tier'
   | 'plan-saving'
   | 'first-month'
@@ -88,10 +89,17 @@ export const OFFER_RULES: readonly OfferRule[] = [
   },
   {
     id: 'founder-code',
-    name: 'Founder codes (free, cost price, under the minimum)',
+    name: 'Founder codes (free, under the minimum)',
     channels: only('shop-once', 'stack-once'),
     switch: null,
     note: 'One-off orders only, by design: on a plan they would make every renewal free.',
+  },
+  {
+    id: 'founder-cost-code',
+    name: 'Founder cost-price code',
+    channels: only('shop-once', 'shop-monthly', 'stack-once', 'stack-monthly'),
+    switch: null,
+    note: 'Products and delivery at what they cost us, and no other discount or gift with it. A plan started with one stays at cost price every month.',
   },
   {
     id: 'basket-tier',

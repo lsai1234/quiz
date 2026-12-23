@@ -11,8 +11,8 @@ import type { CatalogueProduct } from '@/lib/catalogue/types'
 import { SLOT_LABELS } from '@/lib/catalogue/types'
 import type { MemberSubscription, MemberSubscriptionLine, DeliveryOverride } from './types'
 import { effectiveNextDispatch, type PlanChangeImpact } from './mock'
-import { getPricingConfig, discountWithFloor, unitCostOf, type PricingConfig } from '@/lib/stack-blueprint/pricing'
-import { recurringDeliveryOption } from '@/lib/pricing/delivery'
+import { getPricingConfig, unitCostOf, type PricingConfig } from '@/lib/stack-blueprint/pricing'
+import { planDelivery, unitAtTerms, type PlanTerms } from './plan-terms'
 import { nextBoxCycle, shipsAtCycle } from './clock'
 import { dayInMonth } from './billing-day'
 
@@ -119,14 +119,14 @@ const dispatchDateInMonth = dayInMonth
 
 /**
  * What one of a product costs added to a box: at the plan's own saving (pass
- * `rate`, the member's), never below the margin floor; as `hub/extra-price`
+ * `terms`, the member's: `planTermsOf`), never below the margin floor; as `hub/extra-price`
  * charges it.
  */
-export function oneOffUnitPrice(product: CatalogueProduct, config = getPricingConfig(), rate: number = config.subscriptionDiscount): number {
+export function oneOffUnitPrice(product: CatalogueProduct, config = getPricingConfig(), terms: PlanTerms = config.subscriptionDiscount): number {
   const variant = product.variants.find((v) => v.available) ?? product.variants[0]
   const unitPrice = variant?.price ?? product.basePrice
   const cost = variant?.cost ?? unitCostOf(product, unitPrice, config)
-  return round(discountWithFloor(unitPrice, rate, cost, config, product.vatRate))
+  return round(unitAtTerms(unitPrice, cost, terms, config, product.vatRate))
 }
 
 // ─── Schedule ─────────────────────────────────────────────────────────────────
@@ -300,7 +300,7 @@ export function nextChargeBreakdown(
   // Derived from the plan's own monthly, which is exactly how the rate on the
   // Stripe line was chosen at signup — so the two cannot drift apart by being
   // computed from different inputs.
-  const delivery = recurringDeliveryOption(plan, config)?.price ?? 0
+  const delivery = planDelivery(sub, config)?.price ?? 0
   const extras = next?.oneOffTotal ?? 0
   const credits = round(sub.lines.reduce((s, l) => s + (l.pendingCredit ?? 0), 0))
   return {

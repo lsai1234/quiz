@@ -17,7 +17,8 @@ import { getSupplier } from '@/lib/supplier'
 import { getOrderingSource } from '@/lib/supplier/ordering'
 import { sendEvidenceOf } from '@/lib/supplier/errors'
 import { deliverability } from '@/lib/pricing/zones'
-import { quoteDelivery, recurringDeliveryOption, shipmentWeight } from '@/lib/pricing/delivery'
+import { quoteDelivery, shipmentWeight } from '@/lib/pricing/delivery'
+import { costDeliveryFor, planDelivery } from '@/lib/recharge/plan-terms'
 import { getPricingConfig } from '@/lib/stack-blueprint/pricing'
 import { shipsAtCycle } from '@/lib/recharge/clock'
 import { cycleIsSkipped, removedLinesAtCycle } from '@/lib/recharge/schedule'
@@ -383,8 +384,8 @@ export async function createSubscriptionOrder(input: {
   // the member had paid the mainland rate and only the surcharge was short.
   //
   // Read from the plan's own monthly rather than stored, so it always matches
-  // the rate `recurringDeliveryOption` put on the Stripe line at signup.
-  const postage = recurringDeliveryOption(input.sub.flatMonthly)?.price ?? 0
+  // the rate `planDelivery` put on the Stripe line at signup.
+  const postage = planDelivery(input.sub)?.price ?? 0
 
   // The free bonus the plan earned at signup ships in the first box only.
   const gift = input.cycle === 0 ? input.sub.bonus ?? null : null
@@ -427,6 +428,11 @@ export async function createSubscriptionOrder(input: {
       ? { bonus: { productId: gift.productId, title: gift.title, worth: gift.worth, level: gift.level, status: 'included' as const, codeNotApplied: gift.codeNotApplied ?? null } }
       : {}),
     shipping: postage,
+    // At cost, a Highlands parcel is due what it costs us, not the customer
+    // rate: the queue flags the difference (`deliveryShortfall`).
+    ...(input.sub.costPrice
+      ? { deliveryDue: { 'uk-1': postage, 'uk-2': costDeliveryFor(input.sub.lines, input.catalogue, undefined, 'uk-2') } }
+      : {}),
     shippingAddress: input.shippingAddress ?? input.sub.shippingAddress ?? null,
     stripePaymentIntentId: input.stripePaymentIntentId ?? null,
     status: 'paid',

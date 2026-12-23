@@ -63,6 +63,7 @@ import {
 import { SubscriptionJourney, type ChangePolicySelection } from './SubscriptionJourney'
 import { CheckoutSuccess } from './CheckoutSuccess'
 import { receiptItemsFromSlots } from '@/lib/receipt/build'
+import { costDeliveryFor } from '@/lib/recharge/plan-terms'
 import { customerDeliveryCharge } from '@/lib/pricing/delivery'
 import { ProductSwapModal } from './ProductSwapModal'
 import { ConsultNote } from './ConsultNote'
@@ -524,20 +525,22 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
   /**
    * A founder code, once the box has accepted one.
    *
-   * Founder codes are one-off only by design (`founderCodeWorksOn`): the
-   * subscription checkout never sees them, so one left on the monthly tab would
-   * be dropped and the plan charged in full. A `free` one also behaves like a
+   * A cost-price code works once or every month (`founderCodeWorksOn`): the
+   * plan it starts stays at cost, with nothing else off. The other two are for
+   * one-off orders only, so the monthly tab is shut while one is on. A `free` one also behaves like a
    * starter from here on — £0.00 on the receipt, an address asked for in the
    * page, since there is no Stripe form to give one on.
    */
   const founderKind = partnerCode?.founderKind ?? null
   const freeCode = founderKind === 'free'
+  const costPrice = founderKind === 'cost'
+  const onceOnlyCode = founderKind != null && !costPrice
 
-  /** A starter buys one box, never a plan — and so does a founder code. */
-  const starterPlanType = claiming || founderKind ? ('oneoff' as const) : null
+  /** A starter buys one box, never a plan, and so does a one-off founder code. */
+  const starterPlanType = claiming || onceOnlyCode ? ('oneoff' as const) : null
   useEffect(() => {
-    if (founderKind && planType === 'subscription') setPlanType('oneoff')
-  }, [founderKind, planType, setPlanType])
+    if (onceOnlyCode && planType === 'subscription') setPlanType('oneoff')
+  }, [onceOnlyCode, planType, setPlanType])
 
   // Everything the price depends on EXCEPT the depth — the depth is what the
   // tier planner is deciding, so it can't be an input to it.
@@ -696,7 +699,8 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
   )
   const showTiers = claiming && tierPlans.length > 1
 
-  const subOpts = useMemo(() => ({ ...priceOpts, level: activeLevel }), [priceOpts, activeLevel])
+  // Cost price joins here, not in `priceOpts`: it changes what the stack costs, never what's in it.
+  const subOpts = useMemo(() => ({ ...priceOpts, level: activeLevel, costPrice }), [priceOpts, activeLevel, costPrice])
 
   // Keep the stored depth honest: a fold (or a swap that reshapes the stack) can
   // retire the depth the member last chose, and anything else reading the store
@@ -1201,9 +1205,9 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
     Your box: the offer, on the first screen. Every product with its reason
     and a switch, the plan, what the box has unlocked, one button.
   */
-  const canSubscribeStack = !claiming && founderKind == null && pricing.subscriptionItemCount > 0 && pricing.subscriptionMinOrderMet
+  const canSubscribeStack = !claiming && !onceOnlyCode && pricing.subscriptionItemCount > 0 && pricing.subscriptionMinOrderMet
   // A month against one of each, on the same figures the receipt's table uses.
-  const planCompare = canSubscribeStack
+  const planCompare = canSubscribeStack && !costPrice
     ? planComparison(subscriptionPlan, {
         oneOffTotal: pricing.oneOffTotal,
         subscriptionTotal: pricing.subscriptionTotal,
@@ -1220,7 +1224,7 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
   ]
     .filter(Boolean)
     .join(' ')
-  const ladder = rewardLadder({
+  const rewards = rewardLadder({
     plan: canSubscribeStack && planType === 'subscription' ? 'subscription' : 'oneoff',
     listSubtotal: pricing.oneOffSubtotal,
     monthly: pricing.subscriptionTotal,
@@ -1232,6 +1236,8 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
         }
       : null,
   })
+  // At cost price there is nothing to unlock: no bundle saving, gift or free delivery.
+  const ladder = costPrice ? { ...rewards, rungs: [], next: null } : rewards
 
   /*
     A row's reason: the consult's claims-aware reason, or the quiz's "Built
@@ -1344,13 +1350,20 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
           hubMonthly: hubValue(offerSettings) != null ? offerSettings.hubPrice.monthly : null,
         }}
         monthlyMin={
-          !canSubscribeStack && founderKind == null && pricing.subscriptionItemCount > 0 && !pricing.subscriptionMinOrderMet
+          !canSubscribeStack && !onceOnlyCode && pricing.subscriptionItemCount > 0 && !pricing.subscriptionMinOrderMet
             ? { min: getPricingConfig().minSubscriptionMonthly, now: pricing.subscriptionTotal }
             : null
         }
         delivery={
           starterStack
             ? null
+            : costPrice
+            ? costDeliveryFor(
+                canSubscribeStack && planType === 'subscription'
+                  ? subscriptionPlan.map((l) => ({ productId: l.product.id, variantId: l.variantId, quantity: l.unitsPerShipment }))
+                  : activeSlots.map((s) => ({ productId: s.selectedProductId ?? '', variantId: s.selectedVariantId, quantity: 1 })),
+                products,
+              )
             : customerDeliveryCharge(canSubscribeStack && planType === 'subscription' ? pricing.subscriptionTotal : pricing.oneOffSubtotal, 'uk-1', getPricingConfig())
         }
       />
@@ -1534,7 +1547,7 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
                 </button>
               </div>
             )}
-            {planType === 'subscription' && scratchRevealAvailable() && subscriptionPlan.length > 0 && (
+            {planType === 'subscription' && !costPrice && scratchRevealAvailable() && subscriptionPlan.length > 0 && (
               <ScratchToReveal
                 monthlyTotal={pricing.subscriptionTotal}
                 revealed={revealedIntroDiscount}
@@ -1588,7 +1601,8 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
             partnerCode={partnerCode?.code ?? null}
               codeKind={partnerCode?.kind ?? null}
               starterStack={starterStack}
-              oneOffOnly={founderKind ? 'Your code is for a one-off order, so subscribing isn’t available with it.' : null}
+              costPrice={costPrice}
+              oneOffOnly={onceOnlyCode ? 'Your code is for a one-off order, so subscribing isn’t available with it.' : null}
               onCustomise={() => stackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
               isLoading={checkoutState.status === 'loading'}
               onCtaRef={setCtaEl}

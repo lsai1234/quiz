@@ -40,11 +40,15 @@ describe('the rulebook agrees with checkout', () => {
     expect(OFFER_RULES.find((r) => r.id === 'partner-code')!.note).toMatch(/first payment only/)
   })
 
-  it('founder codes: one-off orders only, never a plan', () => {
-    expect(offerWorksOn('founder-code', 'shop-once')).toBe(founderCodeWorksOn('shop'))
-    expect(offerWorksOn('founder-code', 'stack-once')).toBe(founderCodeWorksOn('quiz'))
-    expect(offerWorksOn('founder-code', 'stack-monthly')).toBe(founderCodeWorksOn('subscription'))
-    expect(offerWorksOn('founder-code', 'shop-monthly')).toBe(founderCodeWorksOn('subscription'))
+  it('founder codes: free and minimum codes on one-off orders only, cost price on a plan too', () => {
+    expect(offerWorksOn('founder-code', 'shop-once')).toBe(founderCodeWorksOn('free', 'shop'))
+    expect(offerWorksOn('founder-code', 'stack-once')).toBe(founderCodeWorksOn('free', 'quiz'))
+    expect(offerWorksOn('founder-code', 'stack-monthly')).toBe(founderCodeWorksOn('free', 'subscription'))
+    expect(offerWorksOn('founder-code', 'shop-monthly')).toBe(founderCodeWorksOn('free', 'subscription'))
+    expect(offerWorksOn('founder-cost-code', 'shop-once')).toBe(founderCodeWorksOn('cost', 'shop'))
+    expect(offerWorksOn('founder-cost-code', 'stack-once')).toBe(founderCodeWorksOn('cost', 'quiz'))
+    expect(offerWorksOn('founder-cost-code', 'shop-monthly')).toBe(founderCodeWorksOn('cost', 'subscription'))
+    expect(offerWorksOn('founder-cost-code', 'stack-monthly')).toBe(founderCodeWorksOn('cost', 'subscription'))
   })
 
   it('a monthly shop basket: the plan saving in place of the basket saving, no first-month discount, no gift', () => {
