@@ -2,13 +2,14 @@
 
 import { useState, type CSSProperties } from 'react'
 import { Icon } from '@/components/ui/Icon'
+import { DragBar, useDragX } from './DragBar'
 import { HUB_SHOW_COPY as C, clock, type DayItem } from '@/lib/hub-plan/showcase'
 
 /**
  * An example day to drag through. The light travels the arc from six in the
  * morning to midnight, the sky behind it follows, and each product comes up as
- * its time arrives. The control is an ordinary range input, so it works from a
- * keyboard and says the time to a screen reader.
+ * its time arrives. Drag the light itself or the bar under it; from a keyboard,
+ * the bar (`DragBar`).
  */
 const FROM = 6 * 60
 const TO = 24 * 60
@@ -22,6 +23,8 @@ const at = (m: number) => {
 
 export function DayArc({ items }: { items: DayItem[] }) {
   const [now, setNow] = useState(16 * 60 + 30)
+  // The light itself can be taken hold of: across the sky is across the day.
+  const sky = useDragX((x) => setNow(FROM + Math.round((x * (TO - FROM)) / 15) * 15), (w) => w * 0.04)
   const next = items.find((i) => i.at >= now) ?? null
   const due = next !== null && next.at - now <= 15
   const line = next ? `${due ? C.dayNow : `${C.dayNext}, ${clock(next.at)}`}` : null
@@ -30,7 +33,7 @@ export function DayArc({ items }: { items: DayItem[] }) {
 
   return (
     <div className="sf-hp-arc" style={{ '--day': day.toFixed(3), '--at': frac(now).toFixed(3) } as CSSProperties} data-hub-arc>
-      <div aria-hidden className="sf-hp-sky">
+      <div aria-hidden className="sf-hp-sky" {...sky}>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none">
           <path d={arcPath(1)} className="sf-hp-arc-line" />
           <path d={arcPath(frac(now))} className="sf-hp-arc-lit" />
@@ -60,18 +63,7 @@ export function DayArc({ items }: { items: DayItem[] }) {
           </>
         )}
       </div>
-      <input
-        type="range"
-        className="sf-hp-range"
-        aria-label={C.daySlider}
-        aria-valuetext={clock(now === TO ? 0 : now)}
-        min={FROM}
-        max={TO}
-        step={15}
-        value={now}
-        style={{ '--fill': `${(frac(now) * 100).toFixed(2)}%` } as CSSProperties}
-        onChange={(e) => setNow(Number(e.target.value))}
-      />
+      <DragBar label={C.daySlider} valueText={clock(now === TO ? 0 : now)} min={FROM} max={TO} step={15} value={now} onChange={setNow} />
     </div>
   )
 }

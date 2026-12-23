@@ -14,6 +14,7 @@ export const TRAINER_COPY = {
   /* ── In the hub ── */
   title: 'Your trainer',
   realPerson: 'A real person, not a bot',
+  atAGlance: (name: string) => `${name} at a glance`,
   realLine: (name: string) => `Every change to your plan is checked and approved by ${name}, personally. A real person, not a bot.`,
   replyWithin: (hours: number) => `Usually answers within ${within(hours)}`,
   intro: (name: string) => `Not liking something in your plan? Tell ${name} from the exercise or the plan, and ${name} checks every change by hand.`,

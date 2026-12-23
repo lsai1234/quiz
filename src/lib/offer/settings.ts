@@ -20,6 +20,7 @@
 
 import type { CatalogueProduct, SwapGroup } from '@/lib/catalogue/types'
 import { CLAIMS, CLAIMS_BY_KIND } from '@/lib/consult/claims'
+import { readProfile } from '@/lib/trainer/facts'
 import type { StackLevel } from '@/lib/types'
 
 /* ── Hero approval ──────────────────────────────────────────────────────── */
@@ -256,8 +257,10 @@ export interface TrainerProfile {
   name: string
   /** One line under the name ("Co-founder · fitness expert"). */
   role: string
-  /** A few lines in their own words: who they are and how they train. */
+  /** A line or two about them, written as "This is Jack", not "I am": who they are and how they train. */
   bio: string
+  /** Facts at a glance, one a line: "Under 20 min | 5K" (`trainer/facts`). */
+  facts: string
   /** A photo of them: an https link or a path on this site. Null shows their initial. */
   photoUrl: string | null
   /** How soon they promise an answer, in hours. */
@@ -305,6 +308,7 @@ export const DEFAULT_TRAINER: TrainerProfile = {
   name: '',
   role: 'Fitness expert',
   bio: '',
+  facts: '',
   photoUrl: null,
   replyHours: 48,
   dailyLimit: 5,
@@ -329,7 +333,7 @@ export function normaliseTrainer(raw: unknown): TrainerProfile {
   return {
     name: text(r.name, 40, DEFAULT_TRAINER.name),
     role: text(r.role, 60, DEFAULT_TRAINER.role) || DEFAULT_TRAINER.role,
-    bio: text(r.bio, 600, DEFAULT_TRAINER.bio),
+    ...readProfile(text(r.bio, 600, DEFAULT_TRAINER.bio), text(r.facts, 300, DEFAULT_TRAINER.facts)),
     photoUrl: /^https:\/\/[^\s]+$/.test(photo) || /^\/[\w\-./]+$/.test(photo) ? photo.slice(0, 500) : null,
     replyHours: Math.round(num(r.replyHours, DEFAULT_TRAINER.replyHours, 1, 168)),
     dailyLimit: Math.round(num(r.dailyLimit, DEFAULT_TRAINER.dailyLimit, 1, 50)),

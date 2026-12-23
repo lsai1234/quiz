@@ -75,6 +75,8 @@ export interface PublicTrainer {
   name: string
   role: string
   bio: string
+  /** At a glance: a figure and what it's for. */
+  facts?: import('./facts').TrainerFact[]
   photoUrl: string | null
   replyHours: number
   /** They check every new or rebuilt training plan. */

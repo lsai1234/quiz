@@ -10,7 +10,7 @@ import { HubSkeleton } from '@/components/hub/HubSkeleton'
 import { welcomeLine } from '@/components/hub/home/MemberHome'
 import { DayFields, dayValue, saveDay, type DayValue } from '@/components/hub/home/DayFields'
 import { Rise, body, col, meta, strong, titleStyle } from '@/components/hub/home/ui'
-import { RealBadge, TrainerAvatar } from '@/components/hub/trainer/TrainerBits'
+import { RealBadge, TrainerAvatar, TrainerIntro } from '@/components/hub/trainer/TrainerBits'
 import { Readiness } from '@/components/training/Readiness'
 import { Setup } from '@/components/training/Setup'
 import { useHubStore } from '@/lib/hub-store'
@@ -540,7 +540,7 @@ function TrainerStep({
                 </div>
               </div>
             </div>
-            {trainer?.bio && <p style={{ ...body, color: 'var(--ink-1)', fontSize: 'var(--text-body)' }}>{trainer.bio}</p>}
+            {trainer && <TrainerIntro name={nm} bio={trainer.bio} facts={trainer.facts} />}
             {trainer?.qualifications && (
               <p style={meta}>
                 <span style={{ fontWeight: 'var(--weight-strong)', color: 'var(--ink-2)' }}>{C.trainerQualified}: </span>

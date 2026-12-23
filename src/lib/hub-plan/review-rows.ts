@@ -49,7 +49,10 @@ export function hubPlanCopyRows(): ReviewRow[] {
       setsDone: [4, 18],
       realPlanChecked: ['[Name]'],
       trainerTitle: ['[Name]'],
+      trainerFacts: ['[Name]'],
+      trainerBody: ['[Name]'],
       dealsLeft: [3],
+      dealsLeftOf: ['Creatine', 3],
     },
   )]
 }

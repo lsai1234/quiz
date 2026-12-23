@@ -126,7 +126,7 @@ function HubBanner({ settings }: { settings: OfferSettings }) {
           </span>
           <span className="sr-only">{views.map((v) => word[v]).join(' ')}</span>
         </h2>
-        <p className="sf-hb-lede">{C.bannerLede}</p>
+        <p className="sf-hb-lede">{settings.services.deals ? C.bannerLede : C.bannerLedeNoDeals}</p>
 
         <div className="sf-hb-stage">
           <div className="sf-hb-tabs">

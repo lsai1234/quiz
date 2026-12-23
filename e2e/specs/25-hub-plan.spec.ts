@@ -87,6 +87,20 @@ test('the hub on its own: shop, join, quiz, hub, cancel', async ({ page, browser
   // The day, to drag through.
   await page.getByRole('slider', { name: 'Time of day' }).fill(String(22 * 60))
   await expect(page.locator('[data-hub-arc]')).toContainText('Magnesium')
+  // With a finger or a mouse: across the bar, and by taking hold of the light on the arc.
+  const drag = async (box: { x: number; y: number; width: number; height: number }, from: number, to: number, y = 0.5) => {
+    await page.mouse.move(box.x + box.width * from, box.y + box.height * y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * to, box.y + box.height * y, { steps: 6 })
+    await page.mouse.up()
+  }
+  const time = page.getByRole('slider', { name: 'Time of day' })
+  const bar = page.locator('[data-hub-arc] .sf-hp-drag')
+  await bar.scrollIntoViewIfNeeded()
+  await drag((await bar.boundingBox())!, 0.88, 0.02)
+  await expect(time).toHaveValue(String(6 * 60))
+  await drag((await page.locator('.sf-hp-sky').boundingBox())!, 0.05, 0.98, 0.6)
+  await expect(time).toHaveValue(String(24 * 60))
   await audit(page, 'join page', '[data-hub-join]')
   await shot(page, 'join-signed-out')
 

@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { JoinPage } from '@/components/hub/join/JoinPage'
 import { HUB_PLAN_COPY } from '@/lib/hub-plan/copy'
-import { hubShowView } from '@/lib/hub-plan/show-view'
+import { getResolvedCatalogue } from '@/lib/catalogue/resolve'
+import { dealExamples, hubShowView } from '@/lib/hub-plan/show-view'
 import { getOfferSettings } from '@/lib/offer/store'
 
 export const metadata: Metadata = {
@@ -14,5 +15,8 @@ export const dynamic = 'force-dynamic'
 
 /** The member hub on its own (`lib/hub-plan`): try it, the price, joining. */
 export default async function ShopHubPage() {
-  return <JoinPage view={hubShowView(await getOfferSettings())} />
+  const settings = await getOfferSettings()
+  // The page never waits on, or falls over with, the catalogue: no examples, just the words.
+  const products = settings.services.deals ? await getResolvedCatalogue().then((c) => c.products).catch(() => []) : []
+  return <JoinPage view={hubShowView(settings)} examples={dealExamples(products, settings)} />
 }

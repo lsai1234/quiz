@@ -12,7 +12,7 @@ import { TRAINER_COPY as C } from '@/lib/trainer/copy'
 import type { MemberTrainerView } from '@/lib/trainer/types'
 import { VIDEO_COPY as V } from '@/lib/trainer/video-copy'
 import { body, col, eyebrow, meta, strong } from '../home/ui'
-import { RealBadge, TrainerAvatar } from './TrainerBits'
+import { RealBadge, TrainerAvatar, TrainerIntro } from './TrainerBits'
 import { Clip } from './TrainerVideo'
 
 /**
@@ -90,7 +90,7 @@ export function TrainerAboutPage() {
               </div>
               <p style={{ ...strong, fontSize: 'var(--text-body-sm)' }}>{V.aboutRealPerson}</p>
               {t.introVideo && <Clip src={t.introVideo} label={V.introVideo(t.name)} />}
-              {t.bio && <p style={{ ...body, whiteSpace: 'pre-line' }}>{t.bio}</p>}
+              <TrainerIntro name={t.name} bio={t.bio} facts={t.facts} />
             </div>
           </Card>
           <Card padding="normal">

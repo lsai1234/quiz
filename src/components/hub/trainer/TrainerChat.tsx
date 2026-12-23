@@ -9,7 +9,7 @@ import { FEEDBACK_COPY as F } from '@/lib/trainer/feedback-copy'
 import type { MemberTrainerView } from '@/lib/trainer/types'
 import { body, col, eyebrow, meta, strong } from '../home/ui'
 import { VIDEO_COPY as V } from '@/lib/trainer/video-copy'
-import { RealBadge, TrainerAvatar, when } from './TrainerBits'
+import { RealBadge, TrainerAvatar, TrainerIntro, when } from './TrainerBits'
 import { Clip, MessageVideo, ShareAsk } from './TrainerVideo'
 
 /**
@@ -108,7 +108,9 @@ export function TrainerChat() {
         <p style={{ ...strong, fontSize: 'var(--text-body-sm)', marginTop: 'var(--space-4)' }} data-trainer-real>
           {F.realLine(t.name)}
         </p>
-        {t.bio && <p style={{ ...body, marginTop: 'var(--space-2)', whiteSpace: 'pre-line' }}>{t.bio}</p>}
+        <div style={{ marginTop: 'var(--space-3)' }}>
+          <TrainerIntro name={t.name} bio={t.bio} facts={t.facts} />
+        </div>
         {view.video && (
           <div style={{ marginTop: 'var(--space-3)' }}>
             <Link href="/myhub/trainer/about" className={buttonSurface('ghost', 'sm').className} style={buttonSurface('ghost', 'sm').style} data-trainer-about-link>

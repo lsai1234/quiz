@@ -669,11 +669,19 @@ function ProfileSettings({ view, onSaved, video }: { view: Inbox; onSaved: (v: I
             <Input label="One line under it" value={draft.role} onChange={set('role')} placeholder="Co-founder · fitness expert" />
           </div>
           <Textarea
-            label="About them, in their own words"
+            label="About them"
             rows={3}
             value={draft.bio}
             onChange={set('bio')}
-            hint="Shown at the top of the chat. Who they are and how they train; nothing about products or health."
+            hint="Shown on the hub page and at the top of the chat. Write it as “This is Jack”, not “I am”: who they are and how they train; nothing about products or health."
+          />
+          <Textarea
+            label="At a glance"
+            rows={3}
+            value={draft.facts}
+            onChange={set('facts')}
+            placeholder={'Under 20 min | 5K'}
+            hint="Up to four facts, one on each line: the figure, a | and what it’s for. Shown as big numbers under the name."
           />
           <Input label="Photo (https link or a path on this site)" value={draft.photoUrl} onChange={set('photoUrl')} placeholder="https://…" />
           <Textarea

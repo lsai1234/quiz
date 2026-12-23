@@ -18,7 +18,7 @@ import { HUB_PLAN_COPY as C, shortDate } from "@/lib/hub-plan/copy";
 import type { JoinState } from "@/lib/hub-plan/server";
 import { scrollBehavior } from "@/lib/shop/scroll-behavior";
 import type { HubShowView } from "@/lib/hub-plan/show-view";
-import { HUB_SHOW_COPY as S, showcaseDay } from "@/lib/hub-plan/showcase";
+import { HUB_SHOW_COPY as S, showcaseDay, type DealExample } from "@/lib/hub-plan/showcase";
 
 /**
  * /shop/hub: the member hub on its own, £X a month, to try before joining. It
@@ -37,7 +37,7 @@ interface PlanState {
   email: string | null;
 }
 
-export function JoinPage({ view }: { view: HubShowView }) {
+export function JoinPage({ view, examples }: { view: HubShowView; examples: DealExample[] }) {
   const reduced = useReducedMotion()
   const [state, setState] = useState<PlanState | null>(null)
   const [joining, setJoining] = useState(false)
@@ -147,8 +147,18 @@ export function JoinPage({ view }: { view: HubShowView }) {
           <section className="sf-hp-part" aria-labelledby="hub-trainer-title">
             <div className="sf-hp-words">
               <h2 id="hub-trainer-title" className="sf-title">{S.trainerTitle(trainer.name)}</h2>
+              {trainer.facts.length > 0 && (
+                <dl className="sf-hp-facts" aria-label={S.trainerFacts(trainer.name)}>
+                  {trainer.facts.map((f) => (
+                    <div key={f.what}>
+                      <dt>{f.what}</dt>
+                      <dd className="sf-tnum">{f.figure}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
               {trainer.bio && <p>{trainer.bio}</p>}
-              <p>{S.trainerBody}</p>
+              <p>{S.trainerBody(trainer.name)}</p>
             </div>
             <div className="sf-hp-panel sf-hp-ask">
               <TrainerScene trainer={trainer} ask={ask} onAsk={(i) => { setAsk(i); track("hub_page_preview", { what: "ask" }) }} reduced={reduced} />
@@ -162,7 +172,7 @@ export function JoinPage({ view }: { view: HubShowView }) {
               <h2 id="hub-deals-title" className="sf-title">{S.dealsTitle}</h2>
               <p>{S.dealsBody}</p>
             </div>
-            <RunningLow />
+            <RunningLow examples={examples} />
           </section>
         )}
 

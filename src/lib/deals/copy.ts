@@ -79,7 +79,7 @@ export const HUB_PREVIEW_COPY = {
   trainingTitle: 'Your training plan',
   trainingBody: 'A week built from your answers, and yours to change: days, focus, length, kit, classes and runs. Your first week could look like this:',
   trainingMore: 'Every exercise opens with how to do it, what to think about and easier or harder versions.',
-  dealsTitle: 'Member prices on what you buy',
+  dealsTitle: 'Exclusive member discounts on what you buy',
   dealsBody: 'Each product gets its own price in your hub, opening about a week before it’s due to run out:',
   dealRow: (short: string, line: string, total: number, normal: number, weeks: number) =>
     `${short}: ${line.charAt(0).toLowerCase()}${line.slice(1)}, ${gbp(total)} delivered instead of ${gbp(normal)}, from about week ${weeks}`,
@@ -97,7 +97,7 @@ export const HUB_PREVIEW_COPY = {
   cardTrainingLine: 'A week built from your answers',
   cardTrainingChecked: (name: string) => `Built from your answers, checked by ${name}`,
   cardDeals: 'Member prices',
-  cardDealsLine: 'On what you buy, as each runs out',
+  cardDealsLine: 'Exclusive discounts on what you buy',
   cardGuide: 'Your stack guide',
   cardGuideLine: 'When to take each one, with reminders',
   cardCheckIns: 'Amp check-ins',

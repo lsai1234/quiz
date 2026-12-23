@@ -1,5 +1,6 @@
 'use client'
 
+import { TrainerIntro } from '@/components/hub/trainer/TrainerBits'
 import { useState } from 'react'
 import { Badge, Button, Card, Checkbox, Note, Segmented, buttonSurface } from '@/components/system'
 import { COACHING_COPY as W } from '@/lib/training/coaching-copy'
@@ -121,7 +122,7 @@ export function MeetTrainerCard({ trainer, plan, act, busy }: { trainer: PublicT
         <div style={stack('var(--space-2)')}>
           <p style={eyebrow}>{W.metTitle(trainer.name)}</p>
           <p style={strong}>{trainer.role}</p>
-          {trainer.bio && <p style={body}>{trainer.bio}</p>}
+          <TrainerIntro name={trainer.name} bio={trainer.bio} facts={trainer.facts} />
           <p style={body}>{W.metLine(trainer.name)}</p>
           {first && <p style={strong}>{plan.prefs.trainAt != null ? W.metFirst(WEEKDAY_LONG[first.day], clock(plan.prefs.trainAt)) : W.metFirstNoTime(WEEKDAY_LONG[first.day])}</p>}
           <div>

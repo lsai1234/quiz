@@ -28,7 +28,7 @@ export const HUB_PLAN_COPY = {
   includeTrainerChecks: (name: string) => `Your plan checked by ${name}`,
   includeTraining: 'A weekly training plan built from your answers, and yours to change',
   includeWorkout: 'Workout mode: log your lifts and see what you did last time',
-  includeDeals: 'Member prices on the products you buy, ready when each is due to run out',
+  includeDeals: 'Exclusive member discounts on the products you buy, each ready about a week before it’s due to run out',
   stepsTitle: 'How it works',
   step1: 'Join with your card.',
   step2: 'Answer a few questions about how you train.',

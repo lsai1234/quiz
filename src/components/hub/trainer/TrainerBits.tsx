@@ -3,6 +3,7 @@
 import { Badge } from '@/components/system'
 import { Icon } from '@/components/ui/Icon'
 import { TRAINER_COPY as C } from '@/lib/trainer/copy'
+import type { TrainerFact } from '@/lib/trainer/facts'
 
 /**
  * The trainer's face: their photo, or their initial on the accent, with a
@@ -53,6 +54,26 @@ export function TrainerAvatar({ name, photoUrl, size = 48 }: { name: string; pho
         <Icon name="check" size={Math.max(9, Math.round(size * 0.2))} />
       </span>
     </span>
+  )
+}
+
+/** The trainer at a glance, then a line about them: "This is Jack", never "I am". */
+export function TrainerIntro({ name, bio, facts = [] }: { name: string; bio: string; facts?: TrainerFact[] }) {
+  if (!bio && !facts.length) return null
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }} data-trainer-intro>
+      {facts.length > 0 && (
+        <dl className="grid" aria-label={C.atAGlance(name)} style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(6rem, 1fr))', gap: 'var(--space-3)', margin: 0 }}>
+          {facts.map((f) => (
+            <div key={f.what} className="flex flex-col-reverse justify-end">
+              <dt style={{ fontSize: 'var(--text-meta)', color: 'var(--ink-2)' }}>{f.what}</dt>
+              <dd className="hub-figure" style={{ margin: 0, fontSize: 'var(--text-title)', lineHeight: 'var(--leading-tight)', color: 'var(--ink-1)' }}>{f.figure}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {bio && <p style={{ fontSize: 'var(--text-body-sm)', lineHeight: 'var(--leading-body)', color: 'var(--ink-2)', whiteSpace: 'pre-line' }}>{bio}</p>}
+    </div>
   )
 }
 

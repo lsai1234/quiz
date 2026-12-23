@@ -113,6 +113,18 @@ export const showcaseDay = (training: boolean): DayItem[] => DAY.filter((i) => t
 
 export const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 
+/* ── Member discounts ─────────────────────────────────────────────────── */
+
+/** One real product's member discount at today's prices, both delivered. */
+export interface DealExample {
+  name: string
+  /** "15% off and free UK delivery". */
+  line: string
+  price: number
+  normal: number
+  free: boolean
+}
+
 /* ── The words ────────────────────────────────────────────────────────── */
 
 export const HUB_SHOW_COPY = {
@@ -121,7 +133,8 @@ export const HUB_SHOW_COPY = {
   wordPlan: 'planned.',
   wordDay: 'timed to your day.',
   wordTrainer: (name: string) => `answered by ${name}.`,
-  bannerLede: 'A weekly plan, your products at the right time, and member prices, all in one place.',
+  bannerLede: 'A weekly plan, your products at the right time, and exclusive member discounts, all in one place.',
+  bannerLedeNoDeals: 'Your training and your products, each at the right time, all in one place.',
   viewPlan: 'Your week',
   viewDay: 'Your day',
   viewTrainer: (name: string) => `Ask ${name}`,
@@ -179,16 +192,22 @@ export const HUB_SHOW_COPY = {
   dayOver: 'All done until tomorrow',
 
   /* The page: the trainer */
-  trainerTitle: (name: string) => `${name} is a message away`,
-  trainerBody: 'Pick a question to see it typed. In your hub you ask your own.',
+  trainerTitle: (name: string) => `This is ${name}`,
+  trainerFacts: (name: string) => `${name} in numbers`,
+  trainerBody: (name: string) => `In your hub, ${name} is a message away. Pick a question to see it typed, then ask your own once you’re in.`,
 
-  /* The page: member prices */
-  dealsTitle: 'Member prices, when you’re running low',
-  dealsBody: 'Your hub knows what you bought and how long it lasts. As each one runs down, its member price is ready.',
+  /* The page: member discounts */
+  dealsTitle: 'Exclusive discounts, only for members',
+  dealsBody: 'Members pay less than the shop price. The products you buy each get their own discount in your hub, about a week before they’re due to run out.',
   dealsSlider: 'How much is left',
   dealsLeft: (weeks: number) => (weeks === 0 ? 'Empty' : `About ${weeks} ${weeks === 1 ? 'week' : 'weeks'} left`),
-  dealsWaiting: 'Plenty left, so nothing to buy',
-  dealsReady: 'Your member price is ready',
+  dealsLeftOf: (name: string, weeks: number) => (weeks === 0 ? `${name}, empty` : `${name}, about ${weeks} ${weeks === 1 ? 'week' : 'weeks'} left`),
+  dealsOpen: 'Member price',
+  dealsShut: 'Shop price',
+  dealsOpenNote: 'Your discount is open, in your hub.',
+  dealsShutNote: 'Drag it down to a week left to see the member price.',
+  dealsMore: 'More member prices',
+  dealsExamples: 'Real examples at today’s prices, with delivery to the UK mainland. Discounts can differ between products.',
 
   /* The page: joining */
   joinTitle: 'Open your hub',

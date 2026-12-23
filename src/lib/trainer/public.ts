@@ -1,5 +1,6 @@
 /** The trainer as members see them: everything but where alerts go. Client-safe. */
 import type { TrainerProfile } from '@/lib/offer/settings'
+import { trainerFacts } from './facts'
 import type { PublicTrainer } from './types'
 
 const clip = (id: string | null | undefined) => (id ? `/api/media/${id}` : null)
@@ -10,6 +11,7 @@ export function publicTrainer(p: TrainerProfile, training = true, video = false)
     name: p.name,
     role: p.role,
     bio: p.bio,
+    facts: trainerFacts(p.facts),
     photoUrl: p.photoUrl,
     replyHours: p.replyHours,
     checksPlans: p.checksPlans && training,

@@ -14,6 +14,7 @@ export function trainerCopyRows(): ReviewRow[] {
     {
       realLine: ['[Name]'],
       replyWithin: [48],
+      atAGlance: ['[Name]'],
       intro: ['[Name]'],
       waiting: ['[Name]'],
       left: [3],
