@@ -119,6 +119,13 @@ export interface Notification {
   status: NotificationStatus
   attempts: number
   rendered: RenderedEmail
+  /**
+   * Set when the message itself is no longer kept, and only the record that it
+   * was sent is: `expired` past the retention window (`legal/retention`),
+   * `erased` with the member's account (`db/erasure`). Never stored: worked out
+   * on reading. Such an email can be listed, never sent.
+   */
+  bodyRemoved?: 'expired' | 'erased'
   /** Provider message id, once sent. Null when a person sent it themselves. */
   providerId?: string | null
   /**

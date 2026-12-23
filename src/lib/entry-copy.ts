@@ -49,7 +49,7 @@ export const CHOOSER = {
 // ── The shop for someone who came in on a goal (`/shop?goal={slug}`) ─────────
 
 export const SHOP_GOAL_BANNER = {
-  heading: (label: string) => `A stack built around your ${label} goal`,
+  heading: (name: string) => `A stack built around your ${name} goal`,
   lede: 'Answer a few questions, or let Amp work it out.',
   ledeQuizOnly: 'Answer a few quick questions and we build it around them.',
   button: 'Build my stack',

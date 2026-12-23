@@ -63,8 +63,13 @@ export type ShopPlanResult =
       saving: number
       /** The plan saving, 0–1. */
       rate: number
-      /** The next band up: its saving and the monthly it starts at, or null at the top. */
-      nextBand: { rate: number; from: number } | null
+      /**
+       * The next band up, or null at the top: its saving, the monthly it starts
+       * at once that saving is off (`from`), and the same line at shop prices.
+       * Say `atShopPrices` to people: against `from`, a £35.66 plan at 13% looks
+       * as if it had already earned the 15% that starts at £35.
+       */
+      nextBand: { rate: number; from: number; atShopPrices: number } | null
       /** The routine it was sized from. */
       routine: PlanRoutine
     }
@@ -216,7 +221,7 @@ export function buildShopPlan(
     rate: band.rate,
     nextBand: (() => {
       const up = nextBand(listMonthly, config)
-      return up ? { rate: up.band.rate, from: up.band.from } : null
+      return up ? { rate: up.band.rate, from: up.band.from, atShopPrices: Math.ceil((up.band.from / (1 - up.band.rate)) * 100 - 1e-6) / 100 } : null
     })(),
     routine,
   }

@@ -23,15 +23,52 @@ import { fromAddressFor, replyToAddress, streamFor } from './streams'
 import type { Notification, NotificationStatus, QueueInput, SendEnvelope, TemplateId } from './types'
 
 interface Row {
+  id: string
+  user_id: string | null
+  email: string | null
+  template: string
+  dedupe_key: string
+  status: string
+  attempts: number | string
   data: string
+  created_at: string
+  updated_at: string
+  sent_at: string | null
 }
+
+const COLUMNS = 'id, user_id, email, template, dedupe_key, status, attempts, data, created_at, updated_at, sent_at'
 
 function parse(row: Row | undefined): Notification | null {
   if (!row) return null
   try {
-    return JSON.parse(row.data) as Notification
+    const stored = JSON.parse(row.data) as Partial<Notification> & { erased?: boolean }
+    if (typeof stored?.rendered?.subject === 'string') return stored as Notification
+    return withoutBody(row, stored?.erased ? 'erased' : 'expired')
   } catch {
     return null
+  }
+}
+
+/**
+ * An email whose message has been cleared: the retention sweep and account
+ * erasure both swap `data` for a stub and keep the row, so the record that it
+ * was sent survives. What's left is in the columns; read from the stub alone it
+ * had no subject, and the Founders Hub's email page crashed on it.
+ */
+function withoutBody(row: Row, why: 'expired' | 'erased'): Notification {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    email: row.email ?? '',
+    template: row.template as TemplateId,
+    dedupeKey: row.dedupe_key,
+    status: row.status as NotificationStatus,
+    attempts: Number(row.attempts) || 0,
+    rendered: { subject: 'Message no longer kept', text: '', html: '' },
+    bodyRemoved: why,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    sentAt: row.sent_at,
   }
 }
 
@@ -161,12 +198,12 @@ export async function queueNotification(input: QueueInput): Promise<Notification
 
 export async function getByDedupeKey(dedupeKey: string): Promise<Notification | null> {
   const db = await getEngine()
-  return parse(await db.get<Row>('SELECT data FROM notifications WHERE dedupe_key = ?', [dedupeKey]))
+  return parse(await db.get<Row>(`SELECT ${COLUMNS} FROM notifications WHERE dedupe_key = ?`, [dedupeKey]))
 }
 
 export async function getNotification(id: string): Promise<Notification | null> {
   const db = await getEngine()
-  return parse(await db.get<Row>('SELECT data FROM notifications WHERE id = ?', [id]))
+  return parse(await db.get<Row>(`SELECT ${COLUMNS} FROM notifications WHERE id = ?`, [id]))
 }
 
 export interface NotificationFilter {
@@ -206,7 +243,7 @@ export async function listNotifications(filter: NotificationFilter = {}): Promis
   const limit = Math.min(500, Math.max(1, filter.limit ?? 100))
   const offset = Math.max(0, filter.offset ?? 0)
   const rows = await db.all<Row>(
-    `SELECT data FROM notifications${where} ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`,
+    `SELECT ${COLUMNS} FROM notifications${where} ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`,
     params,
   )
   return parseAll(rows)
@@ -315,7 +352,7 @@ export async function flushOutbox(
     ...(await listNotifications({ status: 'failed', limit })).filter(
       (n) => n.attempts < MAX_AUTOMATIC_ATTEMPTS,
     ),
-  ].filter((n) => sendsAutomatically(n.template))
+  ].filter((n) => !n.bodyRemoved && sendsAutomatically(n.template))
 
   if (queued.length === 0) return { sent: [], failed: [] }
 
@@ -364,7 +401,8 @@ export async function flushOutbox(
 export async function sendNotificationNow(id: string): Promise<Notification | null> {
   const notification = await getNotification(id)
   if (!notification) return null
-  if (notification.status === 'sent') return notification
+  // `bodyRemoved`: there is no message left to send, and writing the row back would undo the clearing.
+  if (notification.status === 'sent' || notification.bodyRemoved) return notification
 
   if (!canSendFromHub()) {
     const blocked: Notification = {
@@ -416,7 +454,8 @@ export async function sendNotificationNow(id: string): Promise<Notification | nu
 export async function markSentManually(id: string): Promise<Notification | null> {
   const notification = await getNotification(id)
   if (!notification) return null
-  if (notification.status === 'sent') return notification
+  // `bodyRemoved`: there is no message left to send, and writing the row back would undo the clearing.
+  if (notification.status === 'sent' || notification.bodyRemoved) return notification
 
   const sent: Notification = {
     ...notification,
@@ -481,6 +520,7 @@ export async function recordDirectSend(
 export async function sendTestCopy(id: string, to: string): Promise<{ ok: boolean; error?: string }> {
   const notification = await getNotification(id)
   if (!notification) return { ok: false, error: 'Notification not found' }
+  if (notification.bodyRemoved) return { ok: false, error: 'This message is no longer kept, so it can’t be sent.' }
   if (!canSendFromHub()) {
     return { ok: false, error: 'No email provider is configured, so there is nothing to test yet.' }
   }
@@ -496,7 +536,7 @@ export async function sendTestCopy(id: string, to: string): Promise<{ ok: boolea
 /** Put a failed notification back in the queue (the hub's resend button). */
 export async function retryNotification(id: string): Promise<Notification | null> {
   const notification = await getNotification(id)
-  if (!notification || notification.status === 'sent') return notification
+  if (!notification || notification.status === 'sent' || notification.bodyRemoved) return notification
   const requeued: Notification = { ...notification, status: 'queued', error: null, updatedAt: now() }
   await write(requeued)
   return requeued

@@ -1,7 +1,9 @@
 /**
  * @jest-environment node
  */
-import { buildSampleMember, resetSampleMembers } from '../members'
+import { buildSampleMember, resetSampleMembers, sampleStack } from '../members'
+import { buildMemberSubscription } from '@/lib/recharge/mock'
+import { MOCK_CATALOGUE } from '@/lib/catalogue/mock-catalogue'
 import { getSampleOrders, isSampleUserId, sampleMemberIds, testCheckoutRefusal } from '../registry'
 import { isSampleEmail, SAMPLE_DOMAIN } from '../domain'
 import { DEFAULT_TEST_SWITCHES, normaliseSwitches, withTestSwitches } from '../session'
@@ -26,6 +28,18 @@ import { DEFAULT_OFFER } from '@/lib/offer/settings'
 const NOW = new Date()
 
 describe('sample members', () => {
+  it('a monthly sample has a real plan on any catalogue, not just the sample one', () => {
+    // The real catalogue: none of the demo stack's product ids.
+    const real = MOCK_CATALOGUE.map((p) => ({ ...p, id: `pb-${p.id}`, variants: p.variants.map((v) => ({ ...v, id: `pb-${v.id}` })) }))
+    for (const catalogue of [real, real.filter((p) => !['protein-whey', 'creatine', 'omega-3', 'electrolytes'].includes(p.swapGroup))]) {
+      const { blueprint, products } = sampleStack(catalogue)
+      const sub = buildMemberSubscription(blueprint, catalogue, 'x@example.com', null, { monthsActive: 2, now: NOW })
+      expect(products.length).toBeGreaterThanOrEqual(3)
+      expect(sub.lines.length).toBe(products.length)
+      expect(sub.flatMonthly).toBeGreaterThan(0)
+    }
+  })
+
   it('live on the sample domain and are known as samples', async () => {
     const { user } = await buildSampleMember('oneoff-day10', NOW)
     expect(user.email).toBe(`oneoff-day10@${SAMPLE_DOMAIN}`)

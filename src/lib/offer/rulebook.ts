@@ -105,7 +105,7 @@ export const OFFER_RULES: readonly OfferRule[] = [
     name: 'Plan saving (13%, 15% or 20% by plan size)',
     channels: only('stack-monthly', 'shop-monthly', 'next-box'),
     switch: null,
-    note: 'Every plan, wherever it was set up: 13%, 15% from £35 a month, 20% from £55 (the quiz’s own bands, set in Pricing). A quiz depth is sold at its rate; after that a plan’s saving moves when a change takes it into another band, up or down, and the member sees it before confirming. Anything added to a box is at the member’s own plan saving, with no delivery charge.',
+    note: 'Every plan, wherever it was set up: 13%, 15% when it comes to £35 a month or more with the 15% already off, 20% at £55 or more with the 20% off (the quiz’s own bands, set in Pricing). A quiz depth is sold at its rate; after that a plan’s saving moves when a change takes it into another band, up or down, and the member sees it before confirming. Anything added to a box is at the member’s own plan saving, with no delivery charge.',
   },
   {
     id: 'first-month',

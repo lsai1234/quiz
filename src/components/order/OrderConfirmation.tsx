@@ -226,7 +226,7 @@ function MonthlyAgain({ lines }: { lines: ConfirmationLine[] }) {
         Get these every month
       </button>
       <p className="text-[11px] text-[var(--color-muted)] mt-2 text-center leading-relaxed">
-        Same price as today, delivered monthly, with the member hub. Cancel any time.
+        Subscribe and save, with each product about when you’d run out, and the member hub. Cancel any time.
       </p>
       {missing && <p className="text-xs mt-2 text-center" style={{ color: AMBER }} role="status">None of these are on sale right now.</p>}
     </div>

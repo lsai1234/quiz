@@ -802,7 +802,7 @@ export function ShopShell() {
         one button, and a live example. The shop starts on the same screen.
       */}
       {goalBanner ? (
-        <ShopGoalBanner slug={goalBanner.slug} label={goalLabelOf(goalBanner)} consult={heroOffer !== 'quiz-only'} onClear={clearLinkGoal} />
+        <ShopGoalBanner slug={goalBanner.slug} name={goalBanner.name} label={goalLabelOf(goalBanner)} consult={heroOffer !== 'quiz-only'} onClear={clearLinkGoal} />
       ) : (
         <ShopQuizStrip />
       )}

@@ -144,7 +144,7 @@ export async function POST(req: Request) {
   }
 
   if (body.sendAll) {
-    const waiting = await listNotifications({ status: 'queued', limit: 100 })
+    const waiting = (await listNotifications({ status: 'queued', limit: 100 })).filter((n) => !n.bodyRemoved)
     let sent = 0
     const failures: { email: string; error: string }[] = []
     for (const notification of waiting) {

@@ -23,7 +23,7 @@ test.describe('the shop, every month', () => {
     await expect(drawer.getByRole('button', { name: 'Every month' })).toHaveAttribute('aria-pressed', 'true')
     // The quiz's own plan saving, in place of the one-off price.
     await expect(drawer.getByText(/of each month\. Your first box has everything in it\./)).toBeVisible()
-    await expect(drawer.locator('[data-plan-saving]')).toContainText(/Subscribe and save 13%: £[\d.]+ off a month\. Plans from £35 a month save 15%\./)
+    await expect(drawer.locator('[data-plan-saving]')).toContainText(/Subscribe and save 13%: £[\d.]+ off a month\. It’s 15% once your plan comes to £41\.18 a month at shop prices\./)
     await expect(drawer.getByText(/member hub comes with it/i)).toBeVisible()
     await drawer.getByRole('button', { name: /Start monthly plan/ }).click()
 

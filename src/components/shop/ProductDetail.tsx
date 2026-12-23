@@ -169,8 +169,8 @@ export function ProductDetailBody({ product, variant, onSelectVariant, preview =
   /*
     Every month: this product in the basket, the basket set to monthly, and
     the basket opened, where the plan's terms are spelled out against the
-    whole basket. Same price as buying it once; the plan brings the member
-    hub (`lib/checkout/shop-plan`). It used to send people to the quiz.
+    whole basket. No price here: what a month comes to depends on how often it
+    comes and on the rest of the plan (`lib/checkout/shop-plan`). It used to send people to the quiz.
   */
   const getMonthly = () => {
     if (!variant?.available) return
@@ -197,26 +197,6 @@ export function ProductDetailBody({ product, variant, onSelectVariant, preview =
     <div className={`sf-pdp-body ${className ?? ''}`}>
       {onSelectVariant && <VariantOptions product={product} variant={variant} onSelectVariant={onSelectVariant} />}
 
-      {/* Never on an accessory. A monthly shaker is not a plan, it is a
-          cupboard full of shakers — and the offer reads as one we would honour.
-          Someone already on a plan is offered their next box instead
-          (`PlanChoice`): an account holds one plan. */}
-      {product.subscriptionEligible && !isAccessory(product) && (
-        <PlanChoice product={product} variant={variant} preview={preview}>
-          <button type="button" data-interactive className="sf-pdp-plan" onClick={getMonthly} disabled={!variant?.available}>
-            <Icon name="calendar" size={22} />
-            <span className="sf-pdp-plan-words">
-              <b>Get it every month</b>
-              <span>Same price, delivered monthly, with the member hub</span>
-            </span>
-            <span className="sf-pdp-plan-price sf-num">
-              {formatGBP(price)}<small>/mo</small>
-            </span>
-            <Icon name="chevron-right" size={16} />
-          </button>
-        </PlanChoice>
-      )}
-
       {cells.length > 0 && (
         <section aria-labelledby="pdp-facts">
           <h2 id="pdp-facts" className="sr-only">The facts</h2>
@@ -236,6 +216,23 @@ export function ProductDetailBody({ product, variant, onSelectVariant, preview =
             </ul>
           )}
         </section>
+      )}
+
+      {/* Never on an accessory. A monthly shaker is not a plan, it is a
+          cupboard full of shakers — and the offer reads as one we would honour.
+          Someone already on a plan is offered their next box instead
+          (`PlanChoice`): an account holds one plan. */}
+      {product.subscriptionEligible && !isAccessory(product) && (
+        <PlanChoice product={product} variant={variant} preview={preview}>
+          <button type="button" data-interactive className="sf-pdp-plan" onClick={getMonthly} disabled={!variant?.available}>
+            <Icon name="calendar" size={22} />
+            <span className="sf-pdp-plan-words">
+              <b>Get it every month</b>
+              <span>Subscribe and save, with each one about when you’d run out, and the member hub</span>
+            </span>
+            <Icon name="chevron-right" size={16} />
+          </button>
+        </PlanChoice>
       )}
 
       <section aria-labelledby="pdp-about">

@@ -13,6 +13,8 @@ import { kvDelete } from '@/lib/db/kv'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
 import type { Order, OrderLine } from '@/lib/orders/types'
 import type { MemberSubscription } from '@/lib/recharge/types'
+import type { StackBlueprint, StackSlotEntry } from '@/lib/stack-blueprint/types'
+import { MOCK_BLUEPRINT } from '@/lib/stack-blueprint/mock-blueprint'
 import type { GuideSeed } from '@/lib/guide/build'
 import type { TrainingPlan, TrainingPrefs } from '@/lib/training/types'
 import type { FeedbackReason, PlanChangeDraft } from '@/lib/trainer/feedback'
@@ -62,6 +64,34 @@ function pickProducts(catalogue: readonly CatalogueProduct[]): CatalogueProduct[
     if (!out.includes(p) && !out.some((o) => o.swapGroup === p.swapGroup)) out.push(p)
   }
   return out
+}
+
+/**
+ * The sample plan's stack, from whatever is on sale. The demo stack names the
+ * sample catalogue's products, and none of those are in the real one, so a
+ * sample monthly member there had an empty plan at £0.00. Each slot keeps its
+ * product when it's sold, else takes one of the same kind; short of three,
+ * other products fill in.
+ */
+export function sampleStack(catalogue: readonly CatalogueProduct[]): { blueprint: StackBlueprint; products: CatalogueProduct[] } {
+  const sellable = catalogue.filter(
+    (p) => p.subscriptionEligible && !p.isSubscriptionOnly && p.swapGroup !== 'accessory' && p.variants?.some((v) => v.available),
+  )
+  const products: CatalogueProduct[] = []
+  const slots: StackSlotEntry[] = []
+  const put = (slot: StackSlotEntry, p: CatalogueProduct) => {
+    products.push(p)
+    slots.push({ ...slot, slotId: `slot-${slots.length}`, recommendedProductId: p.id, selectedProductId: p.id, selectedVariantId: null, swapGroup: p.swapGroup, displayOrder: slots.length })
+  }
+  for (const slot of MOCK_BLUEPRINT.slots) {
+    const p = sellable.find((x) => x.id === slot.selectedProductId) ?? sellable.find((x) => x.swapGroup === slot.swapGroup)
+    if (p && !products.includes(p)) put(slot, p)
+  }
+  for (const p of [...pickProducts(sellable), ...sellable]) {
+    if (products.length >= 3) break
+    if (!products.includes(p)) put({ ...MOCK_BLUEPRINT.slots[0], title: p.category }, p)
+  }
+  return { blueprint: { ...MOCK_BLUEPRINT, slots }, products }
 }
 
 function lineOf(p: CatalogueProduct): OrderLine {
@@ -227,12 +257,13 @@ export async function buildSampleMember(scenario: SampleScenario, now = new Date
   }
 
   const monthly = async (patch: Partial<MemberSubscription>) => {
-    const { createMockSubscription } = await import('@/lib/recharge/mock')
+    const { buildMemberSubscription } = await import('@/lib/recharge/mock')
     const catalogue = (await getResolvedCatalogue()).products
-    guide = await sampleGuide(products, 'subscription', ago(now, 40))
-    const sub = { ...createMockSubscription(catalogue, user.email), customerEmail: user.email, guideToken: guide, guideSeed: SAMPLE_SEED, shippingAddress: SAMPLE_ADDRESS, ...patch } as MemberSubscription
+    const { blueprint, products: inPlan } = sampleStack(catalogue)
+    guide = await sampleGuide(inPlan, 'subscription', ago(now, 40))
+    const sub = { ...buildMemberSubscription(blueprint, catalogue, user.email, null, { monthsActive: 2, now }), customerEmail: user.email, guideToken: guide, guideSeed: SAMPLE_SEED, shippingAddress: SAMPLE_ADDRESS, ...patch } as MemberSubscription
     await setSampleSubscription(user.id, sub)
-    await setSampleOrders(user.id, [sampleOrder(user, scenario, 1, ago(now, 12), products, { channel: 'subscription', guideToken: guide })])
+    await setSampleOrders(user.id, [sampleOrder(user, scenario, 1, ago(now, 12), inPlan, { channel: 'subscription', guideToken: guide })])
   }
 
   switch (scenario) {

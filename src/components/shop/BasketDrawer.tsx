@@ -144,8 +144,8 @@ export function BasketDrawer({
   const progress = threshold > 0 ? Math.min(1, subtotal / threshold) : 1
 
   /*
-    Every month: the same basket at the same price, as a plan (`buildShopPlan`,
-    the function the server charges from). A founder code is for one-off orders
+    Every month: the basket as a plan, at the plan saving (`buildShopPlan`, the
+    function the server charges from). A founder code is for one-off orders
     only, so it rules the monthly plan out while it is applied.
   */
   const shopPlan = useMemo(
@@ -371,8 +371,8 @@ export function BasketDrawer({
                   )}
                 </section>
               ) : (
-              /* Once or every month. Every month is the same basket at the
-                 same price, delivered monthly, with the member hub. */
+              /* Once or every month. Every month is a plan: the plan saving,
+                 each product about when it runs out, and the member hub. */
               <section className="sf-drawer-planbox" aria-labelledby="basket-plan-h" data-basket-plan>
                 <div className="sf-drawer-planhead">
                   <h3 id="basket-plan-h">How often?</h3>
@@ -392,7 +392,7 @@ export function BasketDrawer({
                       <Icon name="percent" size={15} />
                       <span>
                         Subscribe and save {Math.round(shopPlan.rate * 100)}%: {formatGBP(shopPlan.saving)} off a month.
-                        {shopPlan.nextBand && ` Plans from ${formatGBP(shopPlan.nextBand.from).replace(/\.00$/, '')} a month save ${Math.round(shopPlan.nextBand.rate * 100)}%.`}
+                        {shopPlan.nextBand && ` It’s ${Math.round(shopPlan.nextBand.rate * 100)}% once your plan comes to ${formatGBP(shopPlan.nextBand.atShopPrices)} a month at shop prices.`}
                       </span>
                     </li>
                     <li>
@@ -412,7 +412,11 @@ export function BasketDrawer({
                     <li><Icon name="check" size={15} /><span>{shopPlanTermLine()}. <Link href="/legal/terms">Plan terms</Link></span></li>
                   </ul>
                 ) : (
-                  <p className="sf-drawer-planwhy">Every month is the same basket at the same price, delivered monthly, with the member hub.</p>
+                  <p className="sf-drawer-planwhy">
+                    {shopPlan.ok
+                      ? `Every month is ${formatGBP(shopPlan.monthly)}${shopPlan.delivery ? ` plus ${formatGBP(shopPlan.delivery.price)} delivery` : ''}${shopPlan.saving > 0.01 ? `, ${formatGBP(shopPlan.saving)} less than shop prices` : ''}. Each product comes about when you’d run out, and the member hub comes with it.`
+                      : 'Every month is a plan: each product comes about when you’d run out, and the member hub comes with it.'}
+                  </p>
                 )}
               </section>
               )}

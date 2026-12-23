@@ -13,10 +13,13 @@ import { goalLandingHref } from '@/lib/goals/setup'
  * one button to the choice between the two quizzes (`/quiz?goal=…`), the goal
  * already picked.
  *
+ * `name` is how the goal reads in a sentence ("your muscle goal"); `label` is
+ * its chip ("Build muscle").
+ *
  * The goal is also the shop's filter, so it shows here as a chip that clears:
  * clearing it drops the filter and the shop's usual banner comes back.
  */
-export function ShopGoalBanner({ slug, label, consult, onClear }: { slug: string; label: string; consult: boolean; onClear: () => void }) {
+export function ShopGoalBanner({ slug, name, label, consult, onClear }: { slug: string; name: string; label: string; consult: boolean; onClear: () => void }) {
   return (
     <section className="sf-qb sf-qbg" aria-labelledby="shop-goal-title" data-shop-quiz-tile data-shop-goal-banner={slug}>
       <div className="sf-wrap sf-qbg-in">
@@ -25,7 +28,7 @@ export function ShopGoalBanner({ slug, label, consult, onClear }: { slug: string
           <span>{withLength(QUICK_QUIZ)}</span>
           {consult && <span>or {withLength(AMP_CONSULT)}</span>}
         </p>
-        <h2 id="shop-goal-title" className="sf-qb-title">{SHOP_GOAL_BANNER.heading(label)}</h2>
+        <h2 id="shop-goal-title" className="sf-qb-title">{SHOP_GOAL_BANNER.heading(name)}</h2>
         <p className="sf-qbg-lede">{consult ? SHOP_GOAL_BANNER.lede : SHOP_GOAL_BANNER.ledeQuizOnly}</p>
         <div className="sf-qbg-act">
           <Link

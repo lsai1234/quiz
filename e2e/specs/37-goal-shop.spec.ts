@@ -26,7 +26,7 @@ async function follow(page: Page, link: ReturnType<Page['locator']>, to: RegExp)
 test('a goal link opens the shop on that goal, and Build my stack opens the choice with it picked', async ({ page }) => {
   await page.goto('/shop?goal=sleep&utm_source=meta&utm_content=test-shop')
   const banner = page.locator('[data-shop-goal-banner="sleep"]')
-  await expect(banner.getByRole('heading', { name: 'A stack built around your Sleep better goal' })).toBeVisible({ timeout: 20_000 })
+  await expect(banner.getByRole('heading', { name: 'A stack built around your sleep goal' })).toBeVisible({ timeout: 20_000 })
   await expect(banner).toContainText('Answer a few questions, or let Amp work it out.')
   await expect(banner.getByRole('button', { name: 'Clear the Sleep better filter' })).toBeVisible()
 

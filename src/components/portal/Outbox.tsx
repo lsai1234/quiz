@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Notification } from '@/lib/notify/types'
 import { Badge, Button, Card, Input, Note, Select, Tabs } from '@/components/system'
 import { EMAILS_OFF_WORDS } from '@/lib/notify/switched'
+import { RETENTION } from '@/lib/legal/content'
 
 
 const TEMPLATE_LABEL: Record<string, string> = {
@@ -29,6 +30,17 @@ interface StreamSummary {
   purpose: string
   from: string
   replyTo: string | null
+}
+
+/** Why there is nothing to read, for an email whose message has been cleared. */
+const BODY_REMOVED: Record<NonNullable<Notification['bodyRemoved']>, string> = {
+  expired: `We keep the wording of an email for ${RETENTION.emailBodyDays} days after it’s sent. After that, only the record that it went is kept.`,
+  erased: 'This member’s account was deleted, so their address and the message went with it.',
+}
+
+/** Who it went to. An erased member's address is gone with their account. */
+function recipient(n: Notification): string {
+  return n.email || 'Deleted account'
 }
 
 function templateLabel(template: string): string {
@@ -316,7 +328,8 @@ export function Outbox() {
   const { toSend, done } = useMemo(() => {
     const all = notifications ?? []
     return {
-      toSend: all.filter((n) => n.status !== 'sent'),
+      // Nothing to send once the message itself is gone.
+      toSend: all.filter((n) => n.status !== 'sent' && !n.bodyRemoved),
       done: all.filter((n) => n.status === 'sent'),
     }
   }, [notifications])
@@ -649,10 +662,10 @@ export function Outbox() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="truncate" style={{ fontSize: 'var(--text-body-sm)', fontWeight: 'var(--weight-strong)', color: 'var(--ink-2)' }}>
-                          {n.rendered.subject}
+                          {n.bodyRemoved ? templateLabel(n.template) : n.rendered.subject}
                         </p>
                         <p style={{ fontSize: 'var(--text-meta)', color: 'var(--ink-3)', marginTop: 'var(--space-1)' }}>
-                          {n.email} · {when(n.sentAt ?? n.createdAt)}
+                          {recipient(n)} · {when(n.sentAt ?? n.createdAt)}
                           {n.sentManually ? ' · sent by hand' : n.providerId ? ' · delivered' : ''}
                         </p>
                       </div>
@@ -707,22 +720,22 @@ export function Outbox() {
                   fullWidth
                   className="text-left justify-between items-start"
                   aria-expanded={expanded === n.id}
-                  aria-label={`${expanded === n.id ? 'Hide' : 'Show'} the email “${n.rendered.subject}” to ${n.email}`}
+                  aria-label={`${expanded === n.id ? 'Hide' : 'Show'} the email “${n.bodyRemoved ? templateLabel(n.template) : n.rendered.subject}” to ${recipient(n)}`}
                   onClick={() => setExpanded(expanded === n.id ? null : n.id)}
                 >
                   <span className="min-w-0">
                     <span className="block truncate" style={{ fontSize: 'var(--text-body-sm)', color: 'var(--ink-1)' }}>
-                      {n.rendered.subject}
+                      {n.bodyRemoved ? templateLabel(n.template) : n.rendered.subject}
                     </span>
                     <span className="block" style={{ fontSize: 'var(--text-meta)', fontWeight: 'var(--weight-body)', color: 'var(--ink-3)', marginTop: 'var(--space-1)' }}>
-                      {n.email} · {templateLabel(n.template)} · {when(n.sentAt ?? n.createdAt)}
+                      {recipient(n)} · {templateLabel(n.template)} · {when(n.sentAt ?? n.createdAt)}
                     </span>
                     <span className="block break-all" style={{ fontSize: 'var(--text-meta)', fontWeight: 'var(--weight-body)', color: 'var(--ink-3)', marginTop: 'var(--space-1)' }}>
-                      {n.from ? `From ${n.from}` : 'From the default address'}
+                      {n.bodyRemoved ? 'Message no longer kept' : n.from ? `From ${n.from}` : 'From the default address'}
                       {/* The distinction is the whole point of keeping a log:
                           "a provider confirmed this" and "somebody said they
                           sent it" are different claims and must not blur. */}
-                      {n.status === 'sent' &&
+                      {n.status === 'sent' && !n.bodyRemoved &&
                         (n.sentManually
                           ? ' · sent by hand'
                           : n.providerId
@@ -739,7 +752,12 @@ export function Outbox() {
                   <StatusPill status={n.status} />
                 </Button>
 
-                {expanded === n.id && (
+                {expanded === n.id && n.bodyRemoved && (
+                  <p className="px-4 pb-4" style={{ fontSize: 'var(--text-meta)', color: 'var(--ink-2)' }}>
+                    {BODY_REMOVED[n.bodyRemoved]}
+                  </p>
+                )}
+                {expanded === n.id && !n.bodyRemoved && (
                   <div className="px-4 pb-4 space-y-3">
                     <EmailPreview notification={n} />
                     <div className="flex flex-wrap gap-2">

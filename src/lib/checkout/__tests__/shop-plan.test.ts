@@ -69,7 +69,19 @@ describe('a shop basket bought every month', () => {
     const cheap = [...sellable].sort((a, b) => a.variants[0].price - b.variants[0].price)
     const plan = buildShopPlan([lineFor(cheap[cheap.length - 1])], MOCK_CATALOGUE, config)
     if (!plan.ok) throw new Error('expected a plan')
-    if (plan.rate < 0.2) expect(plan.nextBand?.from).toBeGreaterThan(plan.monthly)
+    if (plan.rate < 0.2) expect(plan.nextBand?.atShopPrices).toBeGreaterThan(plan.monthly + plan.saving)
+  })
+
+  it('a £35.66 plan at 13%: the next saving is said at shop prices, above what the plan is worth', () => {
+    const p = { ...sellable[0], variants: [{ ...sellable[0].variants[0], price: 40.99, cost: 10 }], consumption: { cadence: 'daily' as const, servingsPerUnit: 30 }, servings: 30 }
+    const plan = buildShopPlan([lineFor(p)], [p], config)
+    if (!plan.ok) throw new Error('expected a plan')
+    expect(plan.monthly).toBe(35.66)
+    expect(plan.rate).toBe(0.13)
+    expect(plan.nextBand).toEqual({ rate: 0.15, from: 35, atShopPrices: 41.18 })
+    const up = { ...p, variants: [{ ...p.variants[0], price: 41.18 }] }
+    const next = buildShopPlan([lineFor(up)], [up], config)
+    expect(next.ok && next.rate).toBe(0.15)
   })
 
   it('refuses a basket under the monthly minimum, and says what the minimum is', () => {
