@@ -13,15 +13,12 @@ const gbp = (n: number) => (Number.isInteger(n) ? `£${n}` : `£${n.toFixed(2)}`
 export const HUB_PLAN_COPY = {
   /* ── The shop ───────────────────────────────────────────────────────── */
   shopEyebrow: 'Member hub',
-  shopTitle: 'The member hub, on its own',
-  shopLine: 'Your training plan, a real fitness expert to ask, and member prices.',
   shopPrice: (monthly: number) => `${gbp(monthly)} a month`,
   shopCta: 'See what’s inside',
   shopFree: 'Free for 90 days with any stack',
 
   /* ── The join page (/shop/hub) ──────────────────────────────────────── */
   pageTitle: 'Member hub · CHRGD',
-  eyebrow: 'Member hub',
   title: 'Train with a plan, checked by a real trainer',
   intro: 'Everything in the member hub, without buying a stack. Answer a few questions and your hub opens with a training plan built from your answers.',
   price: (monthly: number) => `${gbp(monthly)} a month`,

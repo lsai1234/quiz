@@ -6,7 +6,6 @@ import type { ShopBundleView } from '@/hooks/useShopBundles'
 import { formatGBP } from '@/lib/stack-blueprint/pricing'
 import { ProductTile } from '@/components/stack-review/ProductTile'
 import { bundleWorkouts } from '@/lib/bundles/resolve'
-import { Icon } from '@/components/ui/Icon'
 
 interface Props {
   view: ShopBundleView
@@ -67,10 +66,6 @@ export function ShopBundleCard({ view, products }: Props) {
           {workoutCount > 0 && `, ${workoutCount} workout${workoutCount === 1 ? '' : 's'}`}
         </span>
         <span className="sf-pcard-price"><span className="sf-price">{formatGBP(price.price)}</span></span>
-        <span className="sf-bcard-go">
-          View session stack
-          <Icon name="chevron-right" size={14} />
-        </span>
       </span>
     </Link>
   )

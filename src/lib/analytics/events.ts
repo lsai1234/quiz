@@ -67,6 +67,9 @@ export const SHOP_EVENTS = [
   /* The quiz banner at the top of the shop: a goal tapped on its first
      question (which goal), and an example face tapped to watch it again. */
   'shop_quiz_goal',
+  'shop_hub_open',
+  'shop_hub_preview',
+  'hub_page_preview',
   'shop_quiz_example',
   /* …and its door to the Amp Consult ("Or ask Amp", or every door for a
      visitor whose front door is the consult). */

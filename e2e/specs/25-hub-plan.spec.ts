@@ -56,6 +56,13 @@ test('the hub on its own: shop, join, quiz, hub, cancel', async ({ page, browser
   const card = page.locator('[data-shop-hub]')
   await expect(card).toContainText('£10 a month')
   await expect(card).toContainText('Free for 90 days with any stack')
+  // It works before anything's bought: pick the days, tick the day off, ask the trainer.
+  await card.getByRole('group', { name: 'Days a week' }).getByRole('button', { name: '5' }).click()
+  await expect(card).toContainText('5 sessions, about 45 min each')
+  await card.getByRole('button', { name: 'Your day' }).click()
+  await card.getByRole('button', { name: /Protein/ }).click()
+  await expect(card.getByRole('img', { name: /2 of 4 done/ })).toBeVisible()
+  await audit(page, 'the shop’s hub banner', '[data-shop-hub]')
   await card.getByRole('link', { name: 'See what’s inside' }).click()
 
   // The join page: what's inside, the price, the free-with-a-stack note, and an account first.
@@ -64,6 +71,22 @@ test('the hub on its own: shop, join, quiz, hub, cancel', async ({ page, browser
   await expect(join.locator('[data-hub-join-price]')).toHaveText('£10 a month')
   await expect(join).toContainText('A weekly training plan built from your answers')
   await expect(page.locator('[data-hub-join-free]')).toContainText('no subscription and nothing to cancel')
+  // The plan builder is the real one: a week lands, and its sessions can be used.
+  const builder = page.locator('[data-hub-builder]')
+  await expect(builder.getByRole('tab')).toHaveCount(4)
+  await builder.getByRole('group', { name: 'Days a week' }).getByRole('button', { name: '3' }).click()
+  await expect(builder.getByRole('tab')).toHaveCount(3)
+  await builder.getByRole('tab').nth(1).click()
+  await expect(builder.getByRole('tabpanel')).toContainText('Wednesday')
+  const first = builder.getByRole('listitem').first()
+  const was = await first.locator('b').innerText()
+  await first.getByRole('button', { name: /^Set 2 of/ }).click()
+  await expect(builder.getByRole('img', { name: /^2 of/ })).toBeVisible()
+  await first.getByRole('button', { name: /^Swap/ }).click()
+  await expect(first.locator('b')).not.toHaveText(was)
+  // The day, to drag through.
+  await page.getByRole('slider', { name: 'Time of day' }).fill(String(22 * 60))
+  await expect(page.locator('[data-hub-arc]')).toContainText('Magnesium')
   await audit(page, 'join page', '[data-hub-join]')
   await shot(page, 'join-signed-out')
 

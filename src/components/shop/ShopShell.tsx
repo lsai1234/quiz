@@ -54,7 +54,8 @@ import { goalSetupFor, goalLabelOf } from '@/lib/goals/setup'
 import { useQuizArmState } from '@/lib/experiments/client'
 import { ShopFinder } from './ShopFinder'
 import { finderCanShow } from '@/lib/shop/finder'
-import { ShopHeroProvider, ShopTwinTiles, ShopBreak } from './ShopHeroes'
+import { ShopHeroProvider, ShopBreak } from './ShopHeroes'
+import { ShopCategoryCarousel } from './ShopCategoryCarousel'
 import { StackReturnBar } from './StackReturnBar'
 import { BREAK_AFTER_SHELF } from '@/lib/shop/placements'
 import { rememberScroll, readScroll, forgetScroll } from '@/lib/shop/scroll-memory'
@@ -902,8 +903,8 @@ export function ShopShell() {
             asks the same thing, a few pixels above, and the roulette it ended
             with is in the filter row.
           */}
-          {/* The twin tiles. Absent until a founder fills them. */}
-          {!searching && <ShopTwinTiles />}
+          {/* Every category on the page, as a row of pictures to swipe through. */}
+          {!searching && <ShopCategoryCarousel categories={navCategories} stackCount={filteredBundles.length} />}
 
           {/* The member hub on its own, while it's on sale. */}
           {!searching && <ShopHubCard />}

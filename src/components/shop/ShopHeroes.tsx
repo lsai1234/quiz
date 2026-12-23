@@ -1,9 +1,9 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
-import { bannerImageSrc, SHOP_SCRIM, TILE_SCRIM, type ShopBannerMeta } from '@/lib/shop/banners'
+import { bannerImageSrc, SHOP_SCRIM, type ShopBannerMeta } from '@/lib/shop/banners'
 import { track } from '@/lib/analytics/events'
 import { ProductTile } from '@/components/stack-review/ProductTile'
 
@@ -46,18 +46,6 @@ import { ProductTile } from '@/components/stack-review/ProductTile'
  * length.
  */
 const TEXT_COLUMN = '58%'
-
-/**
- * Two lines of subhead, always, on a portrait tile.
- *
- * The tiles are bottom-anchored, so a two-line subhead pushes its label up and
- * a one-line subhead does not — and a pair of tiles side by side ends up with
- * its two labels at different heights, which reads as a bug rather than as
- * copy of different lengths. Reserving the taller of the two cases makes both
- * blocks the same height whatever the words are. `sf-meta` is 1.45 line-height,
- * so two lines is 2.9em.
- */
-const SUBHEAD_LINES = { minHeight: '2.9em', WebkitLineClamp: 2 } as const
 
 type BannerMap = Record<string, ShopBannerMeta>
 
@@ -216,83 +204,15 @@ function FallbackMasthead({ products }: { products: CatalogueProduct[] }) {
   )
 }
 
-/* ── The twin tiles ───────────────────────────────────────────────────────── */
+/* ── The portrait pictures ────────────────────────────────────────────────── */
 
 /**
- * Two 4:5 portraits, side by side, under the goal row.
- *
- * Portrait because it is the only shape that survives being next to another
- * one: two landscape tiles at half width are two letterboxes, and neither has
- * room for a subject. The label sits at the foot, over its own scrim.
- *
- * With one tile filled it spans the row rather than leaving a gap, so a founder
- * part-way through uploading sees a deliberate-looking shop rather than a
- * missing tooth.
+ * The founder's two portrait pictures, for the category carousel, which puts
+ * each on the tile of the category it's about (`ShopCategoryCarousel`).
  */
-export function ShopTwinTiles() {
-  const left = useBanner('duo-a')
-  const right = useBanner('duo-b')
-  const filled = [left, right].filter(Boolean) as ShopBannerMeta[]
-  const slots = ['duo-a', 'duo-b'] as const
-
-  if (filled.length === 0) return null
-
-  return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-        gap: 'var(--space-3)',
-        padding: '0 var(--space-4)',
-        marginTop: 'var(--space-5)',
-      }}
-    >
-      {[left, right].map((banner, i) =>
-        banner ? (
-          <HeroLink
-            key={slots[i]}
-            banner={banner}
-            slot={slots[i]}
-            className="relative block overflow-hidden"
-            style={{
-              borderRadius: 'var(--r-card)',
-              background: 'var(--surface)',
-              aspectRatio: '4 / 5',
-              gridColumn: filled.length === 1 ? 'span 2' : undefined,
-            }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={bannerImageSrc(banner.id, banner.version)}
-              alt={banner.alt}
-              className="absolute inset-0 w-full h-full object-cover"
-              loading="lazy"
-              decoding="async"
-            />
-            <span aria-hidden className="absolute inset-0" style={{ background: TILE_SCRIM }} />
-            <span
-              className="absolute inset-x-0 bottom-0 flex flex-col"
-              style={{ padding: 'var(--space-4)' }}
-            >
-              <span className="sf-title block" style={{ color: 'var(--text)' }}>{banner.headline}</span>
-              {/*
-                Always rendered, even with nothing in it, and always two lines
-                tall — see `SUBHEAD_LINES`. An absent subhead would collapse
-                this tile's label to the bottom of the frame while the tile
-                beside it kept two lines, and the pair would sit crooked.
-              */}
-              <span
-                className="sf-meta block"
-                style={{ ...SUBHEAD_LINES, display: '-webkit-box', WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
-              >
-                {banner.subhead}
-              </span>
-            </span>
-          </HeroLink>
-        ) : null,
-      )}
-    </div>
-  )
+export function useDuoBanners(): ShopBannerMeta[] {
+  const map = useContext(HeroContext)
+  return useMemo(() => [map?.['duo-a'], map?.['duo-b']].filter((b): b is ShopBannerMeta => Boolean(b)), [map])
 }
 
 /* ── The breaks ───────────────────────────────────────────────────────────── */

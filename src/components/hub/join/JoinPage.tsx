@@ -1,30 +1,32 @@
 "use client";
 
-import { getAttribution } from '@/lib/analytics/events'
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import {
-  Badge,
-  Button,
-  Card,
-  Input,
-  Note,
-  buttonSurface,
-} from "@/components/system";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Button as ShopButton, buttonClasses } from "@/components/storefront";
+import { Button, Input, Note } from "@/components/system";
 import { Icon } from "@/components/ui/Icon";
-import { HubShell } from "@/components/hub/HubShell";
-import { HubSkeleton } from "@/components/hub/HubSkeleton";
-import { body, eyebrow, meta, strong } from "@/components/hub/home/ui";
-import { useOfferSettings } from "@/hooks/useOfferSettings";
-import { useHubStore } from "@/lib/hub-store";
+import { DayArc } from "@/components/shop/hub/DayArc";
+import { RunningLow } from "@/components/shop/hub/RunningLow";
+import { TrainerScene } from "@/components/shop/hub/scenes";
+import { WeekBuilder } from "@/components/shop/hub/WeekBuilder";
+import { meta, strong } from "@/components/hub/home/ui";
+import { ShopFooter } from "@/components/shop/ShopFooter";
+import { ShopPageHeader } from "@/components/shop/ShopPageHeader";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { getAttribution, track } from "@/lib/analytics/events";
 import { HUB_PLAN_COPY as C, shortDate } from "@/lib/hub-plan/copy";
 import type { JoinState } from "@/lib/hub-plan/server";
-import { trainerChecksPlans, trainerLive } from "@/lib/offer/settings";
+import { scrollBehavior } from "@/lib/shop/scroll-behavior";
+import type { HubShowView } from "@/lib/hub-plan/show-view";
+import { HUB_SHOW_COPY as S, showcaseDay } from "@/lib/hub-plan/showcase";
 
 /**
- * /shop/hub: the member hub on its own, £X a month. What's inside, the price,
- * an account (the hub lives in one), then the payment. After paying, the quiz
- * in hub mode builds their plan and lands them in the hub (`/?then=hub`).
+ * /shop/hub: the member hub on its own, £X a month, to try before joining. It
+ * opens on the plan builder itself, landing a week as you watch; then a day to
+ * drag through, the trainer, and a tub running down. Each part is there only
+ * while its feature is on. Under them the price, an account (the hub lives in
+ * one), then the payment. After paying, the quiz in hub mode builds their plan
+ * and lands them in the hub (`/?then=hub`).
  *
  * Beside it, always: a stack brings the hub free for 90 days, with no
  * subscription and nothing to cancel.
@@ -35,11 +37,23 @@ interface PlanState {
   email: string | null;
 }
 
-export function JoinPage() {
-  const { settings } = useOfferSettings()
+export function JoinPage({ view }: { view: HubShowView }) {
+  const reduced = useReducedMotion()
   const [state, setState] = useState<PlanState | null>(null)
   const [joining, setJoining] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [ask, setAsk] = useState(0)
+  const joinRef = useRef<HTMLElement>(null)
+  const [joinSeen, setJoinSeen] = useState(false)
+
+  useEffect(() => {
+    const el = joinRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    // Away from the moment the join panel reaches the screen, and below it.
+    const io = new IntersectionObserver(([e]) => setJoinSeen(e.isIntersecting || e.boundingClientRect.top < 0))
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
 
   // Its own sign-in check, not the hub's: the hub's load sets up a demo plan on
   // mock deployments, which would turn this page into "already included".
@@ -92,238 +106,171 @@ export function JoinPage() {
     else setFailed(true);
   }
 
-  if (!state) {
-    return (
-      <HubShell>
-        <HubSkeleton />
-      </HubShell>
-    );
-  }
-
-  const { join: j } = state;
-  const monthly = j.monthly;
-  const trainer = trainerLive(settings) ? settings.trainer.name : null;
+  const { trainer } = view;
+  const j = state?.join ?? null;
+  const monthly = j?.monthly ?? view.monthly;
+  const onSale = j?.onSale ?? view.onSale;
+  const member = j?.refusal === "already" || j?.refusal === "included";
   const includes = [
-    trainer ? C.includeTrainer(trainer) : null,
-    settings.services.training ? C.includeTraining : null,
-    trainer && trainerChecksPlans(settings)
-      ? C.includeTrainerChecks(trainer)
-      : null,
-    settings.services.training ? C.includeWorkout : null,
-    settings.services.deals ? C.includeDeals : null,
+    view.training ? C.includeTraining : null,
+    trainer && view.checks ? C.includeTrainerChecks(trainer.name) : null,
+    trainer ? C.includeTrainer(trainer.name) : null,
+    view.training ? C.includeWorkout : null,
+    view.deals ? C.includeDeals : null,
   ].filter((x): x is string => Boolean(x));
-  const hubLink = buttonSurface("primary", "md");
-  const quizLink = buttonSurface("secondary", "md");
 
   return (
-    <HubShell onSignOut={state.signedIn ? () => void logout() : undefined}>
-      <div
-        data-hub-join
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-4)",
-        }}
-      >
-        <Card padding="roomy" elevation={2}>
-          <p style={eyebrow}>{C.eyebrow}</p>
-          <h1
-            style={{
-              ...strong,
-              fontFamily: "var(--font-display)",
-              fontSize: "var(--text-title)",
-              letterSpacing: "var(--tracking-title)",
-              lineHeight: "var(--leading-tight)",
-              marginTop: "var(--space-2)",
-            }}
-          >
-            {C.title}
-          </h1>
-          <p style={{ ...body, marginTop: "var(--space-2)" }}>{C.intro}</p>
+    <div className="storefront sf-page min-h-[100dvh]">
+      <ShopPageHeader />
+      <main className="sf-hp" data-hub-join>
+        <header className="sf-hp-hero">
+          <h1 className="sf-display">{view.training ? S.heroTitle : S.heroTitleNoPlan}</h1>
+          <p>{view.training ? S.heroIntro : S.heroIntroNoPlan}</p>
+        </header>
 
-          {!j.onSale ? (
-            <div style={{ marginTop: "var(--space-4)" }}>
-              <Note tone="info">{C.offSale}</Note>
-              <div style={{ marginTop: "var(--space-3)" }}>
-                <Link
-                  href="/quiz"
-                  className={quizLink.className}
-                  style={quizLink.style}
-                >
-                  {C.freeWithStackCta}
-                </Link>
-              </div>
+        {view.training && (
+          <section className="sf-hp-first" aria-label={S.yourWeek}>
+            <WeekBuilder reduced={reduced} />
+            <p className="sf-hp-foot">{trainer && view.checks ? S.realPlanChecked(trainer.name) : S.realPlan}</p>
+          </section>
+        )}
+
+        <section className="sf-hp-part" aria-labelledby="hub-day-title">
+          <div className="sf-hp-words">
+            <h2 id="hub-day-title" className="sf-title">{S.dayTitle}</h2>
+            <p>{S.dayBody}</p>
+          </div>
+          <DayArc items={showcaseDay(view.training)} />
+        </section>
+
+        {trainer && (
+          <section className="sf-hp-part" aria-labelledby="hub-trainer-title">
+            <div className="sf-hp-words">
+              <h2 id="hub-trainer-title" className="sf-title">{S.trainerTitle(trainer.name)}</h2>
+              {trainer.bio && <p>{trainer.bio}</p>}
+              <p>{S.trainerBody}</p>
             </div>
-          ) : (
-            <>
-              <p
-                className="hub-figure"
-                style={{
-                  fontSize: "var(--text-title)",
-                  color: "var(--ink-1)",
-                  marginTop: "var(--space-4)",
-                }}
-                data-hub-join-price
-              >
-                {C.price(monthly)}
-              </p>
-              <p style={meta}>{C.priceSub}</p>
+            <div className="sf-hp-panel sf-hp-ask">
+              <TrainerScene trainer={trainer} ask={ask} onAsk={(i) => { setAsk(i); track("hub_page_preview", { what: "ask" }) }} reduced={reduced} />
+            </div>
+          </section>
+        )}
 
-              <p style={{ ...strong, marginTop: "var(--space-5)" }}>
-                {C.includesTitle}
-              </p>
-              <ul
-                style={{
-                  marginTop: "var(--space-2)",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "var(--space-2)",
-                }}
-              >
-                {includes.map((line) => (
-                  <li
-                    key={line}
-                    className="flex items-start"
-                    style={{ gap: "var(--space-2)" }}
-                  >
-                    <span
-                      aria-hidden
-                      style={{ color: "var(--accent)", marginTop: 2 }}
-                    >
-                      <Icon name="check" size={16} />
-                    </span>
-                    <span style={body}>{line}</span>
-                  </li>
-                ))}
-              </ul>
+        {view.deals && (
+          <section className="sf-hp-part" aria-labelledby="hub-deals-title">
+            <div className="sf-hp-words">
+              <h2 id="hub-deals-title" className="sf-title">{S.dealsTitle}</h2>
+              <p>{S.dealsBody}</p>
+            </div>
+            <RunningLow />
+          </section>
+        )}
 
-              <div style={{ marginTop: "var(--space-5)" }}>
-                {j.refusal === "already" ? (
-                  <>
-                    <Note tone="positive">{C.already}</Note>
-                    <div style={{ marginTop: "var(--space-3)" }}>
-                      <Link
-                        href="/myhub"
-                        className={hubLink.className}
-                        style={hubLink.style}
-                      >
-                        {C.openHub}
-                      </Link>
-                    </div>
-                  </>
-                ) : j.refusal === "included" ? (
-                  <>
-                    <Note tone="positive">{C.included}</Note>
-                    <div style={{ marginTop: "var(--space-3)" }}>
-                      <Link
-                        href="/myhub"
-                        className={hubLink.className}
-                        style={hubLink.style}
-                      >
-                        {C.openHub}
-                      </Link>
-                    </div>
-                  </>
-                ) : !state.signedIn ? (
-                  <JoinAccount onAuthenticate={authenticate} />
-                ) : (
-                  <>
-                    {state.email && <p style={meta}>{C.signedInAs(state.email)}</p>}
-                    {j.firstChargeAt && (
-                      <div style={{ marginTop: "var(--space-3)" }}>
-                        <Note tone="info">
-                          {C.freeDays(shortDate(j.firstChargeAt))}
-                        </Note>
-                      </div>
-                    )}
-                    <div style={{ marginTop: "var(--space-3)" }}>
-                      <Button
-                        variant="primary"
-                        size="lg"
-                        fullWidth
-                        iconRight="arrow-right"
-                        onClick={() => void join()}
-                        disabled={joining}
-                        data-hub-join-cta
-                      >
-                        {joining ? C.starting : C.cta(monthly)}
-                      </Button>
-                    </div>
-                    {failed && (
-                      <div style={{ marginTop: "var(--space-3)" }}>
-                        <Note tone="critical" live="assertive">
-                          {C.failed}
-                        </Note>
-                      </div>
-                    )}
-                  </>
-                )}
-                {j.refusal === null && (
-                  <p style={{ ...meta, marginTop: "var(--space-3)" }}>
-                    {C.terms}{" "}
-                    <Link
-                      href="/legal/member-hub"
-                      style={{
-                        color: "var(--ink-2)",
-                        textDecoration: "underline",
-                        textUnderlineOffset: 2,
-                      }}
-                    >
-                      {C.termsLink}
-                    </Link>
+        <section ref={joinRef} id="join" className="sf-hp-join" aria-labelledby="hub-join-title">
+          <div className="sf-hp-offer">
+            <h2 id="hub-join-title" className="sf-title">{view.training && view.checks ? C.title : S.joinTitle}</h2>
+            {onSale ? (
+              <>
+                <p className="sf-hp-price sf-tnum" data-hub-join-price>{C.price(monthly)}</p>
+                <p className="sf-hp-small">{C.priceSub}</p>
+                <h3 className="sf-hp-h3">{C.includesTitle}</h3>
+                <ul className="sf-hp-list">
+                  {includes.map((line) => (
+                    <li key={line}>
+                      <span aria-hidden><Icon name="check" size={16} /></span>
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="sf-hp-small">{C.offSale}</p>
+            )}
+          </div>
+
+          <div className="sf-hp-panel sf-hp-pay">
+            {!onSale ? (
+              <Link href="/quiz" className={buttonClasses("primary", "lg")}>{C.freeWithStackCta}</Link>
+            ) : !state || !j ? (
+              <p className="sf-hp-small" role="status">{S.joinLoading}</p>
+            ) : member ? (
+              <>
+                <Note tone="positive">{j.refusal === "already" ? C.already : C.included}</Note>
+                <Link href="/myhub" className={buttonClasses("primary", "lg")}>{C.openHub}</Link>
+              </>
+            ) : !state.signedIn ? (
+              <JoinAccount onAuthenticate={authenticate} />
+            ) : (
+              <>
+                {state.email && (
+                  <p className="sf-hp-small sf-hp-signed">
+                    <span>{C.signedInAs(state.email)}</span>
+                    <ShopButton variant="ghost" size="sm" onClick={() => void logout()}>{S.signOut}</ShopButton>
                   </p>
                 )}
-              </div>
-            </>
-          )}
-        </Card>
+                {j.firstChargeAt && <Note tone="info">{C.freeDays(shortDate(j.firstChargeAt))}</Note>}
+                <ShopButton variant="primary" size="lg" onClick={() => void join()} disabled={joining} data-hub-join-cta>
+                  {joining ? C.starting : C.cta(monthly)}
+                </ShopButton>
+                {failed && (
+                  <Note tone="critical" live="assertive">
+                    {C.failed}
+                  </Note>
+                )}
+              </>
+            )}
+            {onSale && j?.refusal === null && (
+              <>
+                <div>
+                  <h3 className="sf-hp-h3">{C.stepsTitle}</h3>
+                  <ol className="sf-hp-steps">
+                    {[C.step1, C.step2, C.step3].map((step) => <li key={step}>{step}</li>)}
+                  </ol>
+                </div>
+                <p className="sf-hp-small">
+                  {C.terms} <Link href="/legal/member-hub" className="sf-hp-textlink">{C.termsLink}</Link>
+                </p>
+              </>
+            )}
+          </div>
+        </section>
 
-        {j.onSale && j.refusal === null && (
-          <Card padding="roomy">
-            <p style={eyebrow}>{C.stepsTitle}</p>
-            <ol
-              style={{
-                marginTop: "var(--space-3)",
-                display: "flex",
-                flexDirection: "column",
-                gap: "var(--space-3)",
+        {onSale && (
+          <section className="sf-hp-free" data-hub-join-free>
+            <div>
+              <h2 className="sf-hp-h3">{C.freeWithStackTitle}</h2>
+              <p className="sf-hp-small">{C.freeWithStack(monthly * 3)}</p>
+            </div>
+            <Link href="/quiz" className={buttonClasses("secondary", "md")}>{C.freeWithStackCta}</Link>
+          </section>
+        )}
+      </main>
+      <ShopFooter />
+
+      {/* The way to join, at the thumb, until the join panel itself is on screen. */}
+      {onSale && (
+        <div className="sf-hp-bar" data-away={joinSeen} inert={joinSeen}>
+          <p className="sf-tnum">
+            <b>{C.price(monthly)}</b>
+            <span>{C.shopFree}</span>
+          </p>
+          {member ? (
+            <Link href="/myhub" className={buttonClasses("primary", "md")}>{C.openHub}</Link>
+          ) : (
+            <a
+              href="#join"
+              className={buttonClasses("primary", "md")}
+              onClick={(e) => {
+                e.preventDefault()
+                joinRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" })
               }}
             >
-              {[C.step1, C.step2, C.step3].map((step, i) => (
-                <li
-                  key={step}
-                  className="flex items-center"
-                  style={{ gap: "var(--space-3)" }}
-                >
-                  <Badge tone="accent">{String(i + 1)}</Badge>
-                  <span style={body}>{step}</span>
-                </li>
-              ))}
-            </ol>
-          </Card>
-        )}
-
-        {j.onSale && (
-          <div data-hub-join-free>
-            <Card padding="roomy">
-              <p style={eyebrow}>{C.freeWithStackTitle}</p>
-              <p style={{ ...body, marginTop: "var(--space-2)" }}>
-                {C.freeWithStack(monthly * 3)}
-              </p>
-              <div style={{ marginTop: "var(--space-3)" }}>
-                <Link
-                  href="/quiz"
-                  className={quizLink.className}
-                  style={quizLink.style}
-                >
-                  {C.freeWithStackCta}
-                </Link>
-              </div>
-            </Card>
-          </div>
-        )}
-      </div>
-    </HubShell>
+              {S.joinBar}
+            </a>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

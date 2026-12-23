@@ -85,7 +85,7 @@ export function ShopSection({ section, onOpen, perServing, selectable, selectedI
         </span>
         {guide && (
           <Link href={guideHref(guide)} data-interactive className="sf-guide-link inline-flex items-center" style={{ gap: 2 }}>
-            How {guide.title.toLowerCase()} fits
+            Guide to {guide.title.charAt(0).toLowerCase() + guide.title.slice(1)}
             <Icon name="chevron-right" size={14} />
           </Link>
         )}

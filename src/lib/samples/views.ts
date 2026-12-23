@@ -129,7 +129,7 @@ export const TEST_VIEWS: TestViewDef[] = [
   member('trainer-about', 'Training and trainer', 'About the trainer', 'Photo, qualifications, reply time and intro video', 'trainer-answered', '/myhub/trainer/about'),
 
   { id: 'shop-front', group: 'Shop', label: 'Shop front with the hub card', note: 'The shop, with the hub on sale', kind: 'link', href: '/' },
-  { id: 'shop-join-out', group: 'Shop', label: 'Hub join page · signed out', note: 'What a visitor sees first', kind: 'link', href: '/shop/hub' },
+  { id: 'shop-join-out', group: 'Shop', label: 'Hub join page · signed out', note: 'The hub to try: plan builder, day, trainer, then joining', kind: 'link', href: '/shop/hub' },
   member('shop-join-in', 'Shop', 'Hub join page · signed in', 'Ready to join, as a sample member', 'none', '/shop/hub'),
   member('shop-deal', 'Shop', 'Basket with a member price', 'Member prices open, ready to add', 'deals-open', '/myhub#deals'),
 
