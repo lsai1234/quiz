@@ -167,6 +167,7 @@ export const HUB_SHOW_COPY = {
   takeBody: 'Each product you order goes on your day, at the time to take it, with reminders and check-ins. This part comes with an order.',
   trainTitle: 'A training plan',
   trainBody: 'Pick your days and see the week change. Yours is built from your answers, and stays yours to change.',
+  trainRun: 'Running a 5K, 10K, half or marathon? Set the day or the time you’d like, and your runs are planned in around your gym days.',
   trainChecked: (name: string) => `${name} checks each new plan. Until then, your hub says it’s waiting.`,
   saveTitle: 'Member-only prices',
   saveBody: 'The products you buy each get a member price in your hub, about a week before they’re due to run out.',

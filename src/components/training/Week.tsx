@@ -16,8 +16,11 @@ import { WEEKDAYS, type Session, type TrainingPlan } from '@/lib/training/types'
 import { longDay, nextSession, progressOf, sessionSummary, sessionTitle } from '@/lib/training/view'
 import { ChangePlanSheet } from './ChangePlanSheet'
 import { BackAfterGapCard, ChangedBy, LiveCalendarCard, MeetTrainerCard, TrainingEmailsCard, WeekModeCard, backAfterGap } from './CoachingBits'
+import { RunSheet, RunningCard } from './Running'
 import { SessionSheet } from './SessionSheet'
 import { GoalCard, MissedCard, ProgrammeCard } from './ProgrammeBits'
+import { RUN_COPY as R } from '@/lib/training/run-copy'
+import { isRun } from '@/lib/training/run'
 import { PROGRAMME_COPY as P } from '@/lib/training/programme-copy'
 import { COACHING_COPY as W } from '@/lib/training/coaching-copy'
 import { body, display, eyebrow, meta, stack, strong } from './styles'
@@ -50,6 +53,7 @@ export function Week({
   const programmes = Boolean(state.coaching?.programmes)
   const [openId, setOpenId] = useState<string | null>(null)
   const [changing, setChanging] = useState(false)
+  const [running, setRunning] = useState(false)
   // Feedback sent from this page, on top of what the server says is with the trainer.
   const [told, setTold] = useState<string[]>([])
   const waiting = new Set([...(state.feedback?.exercises ?? []), ...(state.feedback?.plan ? ['plan'] : []), ...told])
@@ -95,6 +99,11 @@ export function Week({
             <Button variant="secondary" icon="sliders" onClick={() => setChanging(true)} data-change>
               {C.changeCta}
             </Button>
+            {!plan.run && (
+              <Button variant="secondary" icon="activity" onClick={() => setRunning(true)} data-run-open>
+                {R.setCta}
+              </Button>
+            )}
             {programmes && (
               <Link href="/myhub/training/progress" className={buttonSurface('ghost', 'md').className} style={buttonSurface('ghost', 'md').style} data-progress-link>
                 {P.progressLink} →
@@ -106,6 +115,9 @@ export function Week({
       </Card>
 
       {state.trainer && plan.check && <PlanCheckCard trainer={state.trainer} check={plan.check} />}
+
+      {/* A running goal they've set sits with the week it's shaping; setting one is further down, and a button above. */}
+      {plan.run && <RunningCard plan={plan} act={act} busy={busy} onSet={() => setRunning(true)} />}
 
       {coaching && <WeekModeCard plan={plan} act={act} busy={busy} />}
 
@@ -156,6 +168,7 @@ export function Week({
         })}
       </ol>
 
+      {!plan.run && <RunningCard plan={plan} act={act} busy={busy} onSet={() => setRunning(true)} />}
       {programmes && <ProgrammeCard plan={plan} trainer={state.trainer?.checksPlans ? state.trainer.name : null} act={act} busy={busy} />}
       {programmes && <GoalCard plan={plan} act={act} busy={busy} />}
 
@@ -208,6 +221,7 @@ export function Week({
           }
         />
       )}
+      {running && <RunSheet plan={plan} trainer={state.trainer?.checksPlans ? state.trainer.name : null} act={act} busy={busy} error={error} onClose={() => setRunning(false)} />}
       {changing && <ChangePlanSheet plan={plan} act={act} busy={busy} error={error} onClose={() => setChanging(false)} />}
     </div>
   )
@@ -229,6 +243,11 @@ function SessionCard({ session, act, busy, onOpen, video = false }: { session: S
             {(session.movedFrom != null || session.skipped) && (
               <div style={{ marginTop: 'var(--space-1)' }} data-session-moved>
                 <Badge tone={session.skipped ? 'neutral' : 'info'}>{session.skipped ? P.dropped : P.movedFrom(WEEKDAY_LONG[session.movedFrom ?? session.day])}</Badge>
+              </div>
+            )}
+            {isRun(session) && session.easier && (
+              <div style={{ marginTop: 'var(--space-1)' }}>
+                <Badge tone="attention">{R.easierBadge}</Badge>
               </div>
             )}
             {session.type === 'strength' && (session.lighter || session.changedBy || video) && (
@@ -273,7 +292,7 @@ function SessionCard({ session, act, busy, onOpen, video = false }: { session: S
 /** The one next thing: today's session, or the next one, a tap from starting. */
 function Up({ plan, today, onOpen, onStart }: { plan: TrainingPlan; today: number; onOpen: (id: string) => void; onStart?: (id: string) => void }) {
   const next = nextSession(plan, today as Session['day'])
-  if (!next) return plan.sessions.every((s) => s.done) ? <Note tone="positive">{C.allDone}</Note> : <Note tone="neutral">{C.weekLeft}</Note>
+  if (!next) return plan.sessions.some((s) => s.done) && plan.sessions.every((s) => s.done || s.skipped) ? <Note tone="positive">{C.allDone}</Note> : <Note tone="neutral">{C.weekLeft}</Note>
   const isToday = next.day === today
   return (
     <div data-up={next.id}>
@@ -315,7 +334,7 @@ function WeekStrip({ plan, today }: { plan: TrainingPlan; today: number }) {
       {WEEKDAYS.map((d) => {
         const sessions = plan.sessions.filter((s) => s.day === d)
         const strength = sessions.some((s) => s.type === 'strength')
-        const allDone = sessions.length > 0 && sessions.every((s) => s.done)
+        const allDone = sessions.some((s) => s.done) && sessions.every((s) => s.done || s.skipped)
         const ground = allDone
           ? { background: 'var(--fill-positive)', color: 'var(--ink-on-accent)' }
           : strength

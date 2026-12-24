@@ -43,6 +43,7 @@ export type SampleScenario =
   | 'trainer-answered'
   | 'trainer-video'
   | 'plan-programme'
+  | 'plan-running'
   | 'welcome-new'
   | 'welcome-later'
   | 'day-weekends'
@@ -67,6 +68,7 @@ export const SAMPLE_SCENARIOS: SampleScenario[] = [
   'trainer-answered',
   'trainer-video',
   'plan-programme',
+  'plan-running',
   'welcome-new',
   'welcome-later',
   'day-weekends',
@@ -121,6 +123,8 @@ export const TEST_VIEWS: TestViewDef[] = [
   member('training-workout', 'Training and trainer', 'Workout mode', 'Today’s session, one set at a time', 'plan-midweek', '/myhub/training?workout=next'),
   member('training-programme', 'Training and trainer', 'Programme, goal and a missed session', 'Programmes on: week 4 of 8 (lighter), a lift goal part-way', 'plan-programme', '/myhub/training'),
   member('training-progress', 'Training and trainer', 'Progress page', 'This month against last, personal bests, a line per lift, the body map', 'plan-programme', '/myhub/training/progress'),
+  member('training-running', 'Training and trainer', 'Running goal', 'Week 6 of 14 to a half marathon in 1:55, runs around three gym days', 'plan-running', '/myhub/training'),
+  member('training-running-progress', 'Training and trainer', 'Running progress', 'Kilometres a week against the plan, and the marks on the way', 'plan-running', '/myhub/training/progress'),
   member('trainer-waiting', 'Training and trainer', 'Plan feedback waiting', 'Said a lift is too hard; a change is suggested for the founders to approve', 'trainer-waiting', '/myhub/trainer'),
   member('trainer-approved', 'Training and trainer', 'Plan feedback approved', 'The founders approved the easier version: “Updated by” on the plan, and the note in their trainer page', 'trainer-approved', '/myhub/training'),
   member('trainer-approved-thread', 'Training and trainer', 'Plan feedback approved · the conversation', 'What they said, and the change with the trainer’s note', 'trainer-approved', '/myhub/trainer'),

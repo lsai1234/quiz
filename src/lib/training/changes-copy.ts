@@ -27,7 +27,7 @@ export const CHANGES_COPY = {
   confirmChange: 'Make the change',
   keep: 'Keep my week as it is',
   startAgainTitle: 'Start again from scratch?',
-  startAgainBody: 'Your plan goes, and you set it up again. Your logged weights stay.',
+  startAgainBody: 'Your plan goes, and you set it up again. Your logged weights and runs stay.',
   startAgainConfirm: 'Start again',
   // The log.
   setup: (what: string) => `Changed your setup: ${what}`,

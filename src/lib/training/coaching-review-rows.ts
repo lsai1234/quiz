@@ -4,6 +4,7 @@ import { copyRows } from '@/lib/consult/copy-rows'
 import { COACHING_COPY } from './coaching-copy'
 import { TRAINING_EMAIL_COPY } from './email-copy'
 import { MUSCLE_LABEL, PROGRAMME_COPY } from './programme-copy'
+import { BASE_COPY, DISTANCE_COPY, EFFORT_COPY, RUN_COPY, RUN_KIND_COPY, RUN_WEEK_COPY } from './run-copy'
 
 export function coachingCopyRows(): ReviewRow[] {
   return copyRows(
@@ -86,5 +87,55 @@ export function programmeCopyRows(): ReviewRow[] {
     }),
     ...copyRows('Programmes and goals wording: milestones', where, PROGRAMME_COPY.milestone, { liftAt: ['Goblet squat', 24], runs: [5], weeks3: [4] }),
     ...copyRows('Programmes and goals wording: muscles', where, MUSCLE_LABEL, {}),
+  ]
+}
+
+/** The running plan: the goal, each kind of run and how it should feel, the weeks, logging and race day. */
+export function runCopyRows(): ReviewRow[] {
+  const where = 'My Hub (/myhub/training, its progress page, and setting up the hub), with the training plan. "[Name]" stands for the trainer’s name set in Settings'
+  const s = 'Running plan wording'
+  return [
+    ...copyRows(s, where, RUN_COPY, {
+      daysHint: ['Monday, Wednesday and Friday'],
+      daysCount: [3],
+      easyOnly: [['knees']],
+      usualLength: [12, 'half marathon'],
+      carriesOn: [6, 14],
+      lengthTo: [14, 'Sunday 11 April'],
+      longestAt: ['20 km', '22 Mar'],
+      predicted: ['1:54:30', 'half marathon'],
+      suggestShorter: ['a 10K'],
+      checked: ['[Name]'],
+      goalLine: ['Half marathon', '1:55:00'],
+      weekOf: [6, 14],
+      startsOn: ['Monday 4 January'],
+      onDay: ['Sunday 11 April'],
+      onDayNoRace: ['Sunday 28 March', 'Half marathon'],
+      thisWeek: [3, '24 km'],
+      weekRow: [6, '8 Feb'],
+      weekKm: ['24 km'],
+      weekLong: ['14 km'],
+      finishedTitle: ['Half marathon'],
+      finishedOn: ['Sunday 11 April', '1:54:12'],
+      perKm: ['5:05 to 5:20'],
+      logged: ['8 km', '45:20', '5:40'],
+      progressRuns: [9],
+      chartRow: ['22 km', '24 km'],
+      milestoneKm: [15],
+      calendarRace: ['Half marathon'],
+      calendarOwn: ['Half marathon'],
+      changedSet: ['Half marathon in 1:55:00'],
+      changedEdit: ['Half marathon in 1:50:00'],
+    }),
+    [s, where, RUN_COPY.problem['too-soon'](14, 'marathon', 'Sunday 11 April'), 'Race day too close to build up to. Example'],
+    ...(['too-far', 'time', 'recent', 'days'] as const).map((k): ReviewRow => [s, where, RUN_COPY.problem[k], `Problem: ${k}`]),
+    ...Object.values(DISTANCE_COPY).map((d): ReviewRow => [s, where, d.label, 'Distance']),
+    ...Object.values(BASE_COPY).map((b): ReviewRow => [s, where, `${b.label}: ${b.sub}`, 'How far they can run now']),
+    ...Object.values(RUN_KIND_COPY).flatMap((k): ReviewRow[] => [
+      [s, where, `${k.title}: ${k.line}`, 'Kind of run'],
+      ...k.tips.map((t): ReviewRow => [s, where, t, `Tip: ${k.title}`]),
+    ]),
+    ...Object.values(RUN_WEEK_COPY).map((w): ReviewRow => [s, where, `${w.label}: ${w.line}`, 'Kind of week']),
+    [s, where, Object.values(EFFORT_COPY).join(', '), 'Efforts, in a run’s steps'],
   ]
 }

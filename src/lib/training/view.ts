@@ -5,20 +5,24 @@
  */
 import { ACTIVITIES, exerciseById } from './library'
 import { sessionMinutes } from './generate'
+import { isRun } from './run'
+import { runSummary, runTitle } from './run-view'
 import { ACTIVITY_LABEL, EQUIPMENT_COPY, EXPERIENCE_COPY, FOCUS_COPY, INTENSITY_COPY, TEMPLATE_COPY, TRAINING_COPY as C, WEEKDAY_LONG, WEEKDAY_SHORT, areasPhrase } from './copy'
 import type { PlannedExercise, Session, TrainingPlan, TrainingPrefs, Weekday } from './types'
 
 export function sessionTitle(s: Session): string {
-  return s.type === 'strength' ? TEMPLATE_COPY[s.template] : ACTIVITIES[s.activity].name
+  if (s.type === 'strength') return TEMPLATE_COPY[s.template]
+  return isRun(s) ? runTitle(s.run) : ACTIVITIES[s.activity].name
 }
 
 export function sessionLength(s: Session): number {
   return s.type === 'strength' ? sessionMinutes(s) : s.minutes
 }
 
-/** "About 45 min · 6 exercises", or "30 min · Easy". */
+/** "About 45 min · 6 exercises", "30 min · Easy", or a run's "8 km · about 55 min · Easy". */
 export function sessionSummary(s: Session): string {
   if (s.type === 'strength') return `${C.aboutMinutes(sessionLength(s))} · ${C.exercisesCount(s.exercises.length)}`
+  if (isRun(s)) return `${runSummary(s.run, s.minutes)} · ${INTENSITY_COPY[s.intensity]}`
   return `${s.minutes} min · ${INTENSITY_COPY[s.intensity]}`
 }
 
@@ -29,12 +33,13 @@ export function doseLine(p: PlannedExercise): string {
 }
 
 export function progressOf(plan: TrainingPlan): { done: number; planned: number } {
-  return { done: plan.sessions.filter((s) => s.done).length, planned: plan.sessions.length }
+  // One dropped for this week isn't one still to do.
+  return { done: plan.sessions.filter((s) => s.done).length, planned: plan.sessions.filter((s) => s.done || !s.skipped).length }
 }
 
 /** The next session not yet done, from today on (or the first left this week). */
 export function nextSession(plan: TrainingPlan, today: Weekday): Session | null {
-  const open = plan.sessions.filter((s) => !s.done)
+  const open = plan.sessions.filter((s) => !s.done && !s.skipped)
   return open.find((s) => s.day >= today) ?? null
 }
 

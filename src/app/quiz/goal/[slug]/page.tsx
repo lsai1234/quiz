@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!setup) return {}
   return {
     title: `CHRGD | ${GOAL_LANDING.heading(setup.name)}`,
-    description: 'Pick your goal. Get your stack in about a minute.',
+    description: 'Pick your goals. Get your stack in about a minute.',
     alternates: { canonical: `/quiz?goal=${setup.slug}` },
   }
 }

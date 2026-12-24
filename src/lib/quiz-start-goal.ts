@@ -1,12 +1,13 @@
-import { goalSetupFor } from '@/lib/goals/setup'
+import { goalSetupFor, type GoalTrack } from '@/lib/goals/setup'
 import type { Goal } from '@/lib/types'
 
 /**
- * A goal the quiz opens with already ticked, from a goal's own screen
- * (`/quiz?goal=muscle`, `components/entry/GoalLanding`). Starting from that
- * screen is the first answer, so the quiz skips "What's the main goal?",
- * starts on the goal's track, and shows the goal as a ticked chip with "Add
- * another goal" on its first question.
+ * The goals the quiz opens with already ticked: every one picked on the
+ * chooser (`/quiz`, as many as they like), or the one from a goal's own screen
+ * (`/quiz?goal=muscle`, `components/entry/GoalLanding`). Picking them is the
+ * first answer, so the quiz skips "What's the main goal?", starts on the track
+ * they need, and shows them as ticked chips with "Add another goal" on its
+ * first question.
  *
  * Every goal in `lib/goals/setup.ts` is accepted, by its public slug or the
  * quiz's own id. Anything else opens the chooser, with no error.
@@ -14,7 +15,7 @@ import type { Goal } from '@/lib/types'
  * The parameter is taken off the address once the quiz starts, so a refresh
  * does not start it over again. Quiz v1 reads the goal from the store's
  * answers; quiz v2 builds its interview on first mount and reads it from here
- * (`pendingStartGoal`), so the founder's budget for the track still seeds that
+ * (`pendingStartGoals`), so the founder's budget for the track still seeds that
  * interview as usual.
  */
 export const START_GOAL_PARAM = 'goal'
@@ -34,30 +35,39 @@ export function startGoalHref(goal: Goal): string {
   return `/quiz?${START_GOAL_PARAM}=${encodeURIComponent(slug)}&start=quiz`
 }
 
-let chip: Goal | null = null
+let chips: Goal[] = []
 
 /**
- * The quiz was started from a goal's screen: its first question shows the
- * goal as a ticked chip, and the question count leaves the goal question out.
- * In memory only, for this visit; cleared once they open the goals.
+ * The quiz was started with goals already picked (on the chooser, or a goal's
+ * own screen): its first question shows them as ticked chips, and the question
+ * count leaves the goal question out. In memory only, for this visit; cleared
+ * once they open the goals.
  */
-export function setGoalChip(goal: Goal | null): void {
-  chip = goal
+export function setGoalChips(goals: readonly Goal[]): void {
+  chips = [...goals]
 }
 
-export function goalChip(): Goal | null {
-  return chip
+export function goalChips(): Goal[] {
+  return chips
 }
 
-let pending: Goal | null = null
+let pending: Goal[] = []
 
 /** Held for quiz v2 until its interview exists. In memory only: one visit. */
-export function setPendingStartGoal(goal: Goal | null): void {
-  pending = goal
+export function setPendingStartGoals(goals: readonly Goal[]): void {
+  pending = [...goals]
 }
 
-export function pendingStartGoal(): Goal | null {
+export function pendingStartGoals(): Goal[] {
   return pending
+}
+
+/**
+ * The track the picked goals need: any training goal asks how they train
+ * (that track covers the everyday goals too); everyday goals alone don't.
+ */
+export function trackForGoals(goals: readonly Goal[]): GoalTrack {
+  return goals.some((g) => goalSetupFor(g)?.track === 'performance') ? 'performance' : 'wellbeing'
 }
 
 /**

@@ -216,6 +216,7 @@ export function JoinPage({ view, examples }: { view: HubShowView; examples: Deal
               <div className="sf-hp-words">
                 <h3 className="sf-hp-h">{S.trainTitle}</h3>
                 <p>{S.trainBody}</p>
+                <p>{S.trainRun}</p>
                 {trainer && view.checks && <p>{S.trainChecked(trainer.name)}</p>}
               </div>
               <div className="sf-hp-panel sf-hp-weekpanel">

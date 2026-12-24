@@ -1,17 +1,20 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Button, Card, Note } from '@/components/system'
+import { Button, Card, Note, Segmented } from '@/components/system'
 import { TRAINING_COPY as C } from '@/lib/training/copy'
 import type { PrefsDraft } from '@/lib/training/prefs'
-import type { TrainingPrefs } from '@/lib/training/types'
+import { suggestRunDays } from '@/lib/training/run'
+import { DISTANCE_COPY, RUN_COPY as R } from '@/lib/training/run-copy'
+import { RUN_DISTANCES, type RunDistance, type RunSetup, type TrainingPrefs } from '@/lib/training/types'
 import { ActivitiesField, Field, PrefsFields } from './PrefsFields'
+import { RunFields, newRunDraft, plannableRun, runMissing, type RunDraft } from './RunFields'
 import { body, display, eyebrow, stack } from './styles'
 
-/** A draft with nothing left to choose, as a setup. */
-export function completePrefs(d: PrefsDraft): TrainingPrefs | null {
+/** A draft with nothing left to choose, as a setup. A running goal is a plan on its own. */
+export function completePrefs(d: PrefsDraft, running = false): TrainingPrefs | null {
   if (!d.equipment || !d.experience) return null
-  if (d.days.length === 0 && d.activities.length === 0) return null
+  if (d.days.length === 0 && d.activities.length === 0 && !running) return null
   return { ...d, equipment: d.equipment, experience: d.experience }
 }
 
@@ -24,7 +27,7 @@ export function Setup({
   bare = false,
 }: {
   draft: PrefsDraft
-  onBuild: (p: TrainingPrefs) => void
+  onBuild: (p: TrainingPrefs, run: RunSetup | null) => void
   busy: boolean
   error: string | null
   /** Inside "Set up your hub": the step draws its own heading. */
@@ -32,7 +35,16 @@ export function Setup({
 }) {
   const [value, setValue] = useState<PrefsDraft>(draft)
   const [slow, setSlow] = useState(false)
-  const prefs = completePrefs(value)
+  // A running goal, if they have one: their runs are planned with everything else.
+  const [running, setRunning] = useState<RunDraft | null>(null)
+  const run = running ? plannableRun(running) : null
+  const prefs = completePrefs(value, Boolean(running))
+  const ready = prefs && (!running || run) ? prefs : null
+  const change = (next: PrefsDraft) => {
+    setValue(next)
+    // Run days we suggested move with the gym days; ones they chose stay.
+    if (String(next.days) !== String(value.days)) setRunning((r) => (r && !r.ownDays ? { ...r, ...suggestRunDays(next.days, r.days.length) } : r))
+  }
 
   useEffect(() => {
     if (!busy) return
@@ -55,10 +67,21 @@ export function Setup({
 
       <Card padding="roomy">
         <div style={stack('var(--space-6)')}>
-          <PrefsFields value={value} onChange={setValue} />
+          <PrefsFields value={value} onChange={change} />
+          <Field title={R.title} hint={R.setupHint}>
+            <Segmented<RunDistance | 'none'>
+              label={R.title}
+              columns="wrap"
+              value={running?.distance ?? 'none'}
+              onChange={(d) => setRunning((r) => (d === 'none' ? null : r ? { ...r, distance: d } : newRunDraft(d, value.days)))}
+              options={[{ value: 'none' as const, label: R.setupNone }, ...RUN_DISTANCES.map((d) => ({ value: d, label: DISTANCE_COPY[d].label }))]}
+            />
+          </Field>
+          {running && <RunFields value={running} onChange={setRunning} gym={value.days} avoid={value.avoid} withDistance={false} />}
           <Field title={C.activitiesLabel} hint={C.activitiesHint}>
             <ActivitiesField
-              activities={value.activities}
+              activities={value.activities.filter((a) => !running || (a.kind !== 'run' && a.kind !== 'jog'))}
+              running={Boolean(running)}
               onAdd={(a) => setValue((v) => ({ ...v, activities: [...v.activities, a].sort((x, y) => x.day - y.day) }))}
               onRemove={(a) => setValue((v) => ({ ...v, activities: v.activities.filter((x) => !(x.day === a.day && x.kind === a.kind)) }))}
             />
@@ -67,14 +90,15 @@ export function Setup({
       </Card>
 
       <div style={stack('var(--space-2)')}>
-        {value.days.length === 0 && value.activities.length === 0 && <Note tone="attention">{C.needOne}</Note>}
+        {value.days.length === 0 && value.activities.length === 0 && !running && <Note tone="attention">{C.needOne}</Note>}
+        {running && runMissing(running) && <Note tone="attention">{runMissing(running)}</Note>}
         {error && (
           <Note tone="critical" live="assertive">
             {error}
           </Note>
         )}
         {busy && <Note tone="info" live="polite">{slow ? C.buildingSlow : C.building}</Note>}
-        <Button variant="primary" size="lg" fullWidth disabled={!prefs} loading={busy} onClick={() => prefs && onBuild(prefs)} data-build>
+        <Button variant="primary" size="lg" fullWidth disabled={!ready} loading={busy} onClick={() => ready && onBuild(ready, run)} data-build>
           {C.buildCta}
         </Button>
       </div>

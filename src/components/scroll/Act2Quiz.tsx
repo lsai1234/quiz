@@ -10,7 +10,8 @@ import { ChargeRail } from '@/components/quiz/ChargeRail'
 import { QuizIcon } from '@/components/quiz/QuizIcon'
 import { AnswerOption, CheckMark } from '@/components/quiz/AnswerOption'
 import { GOALS_DATA, WELLBEING_DATA, GOAL_LABELS } from '@/lib/quiz-goals'
-import { goalChip, setGoalChip } from '@/lib/quiz-start-goal'
+import { goalChips, setGoalChips } from '@/lib/quiz-start-goal'
+import { GOAL_LANDING } from '@/lib/entry-copy'
 import { goalSetupFor } from '@/lib/goals/setup'
 import { pickWellbeingQuestions } from '@/lib/quiz-followups'
 import { quizFactFor, type QuizFact } from '@/lib/quiz-sell'
@@ -338,28 +339,30 @@ export function Act2Quiz({ onComplete, reducedMotion }: Props) {
   const id = current.id
   const isFirst = index === 0
 
-  // Started from a goal's own screen: "What's the main goal?" was skipped, so
-  // the first question shows the goal as a ticked chip with "Add another
-  // goal", and the count leaves the goal question out. A goal with follow-ups
-  // (sleep, stress, focus, skin…) keeps the goals step, as just its follow-ups
-  // under the chip. Coming back to the full goals list ends it.
-  const [chipGoal, setChipGoal] = useState<Goal | null>(() => goalChip())
-  const chipFollowUps = chipGoal ? pickWellbeingQuestions([chipGoal]).length > 0 : false
-  const endChip = () => {
-    setChipGoal(null)
-    setGoalChip(null)
+  // Started with goals already picked (the chooser, or a goal's own screen):
+  // "What's the main goal?" was skipped, so the first question shows them as
+  // ticked chips with "Add another goal", and the count leaves the goal
+  // question out. Goals with follow-ups (sleep, stress, focus, skin…) keep the
+  // goals step, as just their follow-ups under the chips. Coming back to the
+  // full goals list ends it.
+  const [chips, setChips] = useState<Goal[]>(() => goalChips())
+  const chipped = chips.length > 0
+  const chipFollowUps = chipped && pickWellbeingQuestions(chips).length > 0
+  const endChips = () => {
+    setChips([])
+    setGoalChips([])
   }
   useEffect(() => {
-    if (!chipGoal) return
-    if (chipFollowUps ? index > 0 : id === 'goals') endChip()
-  }, [id, index, chipGoal, chipFollowUps])
-  const skipped = chipGoal && !chipFollowUps ? 1 : 0
-  const chipHere = Boolean(chipGoal) && (chipFollowUps ? id === 'goals' : index === 1)
+    if (!chipped) return
+    if (chipFollowUps ? index > 0 : id === 'goals') endChips()
+  }, [id, index, chipped, chipFollowUps])
+  const skipped = chipped && !chipFollowUps ? 1 : 0
+  const chipHere = chipped && (chipFollowUps ? id === 'goals' : index === 1)
   const chipFollowUpScreen = chipHere && id === 'goals'
   const copy = stepCopy(current, answers.track)
-  const chipName = chipGoal ? goalSetupFor(chipGoal)?.name ?? null : null
-  const { section, q, hint } = chipGoal && chipFollowUps && id === 'goals' && chipName
-    ? { ...copy, q: `A bit more about your ${chipName} goal`, hint: 'Optional. Skip it if you’d rather.' }
+  const chipName = chips.length === 1 ? goalSetupFor(chips[0])?.name ?? null : null
+  const { section, q, hint } = chipFollowUpScreen
+    ? { ...copy, q: chipName ? `A bit more about your ${chipName} goal` : 'A bit more about your goals', hint: 'Optional. Skip it if you’d rather.' }
     : copy
 
   // Selected already-taking items eligible for the keep-yours-or-try-ours
@@ -851,23 +854,30 @@ export function Act2Quiz({ onComplete, reducedMotion }: Props) {
       {/* Header zone — eyebrow + question + hint (always framed) */}
       <div className="relative z-10 shrink-0 pl-5 pr-[42px] pt-4 pb-4">
         <div key={`h-${id}-${animKey}`} className={`max-w-lg mx-auto w-full ${slideClass}`}>
-          {chipHere && chipGoal && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-4" data-goal-chip>
-              <span
-                className="inline-flex items-center gap-1.5 pl-2 pr-3 py-1 rounded-full text-[12px] font-semibold text-[#0A0A0A] bg-[#00D4FF]"
+          {chipHere && (
+            <div className="flex flex-wrap items-center gap-2 mb-4" data-goal-chip>
+              {chips.map((g) => (
+                <span
+                  key={g}
+                  className="inline-flex items-center gap-1.5 pl-2 pr-3 py-1 rounded-full text-[12px] font-semibold text-[#0A0A0A] bg-[#00D4FF]"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  <svg width="12" height="12" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M5 10.5L8.5 14L15 7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  {GOAL_LABELS[g] ?? g}
+                </span>
+              ))}
+              <button
+                type="button"
+                onClick={() => (chipFollowUpScreen ? endChips() : jumpTo('goals'))}
+                className="inline-flex items-center gap-1.5 min-h-[28px] pl-2 pr-3 py-1 rounded-full text-[12px] font-semibold text-white/90 border border-dashed border-white/40 hover:border-white/80 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D4FF]/60"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 <svg width="12" height="12" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                  <path d="M5 10.5L8.5 14L15 7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
                 </svg>
-                {GOAL_LABELS[chipGoal] ?? chipGoal}
-              </span>
-              <button
-                type="button"
-                onClick={() => (chipFollowUpScreen ? endChip() : jumpTo('goals'))}
-                className="text-[12px] font-medium text-white/75 underline underline-offset-4 decoration-white/30 hover:text-white rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D4FF]/60"
-              >
-                Add another goal
+                {GOAL_LANDING.addGoal}
               </button>
             </div>
           )}
@@ -1006,8 +1016,9 @@ export function Act2Quiz({ onComplete, reducedMotion }: Props) {
                   }}
                 />
               </div>
-              <button onClick={() => { setAnswer('track', null); setGoals([]); setAnswer('wellbeingAnswers', {}) }} className="mt-5 text-xs text-white/30 underline underline-offset-2">
-                ← Switch to performance + wellness
+              {/* The training track has every everyday goal too, so going to it keeps their picks. */}
+              <button onClick={() => setAnswer('track', 'performance')} className="mt-5 text-xs text-white/60 underline underline-offset-2">
+                Add training goals too
               </button>
             </div>
           )}

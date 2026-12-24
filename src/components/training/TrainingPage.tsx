@@ -155,7 +155,7 @@ export function TrainingPage() {
       ) : !state.readiness ? (
         <Readiness busy={busy === 'ready:'} onCleared={() => void act({ action: 'ready' })} />
       ) : !state.plan ? (
-        state.draft && <Setup draft={state.draft} busy={busy === 'build:'} error={error} onBuild={(prefs) => void act({ action: 'build', prefs })} />
+        state.draft && <Setup draft={state.draft} busy={busy === 'build:'} error={error} onBuild={(prefs, run) => void act({ action: 'build', prefs, run })} />
       ) : (
         <Week state={state} plan={state.plan} act={act} busy={busy} error={error} onStart={setWorkoutId} />
       )}

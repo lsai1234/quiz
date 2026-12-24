@@ -49,6 +49,8 @@ interface PlanRow {
   since: string
   source: 'ai' | 'rules'
   setup: string
+  /** Their running goal and where they are in it, when they have one. */
+  running?: string | null
   sessions: { day: number; title: string; moves: string[] }[]
 }
 
@@ -64,6 +66,7 @@ interface Opened {
   }
   training: {
     setup: string
+    running?: string | null
     sessions: number
     done: number
     checked: 'waiting' | 'checked' | null
@@ -393,7 +396,7 @@ function ThreadView({
             </div>
             <p style={{ ...BODY, marginTop: 'var(--space-3)' }} data-thread-training>
               {opened.training
-                ? `Training plan: ${opened.training.setup}. ${opened.training.done} of ${opened.training.sessions} sessions done this week.${
+                ? `Training plan: ${opened.training.setup}. ${opened.training.running ? `${opened.training.running}. ` : ''}${opened.training.done} of ${opened.training.sessions} sessions done this week.${
                     opened.training.checked === 'waiting' ? ' Waiting for your check.' : opened.training.checked === 'checked' ? ' Checked.' : ''
                   }`
                 : 'No training plan built yet.'}
@@ -801,6 +804,11 @@ function PlansToCheck({ samples = false, onChecked }: { samples?: boolean; onChe
                 </div>
               </div>
               <p style={BODY}>{p.setup}</p>
+              {p.running && (
+                <p style={BODY} data-plan-running>
+                  {p.running}
+                </p>
+              )}
               <Disclosure summary={`See the week (${p.sessions.length} sessions)`}>
                 <ol
                   className="flex flex-col"

@@ -16,7 +16,7 @@ import type { MemberSubscription } from '@/lib/recharge/types'
 import type { StackBlueprint, StackSlotEntry } from '@/lib/stack-blueprint/types'
 import { MOCK_BLUEPRINT } from '@/lib/stack-blueprint/mock-blueprint'
 import type { GuideSeed } from '@/lib/guide/build'
-import type { TrainingPlan, TrainingPrefs } from '@/lib/training/types'
+import type { RunEntry, RunPlan, TrainingPlan, TrainingPrefs, Weekday } from '@/lib/training/types'
 import type { FeedbackReason, PlanChangeDraft } from '@/lib/trainer/feedback'
 import { sampleEmailFor } from './domain'
 import { registerSampleMember, sampleMembers, setSampleOrders, setSampleSubscription, SAMPLE_ORDER_PREFIX } from './registry'
@@ -345,6 +345,36 @@ export async function buildSampleMember(scenario: SampleScenario, now = new Date
       plan = applyProgrammeWeek({ ...plan, weekOf: monday })
       plan = { ...plan, goal: first ? newGoal({ ...plan, log: {} }, { kind: 'lift', exerciseId: first, targetKg: 30 }, new Date(`${weeksAgo(3, 0)}T12:00:00Z`)) : null }
       if (plan.goal) plan = { ...plan, goal: { ...plan.goal, startKg: 12 } }
+      await saveTraining({ ...(await getTraining(user.id)), plan })
+      break
+    }
+    case 'plan-running': {
+      // Week 6 of 14 to a half marathon in 1:55, five weeks of runs behind it.
+      await oneOff(30)
+      let plan = await sampleTraining(user, now, { check: 'checked', doneUpTo: 7 })
+      const [{ mondayOf }, { withRuns }, { addDays, gymDays, runMinutes, runsForWeek, runWeeks }, { saveTraining, getTraining }] = await Promise.all([
+        import('@/lib/training/generate'),
+        import('@/lib/training/edit'),
+        import('@/lib/training/run'),
+        import('@/lib/training/store'),
+      ])
+      const monday = mondayOf(now)
+      const today = ((now.getUTCDay() + 6) % 7) as Weekday
+      const run: RunPlan = { distance: 'half', targetSec: 115 * 60, raceOn: addDays(monday, 8 * 7 + 6), base: '10k', recent: { distance: '10k', sec: 52 * 60 }, days: [1, 3, 6], longDay: 6, startedOn: addDays(monday, -5 * 7), weeks: 14, setOn: addDays(monday, -5 * 7), done: null }
+      // One missed, in week 3; the rest as planned, a little either side of it.
+      const runLog: RunEntry[] = runWeeks(run)
+        .filter((w) => w.weekOf < monday)
+        .flatMap((w) => runsForWeek({ run, prefs: plan.prefs, gym: gymDays(plan.sessions) }, w.weekOf).map((r) => ({ ...r, w })))
+        .filter((r) => !(r.w.n === 3 && r.day === 1))
+        .map((r) => ({ on: addDays(r.w.weekOf, r.day), km: r.workout.km, sec: Math.round(runMinutes(r.workout, run) * 60 * 0.98), kind: r.workout.kind, session: `r-${r.day}` }))
+        .reverse()
+      const prefs = { ...plan.prefs, activities: plan.prefs.activities.filter((a) => a.kind !== 'run' && a.kind !== 'jog') }
+      plan = withRuns({ ...plan, prefs, weekOf: monday, run, runLog })
+      plan = {
+        ...plan,
+        sessions: plan.sessions.map((s) => (s.type === 'activity' && s.run && s.day < today ? { ...s, done: true } : s)),
+        runLog: [...plan.sessions.flatMap((s) => (s.type === 'activity' && s.run && s.day < today ? [{ on: addDays(monday, s.day), km: s.run.km, sec: null, kind: s.run.kind, session: s.id }] : [])).reverse(), ...runLog],
+      }
       await saveTraining({ ...(await getTraining(user.id)), plan })
       break
     }

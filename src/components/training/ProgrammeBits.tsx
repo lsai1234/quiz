@@ -24,8 +24,8 @@ const setLine = (e: { weightKg: number | null; reps: number | null }) => [kg(e.w
 const KIND_TONE: Record<WeekKind, string> = {
   foundation: 'var(--surface-3)',
   build: 'var(--accent)',
-  lighter: 'var(--attention)',
-  test: 'var(--positive)',
+  lighter: 'var(--tone-attention)',
+  test: 'var(--tone-positive)',
 }
 
 /* ── Programme ─────────────────────────────────────────────────────────────── */
@@ -80,7 +80,7 @@ export function ProgrammeCard({ plan, trainer, act, busy }: { plan: TrainingPlan
                 {rows.map((r) => (
                   <li key={r.exerciseId} className="flex items-center" style={{ gap: 'var(--space-2)', ...body }}>
                     {r.up && (
-                      <span style={{ color: 'var(--positive)', display: 'inline-flex' }}>
+                      <span style={{ color: 'var(--tone-positive)', display: 'inline-flex' }}>
                         <Icon name="trending-up" size={14} />
                       </span>
                     )}
@@ -197,7 +197,7 @@ export function GoalCard({ plan, act, busy }: { plan: TrainingPlan; act: Act; bu
                     <span
                       aria-hidden
                       className="inline-flex items-center justify-center"
-                      style={{ width: 'var(--space-5)', height: 'var(--space-5)', borderRadius: 'var(--radius-pill)', background: m.done ? 'var(--positive)' : 'var(--surface-3)', color: 'var(--surface-0)' }}
+                      style={{ width: 'var(--space-5)', height: 'var(--space-5)', borderRadius: 'var(--radius-pill)', background: m.done ? 'var(--tone-positive)' : 'var(--surface-3)', color: 'var(--surface-0)' }}
                     >
                       {m.done && <Icon name="check" size={12} />}
                     </span>
@@ -233,7 +233,8 @@ export function GoalCard({ plan, act, busy }: { plan: TrainingPlan; act: Act; bu
             <p style={body}>{P.goalLine}</p>
           </div>
           <Select label={P.goalTitle} hideLabel value={kind} onChange={(e) => setKind(e.target.value as GoalKind)} data-goal-kind>
-            {GOAL_KINDS.filter((k) => k !== 'lift' || lifts.length > 0).map((k) => (
+            {/* Running has a goal of its own now (`Running.tsx`): the old 5 km one stays only for someone who has it. */}
+            {GOAL_KINDS.filter((k) => (k !== 'lift' || lifts.length > 0) && (k !== 'run-5k' || g?.kind === 'run-5k')).map((k) => (
               <option key={k} value={k}>
                 {P.goalKinds[k]}
               </option>

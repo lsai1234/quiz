@@ -5,6 +5,8 @@ import { getLiveOfferSettings } from '@/lib/offer/store'
 import { getUserById } from '@/lib/db/users'
 import { ACTIVITIES, exerciseById } from '@/lib/training/library'
 import { markPlanChecked, plansToCheck } from '@/lib/training/store'
+import { isRun } from '@/lib/training/run'
+import { runLine, runSetupLine } from '@/lib/training/run-view'
 import { sessionTitle, setupLine } from '@/lib/training/view'
 import { TRAINER_COPY } from '@/lib/trainer/copy'
 import { sendPlanNoteEmail } from '@/lib/trainer/emails'
@@ -34,10 +36,11 @@ export async function GET(req: Request) {
         since: p.check!.since,
         source: p.source,
         setup: setupLine(p.prefs),
+        running: p.run ? runSetupLine(p, p.run) : null,
         sessions: p.sessions.map((s) => ({
           day: s.day,
           title: sessionTitle(s),
-          moves: s.type === 'strength' ? s.exercises.map((e) => exerciseById(e.id)?.name ?? e.id) : [`${ACTIVITIES[s.activity]?.name ?? s.activity}, ${s.minutes} min`],
+          moves: s.type === 'strength' ? s.exercises.map((e) => exerciseById(e.id)?.name ?? e.id) : isRun(s) ? [runLine(s.run)] : [`${ACTIVITIES[s.activity]?.name ?? s.activity}, ${s.minutes} min`],
         })),
       }
     }),

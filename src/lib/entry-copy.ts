@@ -13,8 +13,8 @@
 export const QUICK_QUIZ = {
   name: 'Quick quiz',
   length: 'About 1 minute',
-  promise: 'Pick your goal. Get your stack in about a minute.',
-  forWho: 'For people who know their goal',
+  promise: 'Pick your goals. Get your stack in about a minute.',
+  forWho: 'For people who know their goals',
 } as const
 
 export const AMP_CONSULT = {
@@ -40,7 +40,11 @@ export function withLength(entry: { name: string; length: string }): string {
 
 export const CHOOSER = {
   heading: 'How do you want to build your stack?',
-  knowGoal: 'I know my goal',
+  knowGoal: 'I know my goals',
+  /** Under the promise: as many as they like, and the first one tapped leads (`primaryGoal`). */
+  pickHint: 'Pick as many as you like. Your first pick leads.',
+  pickOne: 'Pick at least one goal',
+  start: (n: number) => (n === 1 ? 'Continue with 1 goal' : `Continue with ${n} goals`),
   workItOut: 'Help me work it out',
   shopLead: 'I know what I want',
   shop: 'Shop',

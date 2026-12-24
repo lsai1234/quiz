@@ -17,6 +17,8 @@ import {
   setDone,
   setFelt,
   setLighter,
+  setRun,
+  setRunResult,
   setSets,
   setWeekMode,
   swapExercise,
@@ -26,9 +28,12 @@ import { buildWeek, mondayOf, rebuildActivities, sortSessions, weekdayOf } from 
 import { startProgramme } from '@/lib/training/programme'
 import { newGoal, tickMilestone, withGoalDone } from '@/lib/training/goals'
 import { missedSessions, nextFreeDay, rehome } from '@/lib/training/missed'
+import { normaliseRun, runningThisWeek, runProblem, runStatus } from '@/lib/training/run'
+import { RUN_COPY } from '@/lib/training/run-copy'
+import { goalText } from '@/lib/training/run-view'
 import { normalisePrefs, prefillPrefs } from '@/lib/training/prefs'
 import type { TrainingState } from '@/lib/training/state'
-import { getTraining, saveTraining, type TrainingRecord } from '@/lib/training/store'
+import { getTraining, keepLogs, saveTraining, withKeptLogs, type TrainingRecord } from '@/lib/training/store'
 import { getTutorials } from '@/lib/training/tutorials'
 import { isExerciseId } from '@/lib/training/library'
 import { normaliseLog, withLog } from '@/lib/training/progress'
@@ -103,22 +108,28 @@ export async function POST(req: Request) {
   }
 
   if (body.action === 'reset') {
-    record = { ...record, plan: null }
+    // The plan goes; what they lifted and ran is kept for the next one.
+    record = keepLogs(record)
     await saveTraining(record)
     return NextResponse.json(await stateFor(user, record, now))
   }
 
   if (body.action === 'build') {
     if (!record.readiness) return bad('Readiness check first', 409)
-    const prefs = normalisePrefs(body.prefs)
+    const prefs = normalisePrefs(body.prefs, body.run != null)
     if (!prefs) return bad('That setup can’t make a plan')
+    // A running goal set with it: checked the same way as one set later.
+    const running = body.run == null ? null : normaliseRun(body.run)
+    if (body.run != null && (!running || runProblem(running, now.toISOString().slice(0, 10)))) return bad('That running goal can’t be planned')
     const seed = record.plan ? record.plan.seed + 1 : 0
     // The rule-based builder, instantly: AI never writes to a member's plan
     // unreviewed. It only drafts changes for the trainer to approve.
     const sessions = buildWeek(prefs, seed)
     const before = record.plan
-    const built = logChange(newPlan(user.id, prefs, now, seed, sessions, 'rules'), { by: 'you', text: CHANGES_COPY.built }, now)
-    record = { ...record, plan: await queueCheck(built, now) }
+    const fresh = withKeptLogs(newPlan(user.id, prefs, now, seed, sessions, 'rules'), record)
+    let built = logChange(fresh, { by: 'you', text: CHANGES_COPY.built }, now)
+    if (running) built = logChange(setRun(built, running, now), { by: 'you', text: RUN_COPY.changedSet(goalText(running)) }, now)
+    record = { ...record, plan: await queueCheck(built, now), kept: null }
     await saveTraining(record)
     await tellTrainer(user.id, before, record.plan)
     return NextResponse.json(await stateFor(user, record, now))
@@ -133,7 +144,7 @@ export async function POST(req: Request) {
       const patchRaw = body.patch && typeof body.patch === 'object' ? (body.patch as Record<string, unknown>) : null
       if (!patchRaw) return bad('Nothing to change')
       // Check the whole setup as it would be after the change.
-      const merged = normalisePrefs({ ...current.prefs, ...patchRaw, activities: current.prefs.activities })
+      const merged = normalisePrefs({ ...current.prefs, ...patchRaw, activities: current.prefs.activities }, runningThisWeek(current))
       if (!merged) return bad('That setup can’t make a plan')
       const patch: PrefsPatch = {}
       for (const k of ['days', 'minutes', 'focus', 'split', 'equipment', 'experience', 'avoid', 'trainAt'] as const) {
@@ -149,6 +160,7 @@ export async function POST(req: Request) {
       const checked = normalisePrefs({ ...current.prefs, activities: [...current.prefs.activities, { day, kind, minutes: body.minutes }] })
       const added = checked?.activities.find((a) => a.day === day && a.kind === kind)
       if (!added) return bad('That activity can’t be added')
+      if ((kind === 'run' || kind === 'jog') && runningThisWeek(current)) return bad('Runs come from the running plan')
       plan = addActivity(current, added, now)
       break
     }
@@ -271,6 +283,26 @@ export async function POST(req: Request) {
       plan = tickMilestone(current, id, now)
       break
     }
+    /* ── Running ── */
+    case 'run': {
+      if (body.run === null) {
+        plan = setRun(current, null, now)
+        break
+      }
+      const running = normaliseRun(body.run)
+      if (!running || runProblem(running, now.toISOString().slice(0, 10), current.run)) return bad('That running goal can’t be planned')
+      plan = setRun(current, running, now)
+      break
+    }
+    case 'run-done': {
+      const id = text(body.sessionId)
+      const km = typeof body.km === 'number' && Number.isFinite(body.km) && body.km > 0 && body.km <= 100 ? Math.round(body.km * 100) / 100 : null
+      const sec = typeof body.sec === 'number' && Number.isFinite(body.sec) && body.sec >= 60 && body.sec < 86_400 ? Math.round(body.sec) : null
+      if (!id || km === null) return bad('How far did you go?')
+      plan = setRunResult(current, id, km, sec, now)
+      if (plan === current) return bad('Which run?')
+      break
+    }
     case 'missed': {
       const id = text(body.sessionId)
       const to = body.to === null ? null : weekday(body.to)
@@ -297,7 +329,8 @@ export async function POST(req: Request) {
   const said = plan ? changeText(String(body.action), body, current, plan) : null
   if (plan && said) plan = logChange(plan, { by: 'you', text: said }, now)
   // A new setup, a rebuilt week or a new programme goes back to the trainer; small changes don't.
-  if (plan && RECHECK.has(String(body.action))) plan = await queueCheck(plan, now)
+  // (Taking the running plan out leaves nothing new to look at.)
+  if (plan && RECHECK.has(String(body.action)) && !(body.action === 'run' && body.run === null)) plan = await queueCheck(plan, now)
   const before = record.plan
   record = { ...record, plan }
   await saveTraining(record)
@@ -305,8 +338,8 @@ export async function POST(req: Request) {
   return NextResponse.json(await stateFor(user, record, now))
 }
 
-const RECHECK = new Set(['prefs', 'rebuild-week', 'rebuild-day', 'programme'])
-const GOAL_MOVES = new Set(['log', 'done', 'sets'])
+const RECHECK = new Set(['prefs', 'rebuild-week', 'rebuild-day', 'programme', 'run'])
+const GOAL_MOVES = new Set(['log', 'done', 'sets', 'run-done'])
 
 /** Programmes and goals are on (Settings → Training plan). */
 async function phase3(): Promise<boolean> {
@@ -372,6 +405,9 @@ function changeText(action: string, body: Record<string, unknown>, before: Train
       return c.programme(Number(body.weeks))
     case 'programme-stop':
       return c.programmeStop
+    case 'run':
+      if (!after.run) return before.run && !runStatus(before, before.run).finished ? RUN_COPY.changedStop : null
+      return before.run && before.run.distance === after.run.distance ? RUN_COPY.changedEdit(goalText(after.run)) : RUN_COPY.changedSet(goalText(after.run))
     default:
       return null
   }

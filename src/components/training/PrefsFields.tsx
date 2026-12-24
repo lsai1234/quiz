@@ -101,13 +101,18 @@ export function ActivitiesField({
   onAdd,
   onRemove,
   busy = false,
+  running = false,
 }: {
   activities: ActivityChoice[]
   onAdd: (a: ActivityChoice) => void
   onRemove: (a: ActivityChoice) => void
   busy?: boolean
+  /** Their runs come from a running goal: runs and jogs aren't added here as well. */
+  running?: boolean
 }) {
-  const [kind, setKind] = useState<ActivityKind>('walk')
+  const kinds = running ? ACTIVITY_KINDS.filter((k) => k !== 'run' && k !== 'jog') : ACTIVITY_KINDS
+  const [picked, setKind] = useState<ActivityKind>('walk')
+  const kind = kinds.includes(picked) ? picked : 'walk'
   const [day, setDay] = useState<Weekday>(5)
   const [minutes, setMinutes] = useState<number>(ACTIVITIES.walk.minutes)
   const taken = activities.some((a) => a.day === day && a.kind === kind)
@@ -136,7 +141,7 @@ export function ActivitiesField({
             setMinutes(ACTIVITIES[k].minutes)
           }}
         >
-          {ACTIVITY_KINDS.map((k) => (
+          {kinds.map((k) => (
             <option key={k} value={k}>
               {ACTIVITY_LABEL[k]}
             </option>

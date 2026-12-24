@@ -15,6 +15,8 @@ import type { PublicTrainer } from '@/lib/trainer/types'
 import { COACHING_COPY as W } from '@/lib/training/coaching-copy'
 import { ChangedBy } from './CoachingBits'
 import { ConfirmChange } from './ConfirmChange'
+import { RunBody } from './Running'
+import { isRun, RUNS_PER_WEEK } from '@/lib/training/run'
 import { TellTrainer } from './TellTrainer'
 import type { FeedbackTarget } from '@/lib/trainer/feedback'
 import { impactOf } from '@/lib/training/changes'
@@ -111,10 +113,15 @@ export function SessionSheet({
             {programmes && <CooldownBlock session={session} prefs={prefs} onOpen={(id) => setDetail({ id, main: false })} />}
             {coaching && !session.done && <LighterChoice session={session} act={act} busy={busy} />}
           </>
+        ) : isRun(session) ? (
+          <RunBody session={session} plan={plan} prefs={prefs} act={act} busy={busy} coaching={coaching} />
         ) : (
           <ActivityBody session={session} prefs={prefs} tutorial={tutorials[session.activity] ?? null} video={videos[session.activity] ?? null} />
         )}
-        {!detail && <SessionActions session={session} act={act} busy={busy} onRemoved={onClose} />}
+        {/* Race day stays where it is, and a run that's done stays done. */}
+        {!detail && !(isRun(session) && (session.run.kind === 'race' || session.done)) && (
+          <SessionActions session={session} act={act} busy={busy} onRemoved={onClose} canRemove={!isRun(session) || !plan.run || plan.run.days.length > RUNS_PER_WEEK[plan.run.base].min} />
+        )}
       </ModalBody>
       {!detail && (
         <ModalFooter>
@@ -390,7 +397,7 @@ function ActivityBody({ session, prefs, tutorial, video = null }: { session: Act
   )
 }
 
-function SessionActions({ session, act, busy, onRemoved }: { session: Session; act: Act; busy: string | null; onRemoved: () => void }) {
+function SessionActions({ session, act, busy, onRemoved, canRemove = true }: { session: Session; act: Act; busy: string | null; onRemoved: () => void; canRemove?: boolean }) {
   const [confirming, setConfirming] = useState(false)
   // New exercises for this session: what goes, if anyone chose it.
   const impact = impactOf({ sessions: [session] }, null)
@@ -424,18 +431,20 @@ function SessionActions({ session, act, busy, onRemoved }: { session: Session; a
             {busy === `rebuild-day:${session.id}` ? C.rebuildingDay : C.rebuildDay}
           </Button>
         )}
-        <Button
-          variant="ghost"
-          size="sm"
-          icon="trash"
-          disabled={busy !== null}
-          onClick={async () => {
-            if (await act({ action: 'remove', sessionId: session.id })) onRemoved()
-          }}
-          data-remove-session
-        >
-          {C.removeSession}
-        </Button>
+        {canRemove && (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon="trash"
+            disabled={busy !== null}
+            onClick={async () => {
+              if (await act({ action: 'remove', sessionId: session.id })) onRemoved()
+            }}
+            data-remove-session
+          >
+            {C.removeSession}
+          </Button>
+        )}
       </div>
       {confirming && (
         <ConfirmChange impact={{ ...impact, rebuilds: false }} title={CHANGES_COPY.newDay(sessionTitle(session).toLowerCase())} text="" busy={busy === `rebuild-day:${session.id}`} onCancel={() => setConfirming(false)} onConfirm={rebuild} />

@@ -53,11 +53,43 @@ test.describe('ad landing', () => {
     await page.goto('/quiz?utm_source=meta')
     await expect(page.getByRole('heading', { name: 'How do you want to build your stack?' })).toBeVisible()
     await expect(page.getByText('Quick quiz · about 1 minute')).toBeVisible()
-    await expect(page.locator('[data-goal-chip-link]')).toHaveCount(15)
+    await expect(page.locator('[data-goal-pick]')).toHaveCount(15)
     await expect(page.locator('[data-chooser-shop]')).toHaveAttribute('href', '/shop')
-    await page.locator('[data-goal-chip-link="sleep"]').click()
-    await expect(page).toHaveURL(/goal=sleep/)
-    await expect(page.getByRole('heading', { name: /A stack for your .*sleep.* goal/i })).toBeVisible()
+  })
+
+  test('the chooser takes several goals into the quiz', async ({ page }) => {
+    await page.goto('/quiz')
+    const start = page.locator('[data-chooser-start]')
+    await expect(start).toBeDisabled()
+    // Server-rendered: press until React has the handler.
+    const muscle = page.locator('[data-goal-pick="muscle"]')
+    await expect
+      .poll(async () => {
+        if ((await muscle.getAttribute('aria-pressed')) === 'true') return true
+        await muscle.click()
+        return (await muscle.getAttribute('aria-pressed')) === 'true'
+      }, { timeout: 30_000 })
+      .toBe(true)
+    await page.locator('[data-goal-pick="energy"]').click()
+    await page.locator('[data-goal-pick="focus"]').click()
+    await expect(start).toHaveText('Continue with 3 goals')
+    await start.click()
+    const chips = page.locator('[data-goal-chip]')
+    await expect(chips).toContainText('Build muscle')
+    await expect(chips).toContainText('More energy')
+    await expect(chips).toContainText('Focus')
+    // Focus has a follow-up of its own, so that comes first; then the rest of the quiz.
+    await expect(page.getByRole('heading', { name: 'A bit more about your goals' })).toBeVisible()
+    await chips.getByRole('button', { name: 'Add another goal' }).click()
+    await expect(page.getByRole('button', { name: 'Continue with 3 goals' })).toBeVisible()
+  })
+
+  test('adding training goals to an everyday one keeps it', async ({ page }) => {
+    await page.goto('/quiz?goal=immune&start=quiz')
+    await page.getByRole('button', { name: 'Add another goal' }).click()
+    await page.getByRole('button', { name: 'Add training goals too' }).click()
+    await page.getByRole('button', { name: 'Build muscle' }).click()
+    await expect(page.getByRole('button', { name: 'Continue with 2 goals' })).toBeVisible()
   })
 
   test('an unknown goal falls back to the chooser', async ({ page }) => {

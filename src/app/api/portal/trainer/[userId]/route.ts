@@ -5,6 +5,7 @@ import { getLiveOfferSettings } from '@/lib/offer/store'
 import { hubAccess } from '@/lib/hub/access'
 import { getUserById } from '@/lib/db/users'
 import { getTraining } from '@/lib/training/store'
+import { runSetupLine } from '@/lib/training/run-view'
 import { setupLine } from '@/lib/training/view'
 import { rollWeek } from '@/lib/training/edit'
 import { coachingOn } from '@/lib/offer/settings'
@@ -55,6 +56,7 @@ export async function GET(_req: Request, { params }: Params) {
     training: plan
       ? {
           setup: setupLine(plan.prefs),
+          running: plan.run ? runSetupLine(plan, plan.run) : null,
           sessions: plan.sessions.length,
           done: plan.sessions.filter((s) => s.done).length,
           checked: plan.check?.state ?? null,

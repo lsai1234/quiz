@@ -13,7 +13,8 @@ import dynamic from 'next/dynamic'
 import { hasActiveConsultSession } from '@/lib/consult/persist'
 import { CHANGE_ANSWERS_HASH, clearResultsOpen, resultsOpenFor } from '@/lib/consult/results-tab'
 import { HUB_PLAN_COPY } from '@/lib/hub-plan/copy'
-import { START_GOAL_PARAM, START_PARAM, setGoalChip, setPendingStartGoal, wantsConsult } from '@/lib/quiz-start-goal'
+import { noteEntry } from '@/lib/analytics/events'
+import { START_GOAL_PARAM, START_PARAM, setGoalChips, setPendingStartGoals, trackForGoals, wantsConsult } from '@/lib/quiz-start-goal'
 import { goalSetupFor, type GoalTrack } from '@/lib/goals/setup'
 import type { GoalLandingData } from '@/lib/goals/landing'
 import { pickWellbeingQuestions } from '@/lib/quiz-followups'
@@ -57,21 +58,22 @@ function dropParam(name: string) {
 }
 
 /**
- * Start the quick quiz with a goal already chosen: from a goal's screen, or a
- * goal tapped on the shop's quiz banner. "What's the main goal?" is skipped
- * (unless the goal has follow-ups, which that step then asks alone), the track
- * is the goal's, and the first question shows the goal as a ticked chip.
+ * Start the quick quiz with goals already chosen: the ones picked on the
+ * chooser, or the one from a goal's screen or the shop's quiz banner. "What's
+ * the main goal?" is skipped (unless a goal has follow-ups, which that step
+ * then asks alone), and the first question shows the goals as ticked chips.
  */
-function startQuizFromGoal(goal: Goal, track: GoalTrack) {
+function startQuizFromGoals(goals: Goal[], track: GoalTrack) {
   const q = useQuizStore.getState()
   q.reset()
   clearResultsOpen()
   q.setConsultExclusions(null)
   q.setAnswer('track', track)
-  q.setGoals([goal])
-  setPendingStartGoal(goal)
-  setGoalChip(goal)
-  q.setStep(pickWellbeingQuestions([goal]).length > 0 ? 0 : 1)
+  q.setGoals(goals)
+  setPendingStartGoals(goals)
+  setGoalChips(goals)
+  noteEntry({ goal: goalSetupFor(goals[0])?.slug })
+  q.setStep(pickWellbeingQuestions(goals).length > 0 ? 0 : 1)
   dropParam(START_GOAL_PARAM)
   dropParam(START_PARAM)
 }
@@ -192,7 +194,7 @@ export function ScrollExperience({ landing, consultEntry }: Props = {}) {
     const linked = new URLSearchParams(window.location.search)
     const linkedGoal = goalSetupFor(linked.get(START_GOAL_PARAM))
     if (linkedGoal && linked.get(START_PARAM) === 'quiz') {
-      startQuizFromGoal(linkedGoal.goal, linkedGoal.track)
+      startQuizFromGoals([linkedGoal.goal], linkedGoal.track)
       setResumeDismissed(true)
       setAct(2)
       setAnimKey((k) => k + 1)
@@ -389,7 +391,7 @@ export function ScrollExperience({ landing, consultEntry }: Props = {}) {
           <GoalLanding
             data={landing}
             onStart={(track) => {
-              startQuizFromGoal(landing.goal, track)
+              startQuizFromGoals([landing.goal], track)
               setResumeDismissed(true)
               setConsult(false)
               goTo(2)
@@ -398,11 +400,9 @@ export function ScrollExperience({ landing, consultEntry }: Props = {}) {
         )}
         {act === 1 && (
           <Act1Hero
-            onEnterQuiz={() => {
-              // A quiz stack carries no consult exclusions from an earlier run,
-              // and a reload must not bring that run's results back.
-              useQuizStore.getState().setConsultExclusions(null)
-              clearResultsOpen()
+            onStart={(goals) => {
+              startQuizFromGoals(goals, trackForGoals(goals))
+              setResumeDismissed(true)
               setConsult(false)
               goTo(2)
             }}

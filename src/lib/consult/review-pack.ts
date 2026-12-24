@@ -33,7 +33,7 @@ import { tipRows } from '@/lib/tips/review-rows'
 import { draftCopyRows, feedbackCopyRows, trainerCopyRows, videoCopyRows } from '@/lib/trainer/review-rows'
 import { hubPlanCopyRows } from '@/lib/hub-plan/review-rows'
 import { welcomeCopyRows } from '@/lib/hub/welcome-rows'
-import { coachingCopyRows, programmeCopyRows, trainingEmailCopyRows } from '@/lib/training/coaching-review-rows'
+import { coachingCopyRows, programmeCopyRows, runCopyRows, trainingEmailCopyRows } from '@/lib/training/coaching-review-rows'
 import { guideCopyRows } from '@/lib/guide/review-rows'
 import { checkInCopyRows } from '@/lib/checkin/review-rows'
 import { trainingCopyRows, trainingLibraryRows } from '@/lib/training/review-rows'
@@ -318,6 +318,7 @@ export function reviewPackRows(input: { engineSource: string; rosterCsv: string 
     ...coachingCopyRows(),
     ...trainingEmailCopyRows(),
     ...programmeCopyRows(),
+    ...runCopyRows(),
     ...freeGiftTermRows(DEFAULT_BONUS),
     ...guaranteeTermRows(),
     ...memberHubTermRows(),

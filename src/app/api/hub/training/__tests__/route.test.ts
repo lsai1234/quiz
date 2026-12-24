@@ -267,3 +267,102 @@ describe('programmes and goals (Phase 3)', () => {
     expect(s.plan!.programme).toBeNull()
   })
 })
+
+describe('a running goal', () => {
+  const prefs = { days: [0, 2, 4], minutes: 45, focus: 'muscle', split: 'auto', equipment: 'gym', experience: 'some', avoid: [], activities: [], trainAt: 1080 }
+  const inWeeks = (n: number) => new Date(Date.now() + n * 7 * 86_400_000).toISOString().slice(0, 10)
+  const half = () => ({ distance: 'half', targetSec: 6900, raceOn: inWeeks(20), base: '10k', recent: { distance: '10k', sec: 3120 }, days: [1, 3, 6], longDay: 6 })
+  afterEach(async () => {
+    await saveServiceSettings({ training: false })
+  })
+
+  it('is set with the first plan or after it, planned around the gym, and stopped', async () => {
+    await saveServiceSettings({ training: true })
+    await member(`run-${Date.now()}@example.com`, true)
+    await post({ action: 'ready' })
+    // Too soon, or not a goal at all: nothing is built.
+    expect((await post({ action: 'build', prefs, run: { ...half(), raceOn: inWeeks(2) } })).status).toBe(400)
+    expect((await post({ action: 'build', prefs, run: { distance: 'ultra' } })).status).toBe(400)
+    let s = await json(await post({ action: 'build', prefs, run: half() }))
+    expect(s.plan!.run).toMatchObject({ distance: 'half', targetSec: 6900, days: [1, 3, 6] })
+    expect(s.plan!.sessions.filter((x) => x.type === 'strength').map((x) => x.day)).toEqual([0, 2, 4])
+    expect(s.plan!.changes![0].text).toBe('Set a running goal: Half marathon in 1:55:00')
+
+    // New days carry on; runs and jogs of their own aren't added on top.
+    const started = s.plan!.run!.startedOn
+    s = await json(await post({ action: 'run', run: { ...half(), days: [1, 6] } }))
+    expect(s.plan!.run).toMatchObject({ days: [1, 6], startedOn: started })
+    expect(s.plan!.changes![0].text).toBe('Changed your running goal: Half marathon in 1:55:00')
+    if (s.plan!.weekOf >= started) expect((await post({ action: 'add-activity', day: 5, kind: 'jog', minutes: 30 })).status).toBe(400)
+    expect((await post({ action: 'run', run: { ...half(), days: [] } })).status).toBe(400)
+
+    s = await json(await post({ action: 'run', run: null }))
+    expect(s.plan!.run).toBeNull()
+    expect(s.plan!.sessions.some((x) => x.type === 'activity' && x.run)).toBe(false)
+    expect(s.plan!.changes![0].text).toBe('Stopped the running plan')
+  })
+
+  it('is a plan on its own for someone who only runs', async () => {
+    await saveServiceSettings({ training: true })
+    await member(`runonly-${Date.now()}@example.com`, true)
+    await post({ action: 'ready' })
+    expect((await post({ action: 'build', prefs: { ...prefs, days: [] } })).status).toBe(400)
+    const s = await json(await post({ action: 'build', prefs: { ...prefs, days: [] }, run: half() }))
+    expect(s.plan!.sessions.filter((x) => x.type === 'strength')).toEqual([])
+    expect(s.plan!.run).toMatchObject({ distance: 'half' })
+  })
+
+  it('logs a run as it was, and keeps it through starting again', async () => {
+    await saveServiceSettings({ training: true })
+    const user = await member(`runlog-${Date.now()}@example.com`, true)
+    await post({ action: 'ready' })
+    // Every day of the week, so there's a run to log whenever the test runs.
+    let s = await json(await post({ action: 'build', prefs, run: { ...half(), days: [0, 1, 2, 3, 5, 6] } }))
+    const { saveTraining } = await import('@/lib/training/store')
+    const { withRuns } = await import('@/lib/training/edit')
+    const { mondayOn } = await import('@/lib/training/run')
+    const record = await getTraining(user.id)
+    const monday = mondayOn(new Date().toISOString().slice(0, 10))
+    await saveTraining({ ...record, plan: withRuns({ ...record.plan!, run: { ...record.plan!.run!, startedOn: monday, setOn: undefined } }) })
+    s = await json(await GET())
+    const run = s.plan!.sessions.find((x) => x.type === 'activity' && x.run)!
+    expect((await post({ action: 'run-done', sessionId: run.id, km: 0, sec: null })).status).toBe(400)
+    expect((await post({ action: 'run-done', sessionId: 'nope', km: 5, sec: null })).status).toBe(400)
+    s = await json(await post({ action: 'run-done', sessionId: run.id, km: 6.2, sec: 2100 }))
+    expect(s.plan!.sessions.find((x) => x.id === run.id)!.done).toBe(true)
+    expect(s.plan!.runLog).toEqual([expect.objectContaining({ km: 6.2, sec: 2100, session: run.id })])
+
+    // The lifts they logged, and the runs, are there in the next plan.
+    const lift = s.plan!.sessions.flatMap((x) => (x.type === 'strength' ? x.exercises : []))[0].id
+    await post({ action: 'log', exerciseId: lift, weightKg: 20, reps: 8 })
+    s = await json(await post({ action: 'reset' }))
+    expect(s.plan).toBeNull()
+    s = await json(await post({ action: 'build', prefs }))
+    expect(s.plan!.runLog).toEqual([expect.objectContaining({ km: 6.2 })])
+    expect(s.plan!.log![lift]).toEqual([expect.objectContaining({ weightKg: 20, reps: 8 })])
+    expect(s.plan!.run ?? null).toBeNull()
+    expect((await getTraining(user.id)).kept ?? null).toBeNull()
+  })
+
+  it('goes back to the trainer for a check, with the goal and each run in words; taking it out doesn’t', async () => {
+    const { saveTrainerProfile } = await import('@/lib/offer/store')
+    const { GET: list, POST: check } = await import('@/app/api/portal/trainer/plans/route')
+    await saveTrainerProfile({ name: 'Sam', checksPlans: true })
+    await saveServiceSettings({ training: true, trainer: true })
+    const user = await member(`runcheck-${Date.now()}@example.com`, true)
+    await post({ action: 'ready' })
+    await post({ action: 'build', prefs })
+    const tick = () => check(new Request('http://x', { method: 'POST', body: JSON.stringify({ userId: user.id }) }))
+    await tick()
+    expect((await json(await GET())).plan!.check!.state).toBe('checked')
+
+    expect((await json(await post({ action: 'run', run: half() }))).plan!.check!.state).toBe('waiting')
+    const rows = (await (await list(new Request('http://x/api/portal/trainer/plans'))).json()) as { plans: { userId: string; running: string | null }[] }
+    expect(rows.plans.find((p) => p.userId === user.id)!.running).toMatch(/^Running: Half marathon in 1:55:00 · race on .* · runs 10 km now · recent 10K 52:00 · 3 runs a week \(Tue, Thu, Sun\)/)
+
+    await tick()
+    expect((await json(await post({ action: 'run', run: null }))).plan!.check!.state).toBe('checked')
+    await saveTrainerProfile({ checksPlans: false })
+    await saveServiceSettings({ trainer: false })
+  })
+})

@@ -201,9 +201,89 @@ export interface ActivitySession {
   done: boolean
   movedFrom?: Weekday | null
   skipped?: boolean
+  /** A run from their running plan (`./run`): what kind, how far, and how to run it. */
+  run?: RunWorkout
+  /** "Not feeling it today", on a run: the easier version is on; the run as it was. */
+  easier?: RunWorkout | null
 }
 
 export type Session = StrengthSession | ActivitySession
+
+/* ── Running (`./run`) ──────────────────────────────────────────────────── */
+
+export type RunDistance = '5k' | '10k' | 'half' | 'marathon'
+export const RUN_DISTANCES: RunDistance[] = ['5k', '10k', 'half', 'marathon']
+
+/** The furthest they can run now without stopping. */
+export type RunBase = 'none' | '3k' | '5k' | '10k' | '15k'
+export const RUN_BASES: RunBase[] = ['none', '3k', '5k', '10k', '15k']
+
+export type RunKind = 'easy' | 'long' | 'steady' | 'tempo' | 'intervals' | 'hills' | 'goal-pace' | 'run-walk' | 'race'
+
+/** How hard a piece of a run is. Walking and hills have no pace of their own. */
+export type RunEffort = 'walk' | 'easy' | 'steady' | 'tempo' | 'fast' | 'goal' | 'hill'
+
+/** One piece of a run: a distance or a time, at an effort. */
+export interface RunPiece {
+  effort: RunEffort
+  km?: number
+  sec?: number
+}
+
+export interface RunStep {
+  part: 'warmup' | 'main' | 'cooldown'
+  /** How many times, for intervals; once when unset. */
+  reps?: number
+  on: RunPiece
+  /** The recovery after each one. */
+  off?: RunPiece
+}
+
+export interface RunWorkout {
+  kind: RunKind
+  km: number
+  steps: RunStep[]
+  /** Shorter than the plan had it, because recent long runs were missed. */
+  eased?: boolean
+}
+
+/** What they choose: the goal, where they are now, and when they run. */
+export interface RunSetup {
+  distance: RunDistance
+  /** The time they'd like, in seconds; null to finish it. */
+  targetSec: number | null
+  /** Race day, YYYY-MM-DD; null when there isn't one. */
+  raceOn: string | null
+  base: RunBase
+  /** A recent time, which sets their paces. */
+  recent: { distance: RunDistance; sec: number } | null
+  /** The days they run. */
+  days: Weekday[]
+  /** Which of them is the long one. */
+  longDay: Weekday
+}
+
+export interface RunPlan extends RunSetup {
+  /** Monday of week 1, YYYY-MM-DD. */
+  startedOn: string
+  /** Weeks to the race, race week included. */
+  weeks: number
+  /** The day they set it up: week 1 has no runs before it. */
+  setOn?: string
+  /** Race day done: when, and how long it took if they said. */
+  done?: { on: string; sec: number | null } | null
+}
+
+/** A run they did: ticked, and corrected if it wasn't the distance planned. */
+export interface RunEntry {
+  /** YYYY-MM-DD. */
+  on: string
+  km: number
+  sec: number | null
+  kind: RunKind
+  /** The session it was, so unticking it takes it back out. */
+  session: string
+}
 
 export interface ReadinessRecord {
   /** Only ever true: a "yes" is never stored, it sends them to their GP. */
@@ -255,6 +335,10 @@ export interface TrainingPlan {
   goal?: TrainingGoal | null
   /** Activities ticked done, by date, newest first: what a run goal counts. */
   activities?: { on: string; kind: ActivityKind }[]
+  /** Their running plan (`./run`), woven through the week. */
+  run?: RunPlan | null
+  /** Runs done, newest first, at most `RUN_LOG_KEEP`; kept when the running goal changes. */
+  runLog?: RunEntry[]
   /** What changed in the plan, when and by whom, newest first, at most `CHANGES_KEEP` (`./changes`). */
   changes?: PlanChange[]
 }

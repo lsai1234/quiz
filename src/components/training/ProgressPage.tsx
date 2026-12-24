@@ -13,6 +13,7 @@ import { progressView, type LiftLine } from '@/lib/training/progress-view'
 import type { TrainingState } from '@/lib/training/state'
 import type { Muscle } from '@/lib/training/types'
 import { longDay } from '@/lib/training/view'
+import { RunProgress } from './Running'
 import { body, display, eyebrow, meta, stack, strong } from './styles'
 
 /**
@@ -75,6 +76,8 @@ export function ProgressPage() {
             <MonthTile label={P.thisMonth} sessions={view.thisMonth.sessions} bests={view.thisMonth.bests} />
             <MonthTile label={P.lastMonth} sessions={view.lastMonth.sessions} bests={view.lastMonth.bests} quiet />
           </div>
+
+          {state.plan && <RunProgress plan={state.plan} />}
 
           <Card padding="normal">
             <section style={stack('var(--space-3)')} aria-label={P.bestsTitle} data-progress-bests>

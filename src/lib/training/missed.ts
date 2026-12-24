@@ -12,7 +12,8 @@ import type { Session, TrainingPlan, Weekday } from './types'
 /** Sessions this week whose day has gone, not done, not already moved or dropped. */
 export function missedSessions(plan: TrainingPlan, today: Weekday, monday: string): Session[] {
   if (plan.weekOf !== monday) return []
-  return plan.sessions.filter((s) => s.day < today && !s.done && !s.skipped && s.movedFrom == null)
+  // Race day doesn't move: a race not ticked is a result to add, not a session to fit in.
+  return plan.sessions.filter((s) => s.day < today && !s.done && !s.skipped && s.movedFrom == null && s.id !== 'r-race')
 }
 
 /** The next day from today to Sunday with nothing on it, or null. */

@@ -24,7 +24,7 @@ import { questionById } from '@/lib/quiz-v2/bank'
 import { DRIVERS, rankedDrivers } from '@/lib/quiz-v2/drivers'
 import { useSteer } from '@/lib/quiz-v2/steer'
 import { useQuizArmState } from '@/lib/experiments/client'
-import { pendingStartGoal, setPendingStartGoal } from '@/lib/quiz-start-goal'
+import { pendingStartGoals, setPendingStartGoals } from '@/lib/quiz-start-goal'
 import type { Goal, AgeBracket, Gender, WeightBand } from '@/lib/types'
 
 /**
@@ -194,17 +194,18 @@ export function QuizV2({ onComplete, reducedMotion }: Props) {
 
   // The interview lives in the store so a refresh resumes it. Seeded on first
   // mount from whichever budget the founder has set for this track.
-  // A goal tapped on the shop's quiz banner (`/quiz?goal=…`) is the first
-  // answer: the new interview starts on the training track with it ticked.
+  // Goals picked on the chooser, or tapped on the shop's quiz banner
+  // (`/quiz?goal=…`), are the first answer: the new interview starts on the
+  // training track with them ticked.
   const state: InterviewState = useMemo(() => {
     if (interview) return interview
     const fresh = emptyInterview(budgetConfig.performance)
-    const goal = pendingStartGoal()
-    return goal ? setGoals(setTrack(fresh, 'performance'), [goal]) : fresh
+    const goals = pendingStartGoals()
+    return goals.length ? setGoals(setTrack(fresh, 'performance'), goals) : fresh
   }, [interview, budgetConfig.performance])
-  // Once the interview exists it carries the goal itself.
+  // Once the interview exists it carries the goals itself.
   useEffect(() => {
-    if (interview) setPendingStartGoal(null)
+    if (interview) setPendingStartGoals([])
   }, [interview])
 
   const update = useCallback((next: InterviewState) => setInterview(next), [setInterview])
@@ -804,7 +805,10 @@ export function QuizV2({ onComplete, reducedMotion }: Props) {
                     : [...state.goals, g]
                   update(setGoals(state, next))
                 }}
-                onSwitch={() => update(setGoals(setTrack(state, state.track === 'performance' ? 'wellbeing' : 'performance'), []))}
+                onSwitch={() =>
+                  // The training track has every everyday goal too, so going to it keeps their picks.
+                  update(state.track === 'performance' ? setGoals(setTrack(state, 'wellbeing'), []) : setGoals(setTrack(state, 'performance'), state.goals))
+                }
               />
             )}
 
@@ -1043,7 +1047,7 @@ function GoalGrids({
         )}
       </div>
       <button onClick={onSwitch} className="mt-5 text-xs text-white/30 underline underline-offset-2">
-        {track === 'performance' ? '← Switch to everyday wellness only' : '← Switch to performance + wellness'}
+        {track === 'performance' ? '← Switch to everyday wellness only' : 'Add training goals too'}
       </button>
     </div>
   )

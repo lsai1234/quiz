@@ -6,12 +6,16 @@
 import { kvDelete, kvGet, kvListPrefix, kvSet } from '@/lib/db/kv'
 import type { ReadinessRecord, TrainingPlan } from './types'
 
+type KeptLogs = Pick<TrainingPlan, 'log' | 'felt' | 'activities' | 'runLog'>
+
 export interface TrainingRecord {
   v: 1
   userId: string
   /** That they did the readiness check, and when; never their answers. */
   readiness: ReadinessRecord | null
   plan: TrainingPlan | null
+  /** Starting again: what they lifted and ran, kept for the plan they build next. */
+  kept?: KeptLogs | null
   /** AI builds today, for the daily cap (`AI_BUILDS_PER_DAY`). */
   aiBuilds?: { day: string; count: number }
 }
@@ -27,6 +31,21 @@ export async function getTraining(userId: string): Promise<TrainingRecord> {
 
 export async function saveTraining(record: TrainingRecord): Promise<void> {
   await kvSet(key(record.userId), record)
+}
+
+const logsOf = (p: TrainingPlan): KeptLogs => ({ log: p.log, felt: p.felt, activities: p.activities, runLog: p.runLog })
+
+/** "Start again": the plan goes, their logs stay for the next one. */
+export function keepLogs(record: TrainingRecord): TrainingRecord {
+  return { ...record, plan: null, kept: record.plan ? logsOf(record.plan) : (record.kept ?? null) }
+}
+
+/** A new plan with what they'd already logged: from the plan it replaces, or kept from the last one. */
+export function withKeptLogs(plan: TrainingPlan, record: TrainingRecord): TrainingPlan {
+  const kept = record.plan ? logsOf(record.plan) : record.kept
+  if (!kept) return plan
+  const had = Object.fromEntries(Object.entries(kept).filter(([, v]) => v !== undefined))
+  return { ...plan, ...had }
 }
 
 /** Erasure. True when there was something to delete. */

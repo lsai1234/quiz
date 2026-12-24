@@ -206,11 +206,11 @@ describe('Phase 1: a hard reload on the results page', () => {
 
 describe('H11 the hero honours the rollout', () => {
   const hero = (offer: 'quiz-only' | 'both' | 'consult-only') =>
-    render(<Act1Hero onEnterQuiz={jest.fn()} onEnterConsult={jest.fn()} offer={offer} reducedMotion />)
+    render(<Act1Hero onStart={jest.fn()} onEnterConsult={jest.fn()} offer={offer} reducedMotion />)
 
   it('offers the quiz only by default, as the home page did before the consult', () => {
-    render(<Act1Hero onEnterQuiz={jest.fn()} onEnterConsult={jest.fn()} reducedMotion />)
-    expect(screen.getByText('I know my goal')).toBeInTheDocument()
+    render(<Act1Hero onStart={jest.fn()} onEnterConsult={jest.fn()} reducedMotion />)
+    expect(screen.getByText('I know my goals')).toBeInTheDocument()
     expect(screen.queryByTestId('enter-consult')).toBeNull()
     expect(screen.getByText('How do you want to build your stack?')).toBeInTheDocument()
     expect(screen.getByText('Quick quiz · about 1 minute')).toBeInTheDocument()
@@ -218,19 +218,31 @@ describe('H11 the hero honours the rollout', () => {
 
   it('offers both when the rollout says so', () => {
     hero('both')
-    expect(screen.getByText('I know my goal')).toBeInTheDocument()
+    expect(screen.getByText('I know my goals')).toBeInTheDocument()
     expect(screen.getByTestId('enter-consult')).toHaveTextContent('Amp Consult · 1 to 6 minutes')
   })
 
   it('hides the consult when switched off', () => {
     hero('quiz-only')
     expect(screen.queryByTestId('enter-consult')).toBeNull()
-    expect(screen.getAllByRole('link').filter((a) => a.getAttribute('href')?.startsWith('/quiz?goal='))).toHaveLength(15)
+    expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(15)
+  })
+
+  it('starts the quiz with every goal picked, in the order they were picked', () => {
+    const onStart = jest.fn()
+    render(<Act1Hero onStart={onStart} reducedMotion />)
+    expect(screen.getByRole('button', { name: 'Pick at least one goal' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Sleep better' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Build muscle' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Focus' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Focus' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with 2 goals' }))
+    expect(onStart).toHaveBeenCalledWith(['sleep-better', 'muscle'])
   })
 
   it('shows the consult alone on its side of a split', () => {
     hero('consult-only')
     expect(screen.getByTestId('enter-consult')).toBeInTheDocument()
-    expect(screen.queryByText('I know my goal')).toBeNull()
+    expect(screen.queryByText('I know my goals')).toBeNull()
   })
 })

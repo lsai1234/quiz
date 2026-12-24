@@ -4,7 +4,7 @@
  */
 import type { TrainingAccess } from './access'
 import type { PrefsDraft } from './prefs'
-import type { ActivityKind, Felt, GoalKind, ReadinessRecord, TrainingPlan, TrainingPrefs, WeekMode, Weekday } from './types'
+import type { ActivityKind, Felt, GoalKind, ReadinessRecord, RunSetup, TrainingPlan, TrainingPrefs, WeekMode, Weekday } from './types'
 
 import type { PublicTrainer } from '@/lib/trainer/types'
 
@@ -36,7 +36,7 @@ export interface TrainingState {
 
 export type TrainingAction =
   | { action: 'ready' }
-  | { action: 'build'; prefs: TrainingPrefs }
+  | { action: 'build'; prefs: TrainingPrefs; run?: RunSetup | null }
   | { action: 'prefs'; patch: Partial<Omit<TrainingPrefs, 'activities'>> }
   | { action: 'add-activity'; day: Weekday; kind: ActivityKind; minutes: number }
   | { action: 'remove'; sessionId: string }
@@ -60,3 +60,7 @@ export type TrainingAction =
   | { action: 'goal'; kind: GoalKind | null; exerciseId?: string; targetKg?: number }
   | { action: 'goal-tick'; id: string }
   | { action: 'missed'; sessionId: string; to: Weekday | null }
+  /** Set or change the running goal; null takes it out. */
+  | { action: 'run'; run: RunSetup | null }
+  /** What a run really was: ticks it too. */
+  | { action: 'run-done'; sessionId: string; km: number; sec: number | null }

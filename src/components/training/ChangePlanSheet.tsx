@@ -9,6 +9,7 @@ import type { TrainingPlan, TrainingPrefs } from '@/lib/training/types'
 import { ActivitiesField, Field, PrefsFields } from './PrefsFields'
 import { body, eyebrow, meta, stack } from './styles'
 import { changePrefs } from '@/lib/training/edit'
+import { runningThisWeek } from '@/lib/training/run'
 import { impactOf, needsConfirm } from '@/lib/training/changes'
 import { CHANGES_COPY } from '@/lib/training/changes-copy'
 import { ConfirmChange } from './ConfirmChange'
@@ -36,7 +37,8 @@ export function ChangePlanSheet({ plan, act, busy, error, onClose }: { plan: Tra
     if (JSON.stringify(value[k]) !== JSON.stringify(plan.prefs[k])) Object.assign(patch, { [k]: value[k] })
   }
   const changed = Object.keys(patch).length > 0
-  const empty = value.days.length === 0 && plan.prefs.activities.length === 0
+  const running = runningThisWeek(plan)
+  const empty = value.days.length === 0 && plan.prefs.activities.length === 0 && !running
   // What saving would do, worked out here the way the server will.
   const saveImpact = useMemo(() => (changed ? impactOf(plan, changePrefs(plan, patch, new Date())) : null), [changed, plan, JSON.stringify(patch)]) // eslint-disable-line react-hooks/exhaustive-deps
   const [confirming, setConfirming] = useState<'save' | 'rebuild' | 'reset' | null>(null)
@@ -53,10 +55,11 @@ export function ChangePlanSheet({ plan, act, busy, error, onClose }: { plan: Tra
           <Field title={C.activitiesLabel} hint={C.activitiesHint}>
             <ActivitiesField
               activities={plan.prefs.activities}
+              running={running}
               busy={busy !== null}
               onAdd={(a) => void act({ action: 'add-activity', day: a.day, kind: a.kind, minutes: a.minutes })}
               onRemove={(a) => {
-                const s = plan.sessions.find((x) => x.type === 'activity' && !x.suggested && x.day === a.day && x.activity === a.kind)
+                const s = plan.sessions.find((x) => x.type === 'activity' && !x.suggested && !x.run && x.day === a.day && x.activity === a.kind)
                 if (s) void act({ action: 'remove', sessionId: s.id })
               }}
             />

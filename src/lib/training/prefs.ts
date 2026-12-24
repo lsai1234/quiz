@@ -51,8 +51,8 @@ function activities(raw: unknown): ActivityChoice[] {
   return out.sort((a, b) => a.day - b.day)
 }
 
-/** A setup from outside, made safe; null when it can't make a plan. */
-export function normalisePrefs(raw: unknown): TrainingPrefs | null {
+/** A setup from outside, made safe; null when it can't make a plan. `running`: a running goal is a plan on its own. */
+export function normalisePrefs(raw: unknown, running = false): TrainingPrefs | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
   const minutes = oneOf(MINUTES, r.minutes)
@@ -72,7 +72,7 @@ export function normalisePrefs(raw: unknown): TrainingPrefs | null {
     activities: activities(r.activities),
     trainAt: typeof r.trainAt === 'number' && r.trainAt >= 0 && r.trainAt < 1440 ? Math.round(r.trainAt) : null,
   }
-  if (prefs.days.length === 0 && prefs.activities.length === 0) return null
+  if (prefs.days.length === 0 && prefs.activities.length === 0 && !running) return null
   return prefs
 }
 

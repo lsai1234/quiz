@@ -211,6 +211,12 @@
     background var(--duration-fast) var(--ease-settle);
 }
 
+/* The date picker and its button, drawn for a dark page: the browser's own are black. */
+.system-field[type='date'],
+.system-field [type='date'] {
+  color-scheme: dark;
+}
+
 .system-field:disabled {
   opacity: var(--disabled-opacity);
   cursor: default;

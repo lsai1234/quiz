@@ -252,8 +252,8 @@ function Steps({
               draft={withDay(training.draft, did.day ? day : null)}
               busy={busy === 'build'}
               error={error}
-              onBuild={(prefs) =>
-                void act({ action: 'build', prefs }).then((ok) => {
+              onBuild={(prefs, run) =>
+                void act({ action: 'build', prefs, run }).then((ok) => {
                   if (!ok) return
                   setDid((d) => ({ ...d, plan: true }))
                   next()
