@@ -45,7 +45,7 @@ export function HubHero({ home, name }: { home: HubHome; name: string | null }) 
             <div className="flex flex-wrap items-center" style={{ gap: 'var(--space-2) var(--space-3)', padding: '0 var(--space-1)' }}>
               {a.state === 'subscriber' && (
                 <Badge tone="accent" dot>
-                  {a.plan === 'paused' ? C.memberPaused : a.plan === 'active' ? C.memberMonthly : a.hubPlan === 'active' ? C.memberHub : C.memberMonthly}
+                  {a.founder ? C.memberFounder : a.plan === 'paused' ? C.memberPaused : a.plan === 'active' ? C.memberMonthly : a.hubPlan === 'active' ? C.memberHub : C.memberMonthly}
                 </Badge>
               )}
               {a.state === 'member' && a.daysLeft != null && (
@@ -54,7 +54,7 @@ export function HubHero({ home, name }: { home: HubHome; name: string | null }) 
                 </Badge>
               )}
               <p style={{ ...meta, flex: 1, minWidth: 0 }}>
-                {a.state === 'subscriber' ? (a.plan === 'active' || a.plan === 'paused' ? C.monthlyKeeps : C.membershipKeeps) : C.anyOrderAdds}
+                {a.founder ? C.founderKeeps : a.state === 'subscriber' ? (a.plan === 'active' || a.plan === 'paused' ? C.monthlyKeeps : C.membershipKeeps) : C.anyOrderAdds}
               </p>
             </div>
             {a.state === 'member' && a.daysLeft != null && (

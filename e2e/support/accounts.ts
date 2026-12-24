@@ -15,6 +15,9 @@ export const FOUNDER = {
   name: 'E2E Founder',
 }
 
+/** A second founder, with no order and no demo plan. */
+export const FOUNDER_NO_ORDER = { email: 'founder2@real.e2e.test', password: 'e2e-founder-2-pw' }
+
 /** A fresh customer address. Unique per call so specs never collide. */
 export function newCustomer(tag = 'member') {
   const stamp = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createUser, getUserByEmail, toPublicUser } from '@/lib/db/users'
 import { hashPassword, passwordProblem } from '@/lib/auth/password'
 import { startHubSession } from '@/lib/auth/session'
+import { isFounderEmail } from '@/lib/hub/founder'
 
 /**
  * POST /api/auth/signup
@@ -25,7 +26,8 @@ export async function POST(req: Request) {
   }
   const weak = passwordProblem(password)
   if (weak) return NextResponse.json({ error: weak }, { status: 400 })
-  if (await getUserByEmail(email)) {
+  // A founder's address already has a way in (`lib/hub/founder`), so nobody else can claim it here.
+  if (isFounderEmail(email) || (await getUserByEmail(email))) {
     return NextResponse.json(
       { error: 'An account with that email already exists — sign in instead' },
       { status: 409 },

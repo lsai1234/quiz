@@ -829,3 +829,12 @@ opened say **New**.
   compares every plan Stripe bills with its subscription (status, monthly,
   day) and lists any that disagree. It needs the daily job running
   (`CRON_SECRET`, `vercel.json`).
+
+## Founder logins in the member hub
+
+A founder login (`FOUNDER_n_*`) also works on the member hub's sign-in screen,
+`/myhub`. It opens a member account on the same email, made the first time, and
+that hub is open with no order (`lib/hub/founder.ts`). What shows in it is what's
+switched on in Settings → Offer. The two hubs keep separate sign-ins, wrong
+guesses share one limit, and nobody can sign up as a member with a founder's
+address.

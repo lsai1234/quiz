@@ -7,6 +7,8 @@
  *   Hub member      the hub on its own (`lib/hub-plan`): while it's paid for,
  *                   then to the end of the month paid once cancelled (or 90
  *                   days after their latest order, if later)
+ *   Founder         always, once they've signed in with their founder login
+ *                   (`./founder`); a plan or order of their own shows as usual
  *   Ended           the guide and order history, read-only; the rest says
  *                   "Order again to unlock"
  *
@@ -30,6 +32,8 @@ export interface HubAccess {
   plan: 'active' | 'paused' | 'cancelled' | null
   /** The hub on its own, while it keeps the hub open: paying, or cancelled and paid up to `until`. */
   hubPlan: 'active' | 'cancelling' | null
+  /** Open because of a founder login, not a plan or an order. */
+  founder?: true
 }
 
 type Who = Pick<UserRecord, 'id' | 'email'>
@@ -66,12 +70,15 @@ export async function hubAccess(user: Who, now = new Date()): Promise<HubAccess>
   const { latestPaidOrderFor } = await import('@/lib/orders/repo')
   const { getHubPlan } = await import('@/lib/hub-plan/store')
   const [sub, order, hubPlan] = await Promise.all([getSubscription(user.id), latestPaidOrderFor({ userId: user.id, email: user.email }), getHubPlan(user.id)])
-  return hubAccessFrom({
+  const access = hubAccessFrom({
     plan: sub ? { status: sub.status, cancelledAt: sub.cancelledAt ?? null } : null,
     latestOrderAt: order?.createdAt ?? null,
     hubPlan: hubPlan ? { status: hubPlan.status, endsAt: hubPlan.endsAt } : null,
     now,
   })
+  if (isOpen(access)) return access
+  const { hasFounderHub } = await import('./founder')
+  return (await hasFounderHub(user)) ? { ...access, state: 'subscriber', until: null, daysLeft: null, founder: true } : access
 }
 
 /** Open: everything in the hub works. */

@@ -38,6 +38,8 @@ export const HUB_COPY = {
   /** The hub on its own (`lib/hub-plan`), while it's paid for. */
   membershipKeeps: 'Open while your membership runs. Cancel any time.',
   memberHub: 'Hub member',
+  memberFounder: 'Founder',
+  founderKeeps: 'Open with your founder login. No order needed.',
   endedTitle: 'Your hub has closed',
   endedBody: 'Your guide and orders are still here. Your member prices, tips and training open again with your next order, for another 90 days.',
   endedCta: 'Order again',

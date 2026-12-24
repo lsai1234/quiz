@@ -119,6 +119,10 @@ export default defineConfig({
       FOUNDER_1_EMAIL: 'founder@e2e.test',
       FOUNDER_1_PASSWORD: 'e2e-founder-pw',
       FOUNDER_1_NAME: 'E2E Founder',
+      // On the domain with no demo plan, so their member hub is what a founder with no order sees.
+      FOUNDER_2_EMAIL: 'founder2@real.e2e.test',
+      FOUNDER_2_PASSWORD: 'e2e-founder-2-pw',
+      FOUNDER_2_NAME: 'Second Founder',
 
       /* ── Isolation ──────────────────────────────────────────────────────
          A file of its own, wiped by `npm run e2e:reset`, so a run never reads

@@ -277,6 +277,7 @@ export async function deleteAccount(userId: string): Promise<DeletionResult> {
   }
   const { kvDelete } = await import('@/lib/db/kv')
   await kvDelete(`hub-start:${userId}`)
+  await kvDelete(`hub-founder:${userId}`)
   // Whether they've been through "Set up your hub".
   const { deleteWelcome } = await import('@/lib/hub/welcome-store')
   await deleteWelcome(userId)
