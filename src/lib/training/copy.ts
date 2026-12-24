@@ -23,7 +23,7 @@ export const TRAINING_COPY = {
   offTitle: 'Coming soon',
   offBody: 'Your training plan is nearly ready. We’ll let you know when it opens.',
   backToHub: 'Back to your hub',
-  openUntil: (date: string) => `Open until ${date}. Any order adds 90 days.`,
+  openUntil: (date: string) => `Open until ${date}. Order again and your 90 days start again.`,
   openMonthly: 'Open for as long as you’re on your monthly plan.',
 
   /* ── Readiness ── */

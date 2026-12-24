@@ -51,26 +51,32 @@ test('the hub on its own: shop, join, quiz, hub, cancel', async ({ page, browser
   expect((await founder.request.post('/api/portal/member-hub', { data: { hubPrice: { monthly: 10, standalone: true } } })).status()).toBe(200)
   await founder.close()
 
-  // The shop's front shows it, with the free-with-a-stack line beside it.
+  // The shop's front says what it is, that any order brings it, and shows what's in it.
   await page.goto('/shop')
   const card = page.locator('[data-shop-hub]')
-  await expect(card).toContainText('£10 a month')
-  await expect(card).toContainText('Free for 90 days with any stack')
-  // It works before anything's bought: pick the days, tick the day off, ask the trainer.
-  await card.getByRole('group', { name: 'Days a week' }).getByRole('button', { name: '5' }).click()
-  await expect(card).toContainText('5 sessions, about 45 min each')
-  await card.getByRole('button', { name: 'Your day' }).click()
-  await card.getByRole('button', { name: /Protein/ }).click()
-  await expect(card.getByRole('img', { name: /2 of 4 done/ })).toBeVisible()
-  await audit(page, 'the shop’s hub banner', '[data-shop-hub]')
-  await card.getByRole('link', { name: 'See what’s inside' }).click()
+  await expect(card.getByRole('heading')).toHaveText(/Buy anything\. Get 90\sdays of the hub free\./)
+  await expect(card).toContainText('One-off or monthly, every order counts. £10 a month without an order.')
+  await expect(card.getByRole('tab', { name: 'Take' })).toHaveAttribute('aria-selected', 'true')
+  await expect(card.getByRole('tabpanel').getByRole('listitem')).toHaveCount(3)
+  await expect(card.getByRole('tab', { name: 'Train' })).toBeVisible()
+  await card.getByRole('tab', { name: 'Take' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(card.getByRole('tab', { name: 'Train' })).toBeFocused()
+  await expect(card.getByRole('tabpanel')).toContainText('45 min')
+  await audit(page, 'the shop’s hub tile', '[data-shop-hub]')
+  await card.getByRole('link', { name: 'See what you get' }).click()
 
-  // The join page: what's inside, the price, the free-with-a-stack note, and an account first.
+  // The page: free with any order first, the shop as the main way on, then £10 on its own.
   await expect(page).toHaveURL(/\/shop\/hub$/)
   const join = page.locator('[data-hub-join]')
-  await expect(join.locator('[data-hub-join-price]')).toHaveText('£10 a month')
-  await expect(join).toContainText('A weekly training plan built from your answers')
-  await expect(page.locator('[data-hub-join-free]')).toContainText('no subscription and nothing to cancel')
+  await expect(join.locator('[data-hub-free]')).toContainText(/90\sdays free with any order/)
+  await expect(join.getByRole('link', { name: 'Shop supplements' }).first()).toHaveAttribute('href', '/shop')
+  await expect(join.getByRole('heading', { level: 2 })).toHaveText([/90\sdays free/, 'A day in the hub', 'Any order charges it up', 'What you get', /Order anything/, /£10\sa\smonth on its own/, 'Quick answers', 'Have a go'])
+  await expect(join.locator('[data-hub-join-not]')).toContainText('Reminders')
+  await expect(join.locator('[data-hub-day-with]')).toHaveText('Comes with an order')
+  const foot = page.locator('[data-hub-bar]')
+  await expect(foot).toContainText('Free for 90 days with any order')
+  await expect(foot.getByRole('link', { name: 'Shop' })).toHaveAttribute('href', '/shop')
   // The plan builder is the real one: a week lands, and its sessions can be used.
   const builder = page.locator('[data-hub-builder]')
   await expect(builder.getByRole('tab')).toHaveCount(4)
@@ -104,6 +110,11 @@ test('the hub on its own: shop, join, quiz, hub, cancel', async ({ page, browser
   await audit(page, 'join page', '[data-hub-join]')
   await shot(page, 'join-signed-out')
 
+  // The account and payment form opens from its button, by keyboard too.
+  await expect(page.locator('[data-hub-join-account]')).toHaveCount(0)
+  await page.locator('[data-hub-join-open]').focus()
+  await page.keyboard.press('Enter')
+  await audit(page, 'join form', '#join')
   const who = newCustomer('hubplan')
   const account = page.locator('[data-hub-join-account]')
   await account.getByLabel('Email').fill(who.email)
@@ -140,7 +151,43 @@ test('the hub on its own: shop, join, quiz, hub, cancel', async ({ page, browser
   await membership.locator('[data-membership-resume]').click()
   await expect(membership).toHaveAttribute('data-membership-status', 'active')
 
-  // The join page now says they're already a member.
+  // The page now sends them to their hub, not the shop, and the form says they're a member.
   await page.goto('/shop/hub')
+  await expect(page.locator('[data-hub-join]').getByRole('link', { name: 'Open my hub' }).first()).toHaveAttribute('href', '/myhub')
+  await expect(page.locator('[data-hub-join]').getByRole('link', { name: 'Shop supplements' })).toHaveCount(0)
+  await expect(page.locator('[data-hub-bar]').getByRole('link', { name: 'Open my hub' })).toBeVisible()
+  await page.goto('/shop/hub#join')
+  await page.reload()
   await expect(page.locator('[data-hub-join]')).toContainText('You’re already a member.')
+})
+
+test('the basket says the hub comes with it, and charges nothing for it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  let sent = ''
+  await page.route('**/api/cart', (route) => {
+    sent = route.request().postData() ?? ''
+    return route.fulfill({ status: 500, json: { error: 'stopped by the test' } })
+  })
+  await page.goto('/shop')
+  await page.locator('.sf-pcard button[aria-label*="Add"]').first().click()
+  await page.getByRole('button', { name: /basket/i }).first().click()
+  const drawer = page.getByRole('dialog', { name: 'Your basket' })
+  const hub = drawer.locator('[data-basket-hub]')
+  await expect(hub).toContainText('Member hub, 90 days')
+  await expect(hub).toContainText('It ends by itself, so there’s nothing to cancel.')
+  await expect(hub).toContainText('Free')
+  // One product in the basket, at its own price, and the total is that price.
+  await expect(drawer.locator('.sf-drawer-line')).toHaveCount(1)
+  await expect(drawer.locator('.sf-drawer-total .sf-num')).toHaveText(await drawer.locator('.sf-drawer-line .sf-price').innerText())
+  await audit(page, 'the basket’s hub line', '[data-basket-hub]')
+  await drawer.getByRole('button', { name: 'Checkout' }).click()
+  await expect.poll(() => sent).not.toBe('')
+  expect(sent.toLowerCase()).not.toContain('hub')
+
+  await drawer.getByRole('button', { name: 'Every month' }).click()
+  await expect(hub).not.toContainText('Member hub, 90 days')
+  await expect(hub).toContainText('Free while your plan runs, and for 90 days after.')
+  await hub.getByRole('link', { name: 'What’s the hub?' }).click()
+  await expect(page).toHaveURL(/\/shop\/hub$/)
+  await expect(drawer).toHaveCount(0)
 })

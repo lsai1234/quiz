@@ -113,7 +113,7 @@ export const TEST_VIEWS: TestViewDef[] = [
   member('hub-monthly-failed', 'Member hub', 'Monthly · card failed', 'A payment Stripe is retrying', 'monthly-past-due'),
   member('hub-monthly-leaving', 'Member hub', 'Monthly · leaving', 'Leaving on their next free date', 'monthly-leaving'),
   member('hub-only-paying', 'Member hub', 'Hub on its own · paying', '£10 a month, no order', 'hub-paying'),
-  member('hub-only-free', 'Member hub', 'Hub on its own · on free days', 'A stack’s free days are holding the payment', 'hub-free-days'),
+  member('hub-only-free', 'Member hub', 'Hub on its own · on free days', 'An order’s free days are holding the payment', 'hub-free-days'),
   member('hub-only-cancelled', 'Member hub', 'Hub on its own · cancelled', 'Open to the end of the month paid', 'hub-cancelled'),
 
   member('training-waiting', 'Training and trainer', 'New plan waiting for its check', 'Just built, waiting for the trainer', 'plan-waiting', '/myhub/training'),
@@ -129,7 +129,7 @@ export const TEST_VIEWS: TestViewDef[] = [
   member('trainer-about', 'Training and trainer', 'About the trainer', 'Photo, qualifications, reply time and intro video', 'trainer-answered', '/myhub/trainer/about'),
 
   { id: 'shop-front', group: 'Shop', label: 'Shop front with the hub card', note: 'The shop, with the hub on sale', kind: 'link', href: '/' },
-  { id: 'shop-join-out', group: 'Shop', label: 'Hub join page · signed out', note: 'The hub to try: plan builder, day, trainer, then joining', kind: 'link', href: '/shop/hub' },
+  { id: 'shop-join-out', group: 'Shop', label: 'Hub join page · signed out', note: 'What the hub is, free with any order, then on its own', kind: 'link', href: '/shop/hub' },
   member('shop-join-in', 'Shop', 'Hub join page · signed in', 'Ready to join, as a sample member', 'none', '/shop/hub'),
   member('shop-deal', 'Shop', 'Basket with a member price', 'Member prices open, ready to add', 'deals-open', '/myhub#deals'),
 

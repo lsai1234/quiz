@@ -151,7 +151,7 @@ export function WeekBuilder({ reduced }: { reduced: boolean }) {
             <span className="sf-hp-ring-n sf-tnum">{done === total ? <Icon name="bolt" size={24} /> : done}</span>
           </ChargeRing>
           <div>
-            <h2 className="sf-hp-session-name">{TEMPLATE_COPY[session.template]}</h2>
+            <h4 className="sf-hp-session-name">{TEMPLATE_COPY[session.template]}</h4>
             <p className="sf-hp-session-facts sf-tnum">{done === total ? C.sessionDone : `${WEEKDAY_LONG[session.day]}. ${C.sessionFacts(moves.length, sessionMinutes({ ...session, exercises: moves }))}`}</p>
           </div>
         </div>

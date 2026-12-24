@@ -48,13 +48,13 @@ export const DEALS_COPY = {
   boxNone: 'That box isn’t available at a member price right now.',
   boxEmpty: 'Tick an open price to build your box',
   /** Under the top-up box's total, while the hub is on sale on its own. */
-  boxAddsHub: (total: number) => `This box adds 90 days to your hub, ${gbp(total)} on its own, included.`,
+  boxAddsHub: (total: number) => `This box starts your hub’s 90 days again, ${gbp(total)} on its own, included.`,
   termsLink: 'Member hub terms',
   howTitle: 'How member prices work',
   freeShort: 'Free delivery anywhere in the UK we deliver: everywhere but Northern Ireland, Guernsey and Jersey.',
   freeShortTail: 'Not to Northern Ireland, Guernsey or Jersey, where we don’t deliver.',
   empty: 'Your member prices appear here after your first order.',
-  hubOpen: (date: string) => `Your hub is open until ${date}. Any order adds 90 days, and a new price for what it brings.`,
+  hubOpen: (date: string) => `Your hub is open until ${date}. Any order starts the 90 days again, with a new price for what it brings.`,
   changed: 'This price has changed since the page loaded. Here is the new one.',
   /* The email when a deal opens. */
   emailSubject: (short: string) => `Your ${short} member price is open`,
@@ -75,7 +75,7 @@ export const DEALS_COPY = {
 export const HUB_PREVIEW_COPY = {
   eyebrow: 'Comes with your order',
   heading: 'Your hub, for 90 days',
-  sub: 'Included with your first order, one-off or monthly. Sign in with the email you order with. Any order adds 90 days.',
+  sub: 'Free with any order, one-off or monthly. Sign in with the email you order with. Order again and the 90 days start again.',
   trainingTitle: 'Your training plan',
   trainingBody: 'A week built from your answers, and yours to change: days, focus, length, kit, classes and runs. Your first week could look like this:',
   trainingMore: 'Every exercise opens with how to do it, what to think about and easier or harder versions.',
@@ -90,7 +90,7 @@ export const HUB_PREVIEW_COPY = {
   cardEyebrow: 'Included with every order',
   cardTitle: 'Your member hub',
   cardDays: '90 days',
-  cardSub: 'Comes with your box, one-off or monthly. Sign in with the email you order with, and any order adds 90 days.',
+  cardSub: 'Comes with your box, one-off or monthly. Sign in with the email you order with. Order again and the 90 days start again.',
   cardTrainer: (name: string) => `Changes checked by ${name}`,
   cardTrainerLine: 'A real fitness expert, not a bot',
   cardTraining: 'Your training plan',

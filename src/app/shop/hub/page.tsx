@@ -8,12 +8,13 @@ import { getOfferSettings } from '@/lib/offer/store'
 export const metadata: Metadata = {
   title: HUB_PLAN_COPY.pageTitle,
   description: HUB_PLAN_COPY.intro,
+  alternates: { canonical: '/shop/hub' },
 }
 
 // Per request: a feature switched off in the Founders Hub leaves this page at once.
 export const dynamic = 'force-dynamic'
 
-/** The member hub on its own (`lib/hub-plan`): try it, the price, joining. */
+/** The member hub: what it is, how an order brings it free, and £X a month on its own (`lib/hub-plan`). */
 export default async function ShopHubPage() {
   const settings = await getOfferSettings()
   // The page never waits on, or falls over with, the catalogue: no examples, just the words.

@@ -7,7 +7,8 @@ export const dynamic = 'force-dynamic'
 /**
  * The member hub on its own (`lib/hub-plan`).
  *
- *   GET    → { join, membership }   whether they can join, and their membership
+ *   GET    → { join, membership, hubOpen }   whether they can join, their
+ *           membership, and whether their hub is open now
  *   POST   → { checkoutUrl, mock }  start joining: Stripe, or (mock) joined
  *   PATCH  { action: 'cancel' | 'resume' } → { membership }
  *
@@ -17,8 +18,9 @@ export const dynamic = 'force-dynamic'
 export async function GET() {
   const user = await getHubUser()
   const { joinState, memberHubPlanView } = await import('@/lib/hub-plan/server')
-  const [join, membership] = await Promise.all([joinState(user), user ? memberHubPlanView(user.id) : Promise.resolve(null)])
-  return NextResponse.json({ join, membership, signedIn: Boolean(user), email: user?.email ?? null })
+  const { hubAccess, isOpen } = await import('@/lib/hub/access')
+  const [join, membership, access] = await Promise.all([joinState(user), user ? memberHubPlanView(user.id) : null, user ? hubAccess(user) : null])
+  return NextResponse.json({ join, membership, signedIn: Boolean(user), email: user?.email ?? null, hubOpen: access !== null && isOpen(access) })
 }
 
 export async function POST(req: Request) {

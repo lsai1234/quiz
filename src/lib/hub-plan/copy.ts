@@ -3,28 +3,23 @@
  * shop's card, the join page, the membership card in the hub, the setup after
  * joining and the three emails. Scripted, one file, in the review pack
  * (`hubPlanCopyRows`).
+ * What the shop's tile and the page say about the hub is `showcase.ts`.
  *
  * No pressure wording. Every "free" carries its condition beside it, and the
- * free 90 days a stack brings are never described as a trial that turns into
+ * free 90 days an order brings are never described as a trial that turns into
  * a payment: they end by themselves.
  */
 const gbp = (n: number) => (Number.isInteger(n) ? `£${n}` : `£${n.toFixed(2)}`)
 
 export const HUB_PLAN_COPY = {
-  /* ── The shop ───────────────────────────────────────────────────────── */
-  shopEyebrow: 'Member hub',
-  shopPrice: (monthly: number) => `${gbp(monthly)} a month`,
-  shopCta: 'See what’s inside',
-  shopFree: 'Free for 90 days with any stack',
-
   /* ── The join page (/shop/hub) ──────────────────────────────────────── */
   pageTitle: 'Member hub · CHRGD',
-  title: 'Train with a plan, checked by a real trainer',
-  intro: 'Everything in the member hub, without buying a stack. Answer a few questions and your hub opens with a training plan built from your answers.',
-  price: (monthly: number) => `${gbp(monthly)} a month`,
+  intro: 'Your own private area for what to take, how to train and when to save. Free for 90 days with any order.',
+  /** "£10". */
+  amount: gbp,
   priceSub: 'Paid by card each month. Cancel any time in your hub.',
   includesTitle: 'What’s inside',
-  includeTrainer: (name: string) => `Not liking an exercise? Tell ${name}, our in-house fitness expert, and a real person checks every change to your plan`,
+  includeTrainer: (name: string) => `Not liking an exercise? Tell ${name}, our in-house fitness expert. Every change to your plan is checked by ${name}`,
   includeTrainerChecks: (name: string) => `Your plan checked by ${name}`,
   includeTraining: 'A weekly training plan built from your answers, and yours to change',
   includeWorkout: 'Workout mode: log your lifts and see what you did last time',
@@ -37,9 +32,6 @@ export const HUB_PLAN_COPY = {
   starting: 'Opening the payment page…',
   terms: 'By joining you agree to the member hub terms. Cancel within 14 days of joining and we refund your first payment.',
   termsLink: 'Read the terms',
-  freeWithStackTitle: 'Or free with a stack',
-  freeWithStack: (total: number) => `Any stack from the quiz comes with 90 days of the hub, ${gbp(total)} on its own. It ends by itself after 90 days: there’s no subscription and nothing to cancel.`,
-  freeWithStackCta: 'Take the quiz',
   accountTitle: 'First, your account',
   accountBody: 'Your hub lives in your account. Use the email you’d like your hub under.',
   signedInAs: (email: string) => `Signed in as ${email}`,
@@ -47,7 +39,6 @@ export const HUB_PLAN_COPY = {
   included: 'Your monthly plan already includes your hub, every month it runs.',
   already: 'You’re already a member.',
   openHub: 'Open your hub',
-  offSale: 'The member hub comes free for 90 days with any stack from the quiz.',
   failed: 'We couldn’t open the payment page. Nothing was taken. Please try again.',
 
   /* ── Setting up, after joining (the quiz, then the hub) ─────────────── */
@@ -61,8 +52,8 @@ export const HUB_PLAN_COPY = {
   cardTitle: 'Your membership',
   cardActive: (monthly: number, date: string) => `${gbp(monthly)} a month · next payment ${date}`,
   cardActiveNoDate: (monthly: number) => `${gbp(monthly)} a month`,
-  cardFreeDays: (date: string) => `Your stack’s free days run to ${date}, so your next payment waits until then.`,
-  cardStackMoves: 'Any stack order gives you 90 days free, and your next payment waits until they’re used up.',
+  cardFreeDays: (date: string) => `The free days from your order run to ${date}, so your next payment waits until then.`,
+  cardStackMoves: 'Any order gives you 90 days free, and your next payment waits until they’re used up.',
   cardPending: 'Waiting for your payment to go through.',
   cardCancelling: (date: string) => `Cancelled. Your hub stays open until ${date}, and nothing more is taken.`,
   cardPastDue: 'Your last payment didn’t go through. Update your card to keep your hub.',
@@ -90,7 +81,7 @@ export const HUB_PLAN_COPY = {
   welcomeTermsFree: (monthly: number, date: string) => `Your hub is free until ${date} from your last order, then ${gbp(monthly)} a month. Cancel any time in your hub before then and nothing is taken.`,
   welcomeCta: 'Open your hub',
   movedSubject: 'Your next hub payment has moved',
-  movedPreheader: 'Your stack comes with 90 days of your hub.',
+  movedPreheader: 'Your order comes with 90 days of your hub.',
   movedHeading: 'Your next payment has moved',
   movedIntro: (monthly: number, date: string) => `Your order comes with 90 days of your hub free, so your next ${gbp(monthly)} payment is now on ${date}.`,
   movedCta: 'Open your hub',

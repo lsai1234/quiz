@@ -228,8 +228,8 @@ function HubPriceCard({ price, onSale, plans, onSaved }: { price: HubPriceSettin
         <h2 style={HEADING}>The hub on its own</h2>
         <p style={BODY}>
           Switched on, the hub is on sale in the shop at this price a month (<Link href="/shop/hub" style={{ textDecoration: 'underline' }}>/shop/hub</Link>): members pay by
-          card each month and cancel any time. The results page then shows the 90 days every stack brings as a saving, on the membership card, under the button and on
-          the receipt. Stack orders still bring 90 days free with no subscription; they never start one.
+          card each month and cancel any time. The results page then shows the 90 days every order brings as a saving, on the membership card, under the button and on
+          the receipt. Orders still bring 90 days free with no subscription; they never start one.
         </p>
         <div className="flex flex-wrap items-end" style={{ gap: 'var(--space-3)' }}>
           <Input label="Price a month, on its own" prefix="£" type="number" inputMode="decimal" value={monthly} onChange={(e) => setMonthly(e.target.value)} />
@@ -256,7 +256,7 @@ function HubPriceCard({ price, onSale, plans, onSaved }: { price: HubPriceSettin
           </Note>
         ) : price.standalone ? (
           <Note tone="positive" icon="check">
-            On sale at £{price.monthly.toFixed(2)} a month. The results page shows 90 days of the hub as £{(price.monthly * 3).toFixed(2)}, included with every stack.
+            On sale at £{price.monthly.toFixed(2)} a month. The results page shows 90 days of the hub as £{(price.monthly * 3).toFixed(2)}, included with every order.
           </Note>
         ) : (
           <Note tone="neutral" icon="info">
@@ -267,7 +267,7 @@ function HubPriceCard({ price, onSale, plans, onSaved }: { price: HubPriceSettin
           <div className="grid grid-cols-2" style={{ gap: 'var(--space-4)' }} data-hub-plan-counts>
             {[
               ['Paying members', String(plans.paying), `£${plans.monthly.toFixed(2)} a month`],
-              ['On a stack’s free days', String(plans.onFreeDays), 'Their next payment waits'],
+              ['On an order’s free days', String(plans.onFreeDays), 'Their next payment waits'],
               ['Cancelled, still open', String(plans.cancelling), 'Open to the end of the month paid'],
             ].map(([label, value, sub]) => (
               <div key={label}>

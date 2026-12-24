@@ -1,5 +1,5 @@
 /**
- * The member hub, shown: the shop's banner and the page behind it
+ * The member hub, shown: the shop's tile and the page behind it
  * (`/shop/hub`). Everything a visitor plays with there is the hub's own: the
  * weeks come from the plan builder, the day is the Test views' sample member,
  * and the questions are ones to ask, never a made-up answer.
@@ -11,15 +11,6 @@
  * Pure: no DOM.
  */
 import type { Equipment, Focus, Template, TrainingPrefs, Weekday } from '@/lib/training/types'
-import type { OfferSettings } from '@/lib/offer/settings'
-import { trainerLive } from '@/lib/offer/settings'
-
-export type HubView = 'plan' | 'day' | 'trainer'
-
-/** The scenes there are, given what the founders have switched on. */
-export function hubViews(settings: Pick<OfferSettings, 'services' | 'trainer'>): HubView[] {
-  return [settings.services.training ? 'plan' : null, 'day', trainerLive(settings) ? 'trainer' : null].filter((v): v is HubView => v !== null)
-}
 
 /* ── The week ─────────────────────────────────────────────────────────── */
 
@@ -113,33 +104,112 @@ export const showcaseDay = (training: boolean): DayItem[] => DAY.filter((i) => t
 
 export const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 
-/* ── Member discounts ─────────────────────────────────────────────────── */
+/* ── Member prices ─────────────────────────────────────────────────── */
 
-/** One real product's member discount at today's prices, both delivered. */
+/** One real product: the price on its shop card today, and the member's. Neither includes delivery. */
 export interface DealExample {
+  id: string
   name: string
-  /** "15% off and free UK delivery". */
-  line: string
-  price: number
-  normal: number
-  free: boolean
+  size: string | null
+  shop: number
+  member: number
 }
 
 /* ── The words ────────────────────────────────────────────────────────── */
 
 export const HUB_SHOW_COPY = {
-  /* The banner */
-  bannerTitle: 'Your training,',
-  wordPlan: 'planned.',
-  wordDay: 'timed to your day.',
-  wordTrainer: (name: string) => `answered by ${name}.`,
-  bannerLede: 'A weekly plan, your products at the right time, and exclusive member discounts, all in one place.',
-  bannerLedeNoDeals: 'Your training and your products, each at the right time, all in one place.',
-  viewPlan: 'Your week',
-  viewDay: 'Your day',
-  viewTrainer: (name: string) => `Ask ${name}`,
-  play: 'Play the preview',
-  stop: 'Stop the preview',
+  /* The tile on the shop */
+  tileLabel: 'The member hub',
+  tileTitle: 'Buy anything. Get 90\u00a0days of the hub free.',
+  /** "what to take, how to train and when to save": only what's switched on. */
+  explain: (train: boolean, save: boolean) =>
+    `Your own private area that shows you ${['what to take', ...(train ? ['how to train'] : []), ...(save ? ['when to save'] : [])].reduce((s, w, i, all) => (i === 0 ? w : `${s}${i === all.length - 1 ? ' and' : ','} ${w}`), '')}.`,
+  tabs: 'What’s in the hub',
+  tabTake: 'Take',
+  tabTrain: 'Train',
+  tabSave: 'Save',
+  tileCta: 'See what you get',
+  tileSmall: 'One-off or monthly, every order counts.',
+  tileOwn: (price: string) => `${price} a month without an order.`,
+  minutes: (n: number) => `${n} min`,
+  saveNoPrices: ['A price of your own on what you buy', 'Ready about a week before you run out', 'Only in the hub'],
+  wasNow: (was: string, now: string) => `${was} in the shop, ${now} for members`,
+
+  /* The page, 1: what it is */
+  pageTitle: 'The member hub',
+  freeTitle: '90\u00a0days free with any order',
+  freeBody: 'One-off or monthly, any product. It isn’t a subscription: it ends by itself, and nothing is charged.',
+  freeOpenTitle: 'Your hub is open',
+  freeOpenBody: 'Everything on this page is waiting in it.',
+  shopCta: 'Shop supplements',
+  quizCta: 'Take the quiz',
+  openCta: 'Open my hub',
+  exampleTitle: 'A day in the hub',
+  exampleNote: 'An example. Tap to tick things off.',
+
+  /* 2: how you get it free */
+  howTitle: 'Any order charges it up',
+  onceTitle: 'Buy once',
+  onceDays: '90 days',
+  onceBody: 'Open for 90 days from your order. Order again and the 90 days start again.',
+  monthlyTitle: 'Buy monthly',
+  monthlyDays: 'Always on',
+  monthlyBody: 'Open while your plan runs, and for 90 days after it ends.',
+  steps: [
+    ['Order anything', 'Once or every month.'],
+    ['Sign in', 'Use the email you ordered with.'],
+    ['Your hub is open', 'Set it up around your day.'],
+  ],
+
+  /* 3: what you get */
+  getTitle: 'What you get',
+  takeTitle: 'What to take, and when',
+  takeBody: 'Each product you order goes on your day, at the time to take it, with reminders and check-ins. This part comes with an order.',
+  trainTitle: 'A training plan',
+  trainBody: 'Pick your days and see the week change. Yours is built from your answers, and stays yours to change.',
+  trainChecked: (name: string) => `${name} checks each new plan. Until then, your hub says it’s waiting.`,
+  saveTitle: 'Member-only prices',
+  saveBody: 'The products you buy each get a member price in your hub, about a week before they’re due to run out.',
+  shopPrice: 'Shop',
+  memberPrice: 'Members',
+  pricesNote: 'Today’s prices, before delivery. Not every product has a member price.',
+
+  /* 4: the prompt */
+  promptTitle: 'Order anything, and it’s yours for 90 days',
+  promptBody: 'Free with your order. No hub subscription, nothing to cancel.',
+
+  /* 5: on its own */
+  ownTitle: (price: string) => `Not ordering? ${price}\u00a0a\u00a0month on its own`,
+  ownHas: 'What it includes',
+  ownNot: 'What only comes with an order',
+  ownNotLines: ['What to take, and when', 'Reminders', 'Check-ins'],
+  ownWhy: 'Those are built from what you’ve bought.',
+  ownCta: (price: string) => `Join for ${price} a month`,
+
+  /* 6: quick answers */
+  answersTitle: 'Quick answers',
+  answers: [
+    ['Is the free 90 days a subscription?', 'No. It ends by itself. There’s nothing to cancel and nothing is charged.'],
+    ['Which orders count?', 'All of them: any product, one-off or monthly.'],
+    ['What happens when I order again?', 'Your 90 days start again from the new order. They don’t add up.'],
+    ['What if I’m on a monthly plan?', 'Your hub is free while the plan runs, and for 90 days after it ends.'],
+    ['What happens after 90 days?', 'You keep your guide and your order history. The rest opens again with your next order.'],
+  ],
+  answerPayTitle: 'I pay monthly for the hub. What if I order?',
+  answerPay: 'Your next payment waits until the free 90 days are used up.',
+  answerPerksTitle: 'Is there anything extra on a monthly plan?',
+  perkExtras: 'You can add extras to your next box at your plan saving, with no delivery charge.',
+  perkTryNew: (pct: number) => `You can try something new at up to ${pct}% off.`,
+  perkGifts: (boxes: number[]) => `There’s a thank-you gift in box ${boxes.join(' and box ')}.`,
+
+  /* Under it all: the hub to play with */
+  tryTitle: 'Have a go',
+  tryPlanTitle: 'Build a week',
+
+  /* The bar at the foot of the screen */
+  barTitle: 'Free for 90 days with any order',
+  barOpen: 'Your hub is open',
+  barCta: 'Shop',
 
   /* The week */
   daysLabel: 'Days a week',
@@ -159,11 +229,8 @@ export const HUB_SHOW_COPY = {
   ask3Full: 'How heavy should I start on the bench?',
   replies: (name: string, hours: number) => `${name} replies within ${hours} hours`,
 
-  /* The page: the hero */
-  heroTitle: 'Build your week. Watch it land.',
-  heroTitleNoPlan: 'Your member hub',
-  heroIntro: 'This is the hub’s own plan builder. Change anything and see the week it makes.',
-  heroIntroNoPlan: 'Everything you take, and when it’s due, in one place.',
+  /* The plan builder */
+  tryPlanBody: 'This is the hub’s own plan builder. Change anything and see the week it makes.',
   goalLabel: 'I want to train for',
   kitLabel: 'I’ll train at',
   kitGym: 'A gym',
@@ -181,11 +248,12 @@ export const HUB_SHOW_COPY = {
   sessionDone: 'Session done',
   setsDone: (done: number, total: number) => `${done} of ${total} sets`,
   realPlan: 'Yours is built from all your answers, and stays yours to change.',
-  realPlanChecked: (name: string) => `Yours is built from all your answers, and ${name} checks it before you start.`,
+  realPlanChecked: (name: string) => `Yours is built from all your answers, and ${name} checks it.`,
 
   /* The page: the day */
   dayTitle: 'Your day, in order',
   dayBody: 'Drag through an example day. Each product comes up when it’s due.',
+  dayWith: 'Comes with an order',
   daySlider: 'Time of day',
   dayNow: 'Now',
   dayNext: 'Next',
@@ -194,24 +262,9 @@ export const HUB_SHOW_COPY = {
   /* The page: the trainer */
   trainerTitle: (name: string) => `This is ${name}`,
   trainerFacts: (name: string) => `${name} in numbers`,
-  trainerBody: (name: string) => `In your hub, ${name} is a message away. Pick a question to see it typed, then ask your own once you’re in.`,
-
-  /* The page: member discounts */
-  dealsTitle: 'Exclusive discounts, only for members',
-  dealsBody: 'Members pay less than the shop price. The products you buy each get their own discount in your hub, about a week before they’re due to run out.',
-  dealsSlider: 'How much is left',
-  dealsLeft: (weeks: number) => (weeks === 0 ? 'Empty' : `About ${weeks} ${weeks === 1 ? 'week' : 'weeks'} left`),
-  dealsLeftOf: (name: string, weeks: number) => (weeks === 0 ? `${name}, empty` : `${name}, about ${weeks} ${weeks === 1 ? 'week' : 'weeks'} left`),
-  dealsOpen: 'Member price',
-  dealsShut: 'Shop price',
-  dealsOpenNote: 'Your discount is open, in your hub.',
-  dealsShutNote: 'Drag it down to a week left to see the member price.',
-  dealsMore: 'More member prices',
-  dealsExamples: 'Real examples at today’s prices, with delivery to the UK mainland. Discounts can differ between products.',
+  trainerBody: (name: string) => `In the hub, ${name} is a message away. Pick a question to see it typed, then ask your own once you’re in.`,
 
   /* The page: joining */
-  joinTitle: 'Open your hub',
-  joinBar: 'Join',
   joinLoading: 'Getting your details…',
   signOut: 'Sign out',
 }

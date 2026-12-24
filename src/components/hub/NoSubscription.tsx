@@ -141,7 +141,7 @@ export function NoSubscription({
           <Icon name="box" size={17} />
         </span>
         {/* Both ways the shop sells: once, or the same basket every month at
-            the shop's own price (`shop-plan`). */}
+            the plan saving (`shop-plan`). */}
         <span className="flex-1 text-left text-xs font-semibold text-[var(--ink-1)]">
           Rather pick your own? Buy from the shop once, or get your basket every month
         </span>

@@ -7,15 +7,13 @@ import { HUB_SHOW_COPY } from './showcase'
 export function hubPlanCopyRows(): ReviewRow[] {
   return [...copyRows(
     'Member hub on its own wording',
-    'The shop’s hub card, the join page (/shop/hub), the quiz after joining, the membership card in My Hub, and its three emails. "[Name]" stands for the trainer’s name set in Settings',
+    'The join form on the hub’s page (/shop/hub), the quiz after joining, the membership card in My Hub, and its three emails. "[Name]" stands for the trainer’s name set in Settings',
     HUB_PLAN_COPY,
     {
-      shopPrice: [10],
-      price: [10],
+      amount: [10],
       includeTrainer: ['[Name]'],
       includeTrainerChecks: ['[Name]'],
       cta: [10],
-      freeWithStack: [30],
       signedInAs: ['alex@example.com'],
       freeDays: ['14 February'],
       cardActive: [10, '14 February'],
@@ -33,11 +31,18 @@ export function hubPlanCopyRows(): ReviewRow[] {
     },
   ), ...copyRows(
     'Member hub preview wording',
-    'The shop’s member hub banner and the preview on the join page (/shop/hub). "[Name]" stands for the trainer’s name set in Settings',
+    'The shop’s member hub tile and the hub’s page (/shop/hub). "[Name]" stands for the trainer’s name set in Settings',
     HUB_SHOW_COPY,
     {
-      wordTrainer: ['[Name]'],
-      viewTrainer: ['[Name]'],
+      explain: [true, true],
+      tileOwn: ['£10'],
+      minutes: [45],
+      wasNow: ['£23.99', '£22.55'],
+      trainChecked: ['[Name]'],
+      ownTitle: ['£10'],
+      ownCta: ['£10'],
+      perkTryNew: [25],
+      perkGifts: [[3, 6]],
       weekLine: [3, 45],
       dayDone: [2, 4],
       replies: ['[Name]', 72],
@@ -51,8 +56,6 @@ export function hubPlanCopyRows(): ReviewRow[] {
       trainerTitle: ['[Name]'],
       trainerFacts: ['[Name]'],
       trainerBody: ['[Name]'],
-      dealsLeft: [3],
-      dealsLeftOf: ['Creatine', 3],
     },
   )]
 }

@@ -25,6 +25,7 @@ import type { BasketNudge } from '@/lib/shop/basket-alchemy'
 import { ShopBasketNudge } from './ShopBasketNudge'
 import { ShopStackRadar } from './ShopStackRadar'
 import { Button } from '@/components/storefront'
+import { BASKET_HUB } from '@/lib/hub-plan/basket'
 
 /*
  * A discount is not a semantic tone in this palette — there is no green, and
@@ -333,6 +334,20 @@ export function BasketDrawer({
                 </li>
               ))}
             </ul>
+
+            {/* What the order brings with it. Words only: never a line that's
+                priced, counted or sent to checkout. */}
+            <div className="sf-drawer-hub" data-basket-hub>
+              <span aria-hidden className="sf-drawer-hub-icon"><Icon name="bolt" size={20} /></span>
+              <div>
+                <p className="sf-name">{monthly || hasPlan ? BASKET_HUB.titleMonthly : BASKET_HUB.title}</p>
+                <p className="sf-drawer-hub-words">
+                  {BASKET_HUB.what} {monthly || hasPlan ? BASKET_HUB.monthly : BASKET_HUB.once}{' '}
+                  <Link href="/shop/hub" onClick={onClose}>{BASKET_HUB.link}</Link>
+                </p>
+              </div>
+              <span className="sf-price">{BASKET_HUB.price}</span>
+            </div>
 
             <div className="sf-drawer-extras">
               {/* What this basket IS, before what it could be. */}

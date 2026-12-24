@@ -33,7 +33,7 @@ export const HUB_COPY = {
   memberFor: (days: number) => `${days} day${days === 1 ? '' : 's'} left`,
   memberMonthly: 'Monthly member',
   memberPaused: 'Plan paused',
-  anyOrderAdds: 'Any order adds 90 days.',
+  anyOrderAdds: 'Order again and your 90 days start again.',
   monthlyKeeps: 'Open while your plan runs, and 90 days after.',
   /** The hub on its own (`lib/hub-plan`), while it's paid for. */
   membershipKeeps: 'Open while your membership runs. Cancel any time.',

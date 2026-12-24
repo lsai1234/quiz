@@ -222,7 +222,7 @@ export function JoinOfferCard({ monthly }: { monthly: number }) {
           {C.joinOfferLine}
         </p>
         <div style={{ marginTop: "var(--space-3)" }}>
-          <Link href="/shop/hub" className={cta.className} style={cta.style}>
+          <Link href="/shop/hub#join" className={cta.className} style={cta.style}>
             {C.joinOfferCta}
           </Link>
         </div>

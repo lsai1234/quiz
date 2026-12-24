@@ -55,7 +55,7 @@ describe('member prices in the hub', () => {
     expect(document.querySelector('[data-deal-box-hub]')).toBeNull()
   })
 
-  it('says the box adds 90 days of the hub at its value, once the hub is on sale on its own', async () => {
+  it('says the box starts the hub’s 90 days again, at its value, once the hub is on sale on its own', async () => {
     const withValue = { ...state, hubValue: 30 }
     global.fetch = jest.fn(async (url: RequestInfo | URL) => {
       if (String(url) === '/api/hub/deals') return { ok: true, status: 200, json: async () => withValue } as Response
@@ -64,7 +64,7 @@ describe('member prices in the hub', () => {
       return { ok: false, status: 500, json: async () => ({}) } as Response
     }) as unknown as typeof fetch
     render(<DealsCard />)
-    expect(await screen.findByText('This box adds 90 days to your hub, £30.00 on its own, included.')).toBeInTheDocument()
+    expect(await screen.findByText('This box starts your hub’s 90 days again, £30.00 on its own, included.')).toBeInTheDocument()
   })
 
   it('buys the box through the member checkout, saying the total it showed', async () => {

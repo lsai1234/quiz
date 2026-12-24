@@ -10,8 +10,8 @@
  *            the floor (Founders Hub → Pricing → "Last-chance offer": keep at
  *            least £X and Y% of what we keep, after VAT, goods, both sides of
  *            delivery, card fees and returns). No profitable deal, no deal.
- *   Ends     with the hub: 90 days after their latest order. Any order adds
- *            90 days, and the product it bought gets a fresh deal.
+ *   Ends     with the hub: 90 days after their latest order. Any order
+ *            starts them again, and the product it bought gets a fresh deal.
  *
  * Bought at this price through the checkout's existing one-product path,
  * which works the same deal out again on the server and charges exactly it.

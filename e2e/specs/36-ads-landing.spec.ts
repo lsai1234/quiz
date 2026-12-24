@@ -71,11 +71,14 @@ test.describe('ad landing', () => {
     await expect(page.locator('[data-consult-length]')).toContainText('1 to 6 minutes')
   })
 
-  test('/hub is the public hub page', async ({ page }) => {
-    await page.goto('/hub?utm_source=meta')
-    await expect(page).toHaveURL(/\/hub\?/)
-    await expect(page.getByRole('heading', { name: 'Your member hub' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Build your stack' }).first()).toBeVisible()
+  test('/hub goes to the one hub page with the ad’s tags, and an email’s link to the members’ hub', async ({ page }) => {
+    await page.goto('/hub?utm_source=meta&utm_content=hub-1&fbclid=abc')
+    await expect(page).toHaveURL(/\/shop\/hub\?utm_source=meta&utm_content=hub-1&fbclid=abc$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'The member hub' })).toBeVisible()
+    await page.goto('/hub')
+    await expect(page).toHaveURL(/\/shop\/hub$/)
+    const email = await page.request.get('/hub?change=line-1', { maxRedirects: 0 })
+    expect(email.headers().location).toContain('/myhub?change=line-1')
   })
 
   test('an invalid ?code= does nothing', async ({ page }) => {
