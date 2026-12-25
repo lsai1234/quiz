@@ -382,7 +382,7 @@ export function ShopQuizStrip() {
           </span>
           <span className="sr-only">you</span>
         </h2>
-        <p className="sf-qb-lede">{heroOffer === 'both' ? 'Answer a few quick questions, or let Amp work it out from your week. Either way, the stack is built around you.' : 'Answer a few quick questions about your training, diet and day, and we build the stack around them.'}</p>
+        <p className="sf-qb-lede">Answer a few quick questions about your training, diet and day, and we build the stack around them.</p>
 
         <div className="sf-qb-stage">
           <div className="sf-qb-left">

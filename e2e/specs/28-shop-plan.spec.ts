@@ -33,7 +33,8 @@ test.describe('the shop, every month', () => {
     const who = newCustomer('monthly')
     await gate.getByLabel('First name').fill('Sam')
     await gate.getByLabel('Email address').fill(who.email)
-    await gate.getByLabel('Password').fill(who.password)
+    // No password to choose before paying.
+    await expect(gate.getByLabel('Password')).toHaveCount(0)
     await gate.getByRole('checkbox').check()
     await gate.getByRole('button', { name: 'Continue to payment' }).click()
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { StackReviewPage } from '@/components/stack-review/StackReviewPage'
-import { SceneRail, SCENE_RAIL_RESERVE } from '@/components/stack-review/SceneRail'
+import { RevealBar } from '@/components/stack-review/RevealBar'
 import { StackEmailGate } from '@/components/stack-review/StackEmailGate'
 import { getQuizArmState } from '@/lib/experiments/client'
 import { parseEmailGateGroup, type EmailGateGroup } from '@/lib/experiments/email-gate'
@@ -12,16 +12,16 @@ import { funnel } from '@/lib/analytics/quiz'
 
 interface Props {
   reducedMotion: boolean
+  /** Back to their answers, everything they gave still there. */
+  onChangeAnswers?: () => void
 }
 
 /**
- * Act 4, the results page: the You · Stack · Plan bar and the light page the
- * scenes sit on.
+ * Act 4, the results page: the top bar and the light page the box sits on. The
+ * space at the foot is what the dark bar takes.
  *
- * The scenes themselves are all rendered by StackReviewPage, the You scene
- * included, because the You scene lists the stack on screen (the depth chosen,
- * swaps and add-ons included) and that is worked out there. Nothing here waits
- * for an AI identity any more: the page renders whenever there is a stack.
+ * The page itself is StackReviewPage: nothing here waits for anything, so it
+ * renders whenever there is a stack.
  *
  * The email test (`lib/experiments/email-gate.ts`) sits in front of it: a
  * visitor in the asked group gives their email first, and the page mounts only
@@ -31,7 +31,7 @@ interface Props {
  * answered) sees its stack straight away and is left out of the test, rather
  * than wait, or be shown a stack that's then taken away.
  */
-export function Act4Reveal({ reducedMotion }: Props) {
+export function Act4Reveal({ reducedMotion, onChangeAnswers }: Props) {
   // A founders' test view (Settings → Test views) previews either group with
   // `?emailGate=`, whether the test is on or off. Nothing is stored or counted.
   const [preview] = useState<EmailGateGroup | null>(() =>
@@ -55,23 +55,12 @@ export function Act4Reveal({ reducedMotion }: Props) {
   const asked = group === 'asked' && !given
 
   return (
-    /*
-      The top padding is the space the You · Stack · Plan bar takes, so the
-      first card starts below the bar rather than under it. The bottom space
-      for the sticky checkout bar is inside the dark Stack panel
-      (StackReviewPage), so the page ends on dark rather than a light strip.
-    */
-    <div
-      data-reveal-shell
-      className="bg-[#F5F5F0] min-h-screen"
-      style={{ paddingTop: asked ? undefined : SCENE_RAIL_RESERVE }}
-    >
+    <div data-reveal-shell className="bg-[#F5F5F0] min-h-screen pb-[calc(7.5rem+env(safe-area-inset-bottom))]">
       {asked ? (
         <StackEmailGate preview={preview !== null} onDone={() => setGiven(true)} />
       ) : (
         <>
-          {/* Pinned wayfinding: You · Stack · Plan */}
-          <SceneRail />
+          <RevealBar onChangeAnswers={onChangeAnswers} />
           <StackReviewPage reducedMotion={reducedMotion} />
         </>
       )}

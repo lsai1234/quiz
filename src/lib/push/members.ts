@@ -13,6 +13,8 @@ import { getVapidKeys } from './keys'
 import { pushTo, type PushMessage } from './send'
 
 export interface ReminderChoices {
+  /** In the morning: what's on their day to take, and when. */
+  take: boolean
   /** The morning of a day with a session still to do. */
   training: boolean
   /** Their trainer has answered or changed something. */
@@ -24,9 +26,11 @@ export interface MemberPush {
   choices: ReminderChoices
   /** The last day a training reminder went, so there's one a day at most. */
   lastTraining: string | null
+  /** The same, for what to take. */
+  lastTake: string | null
 }
 
-export const NOTHING_ON: ReminderChoices = { training: false, replies: false }
+export const NOTHING_ON: ReminderChoices = { take: false, training: false, replies: false }
 /** A phone, a tablet, a laptop or two; the oldest goes when there are more. */
 const MAX_DEVICES = 5
 const PREFIX = 'member-push:'
@@ -34,7 +38,7 @@ const key = (userId: string) => `${PREFIX}${userId}`
 
 export async function getMemberPush(userId: string): Promise<MemberPush> {
   const had = await kvGet<MemberPush>(key(userId))
-  return { devices: had?.devices ?? [], choices: { ...NOTHING_ON, ...(had?.choices ?? {}) }, lastTraining: had?.lastTraining ?? null }
+  return { devices: had?.devices ?? [], choices: { ...NOTHING_ON, ...(had?.choices ?? {}) }, lastTraining: had?.lastTraining ?? null, lastTake: had?.lastTake ?? null }
 }
 const save = (userId: string, p: MemberPush) => kvSet<MemberPush>(key(userId), p)
 export const deleteMemberPush = (userId: string) => kvDelete(key(userId))
@@ -160,6 +164,29 @@ export async function sendTrainingReminders(now = new Date()): Promise<{ sent: n
       if (n) out.sent++
     } catch (err) {
       console.error('[push] one member’s training reminder failed:', err)
+    }
+  }
+  return out
+}
+
+/** The morning's list of what to take: whoever asked, with their hub open and something on today's day. One a day. */
+export async function sendTakeReminders(now = new Date()): Promise<{ sent: number }> {
+  const out = { sent: 0 }
+  const [{ getUserById }, { takeToday }, { REMINDER_COPY: R }] = await Promise.all([import('@/lib/db/users'), import('@/lib/hub/home'), import('./member-copy')])
+  const today = now.toISOString().slice(0, 10)
+  for (const { key: k, value } of await kvListPrefix<MemberPush>(PREFIX, 10_000)) {
+    if (!value.choices?.take || !value.devices?.length || value.lastTake === today) continue
+    const userId = k.slice(PREFIX.length)
+    try {
+      const user = await getUserById(userId)
+      const items = user ? await takeToday(user, now) : []
+      if (!items.length) continue
+      // Marked before it goes, so a run that's repeated never sends twice.
+      await save(userId, { ...(await getMemberPush(userId)), lastTake: today })
+      const n = await sendToMember(userId, { title: R.takeTitle(items.length), body: R.takeBody(items), url: '/myhub', tag: `take-${today}` })
+      if (n) out.sent++
+    } catch (err) {
+      console.error('[push] one member’s reminder of what to take failed:', err)
     }
   }
   return out

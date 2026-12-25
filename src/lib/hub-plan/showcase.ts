@@ -135,92 +135,76 @@ export const HUB_SHOW_COPY = {
   saveNoPrices: ['A price of your own on what you buy', 'Ready about a week before you run out', 'Only in the hub'],
   wasNow: (was: string, now: string) => `${was} in the shop, ${now} for members`,
 
-  /* The page, 1: what it is */
+  /* The page: what it is, and the two ways to get it */
+  shopLink: 'Shop',
   pageTitle: 'The member hub',
-  freeTitle: '90\u00a0days free with any order',
-  freeBody: 'One-off or monthly, any product. It isn’t a subscription: it ends by itself, and nothing is charged.',
+  pictureAlt: 'Today in the member hub: the day’s session and what to take, each at its time.',
+  pictureNote: 'The hub, with an example plan in it.',
+  waysTitle: 'Two ways to get it',
+  freeTitle: 'Free with any order',
+  freeBody: 'Open for 90 days, one-off or monthly, any product. It isn’t a subscription: it ends by itself, and nothing is charged.',
   freeOpenTitle: 'Your hub is open',
   freeOpenBody: 'Everything on this page is waiting in it.',
   shopCta: 'Shop supplements',
   quizCta: 'Take the quiz',
   openCta: 'Open my hub',
-  exampleTitle: 'A day in the hub',
-  exampleNote: 'An example. Tap to tick things off.',
+  ownTitle: (price: string) => `Or ${price}\u00a0a\u00a0month on its own`,
+  /** Only what's switched on. */
+  ownHas: (training: boolean, checkedBy: string | null, deals: boolean) => {
+    const parts = [training ? `a training plan${checkedBy ? ` checked by ${checkedBy}` : ''}` : null, training ? 'workout mode' : null, deals ? 'member prices' : null].filter((x): x is string => Boolean(x))
+    const line = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] ?? 'your own private area'
+    return `${line[0].toUpperCase()}${line.slice(1)}.`
+  },
+  ownNot: 'What to take, reminders and check-ins only come with an order, because they’re built from what you’ve bought.',
+  ownCta: (price: string) => `Join for ${price} a month`,
 
-  /* 2: how you get it free */
-  howTitle: 'Any order charges it up',
-  onceTitle: 'Buy once',
-  onceDays: '90 days',
-  onceBody: 'Open for 90 days from your order. Order again and the 90 days start again.',
-  monthlyTitle: 'Buy monthly',
-  monthlyDays: 'Always on',
-  monthlyBody: 'Open while your plan runs, and for 90 days after it ends.',
-  steps: [
-    ['Order anything', 'Once or every month.'],
-    ['Sign in', 'Use the email you ordered with.'],
-    ['Your hub is open', 'Set it up around your day.'],
-  ],
-
-  /* 3: what you get */
-  getTitle: 'What you get',
+  /* The page: folded away */
+  answersTitle: 'Questions',
   takeTitle: 'What to take, and when',
   takeBody: 'Each product you order goes on your day, at the time to take it, with reminders and check-ins. This part comes with an order.',
-  trainTitle: 'A training plan',
-  trainBody: 'Pick your days and see the week change. Yours is built from your answers, and stays yours to change.',
-  trainRun: 'Running a 5K, 10K, half or marathon? Set the day or the time you’d like, and your runs are planned in around your gym days.',
+  trainTitle: 'Your training plan',
+  trainBody: 'Built from your answers, and yours to change: the days, the length, and any exercise you’re not keen on.',
+  trainRun: 'If you run, your runs are planned in around your gym days.',
   trainChecked: (name: string) => `${name} checks each new plan. Until then, your hub says it’s waiting.`,
-  saveTitle: 'Member-only prices',
+  saveTitle: 'Member prices',
   saveBody: 'The products you buy each get a member price in your hub, about a week before they’re due to run out.',
   shopPrice: 'Shop',
   memberPrice: 'Members',
   pricesNote: 'Today’s prices, before delivery. Not every product has a member price.',
-
-  /* 4: the prompt */
-  promptTitle: 'Order anything, and it’s yours for 90 days',
-  promptBody: 'Free with your order. No hub subscription, nothing to cancel.',
-
-  /* 5: on its own */
-  ownTitle: (price: string) => `Not ordering? ${price}\u00a0a\u00a0month on its own`,
-  ownHas: 'What it includes',
-  ownNot: 'What only comes with an order',
-  ownNotLines: ['What to take, and when', 'Reminders', 'Check-ins'],
-  ownWhy: 'Those are built from what you’ve bought.',
-  ownCta: (price: string) => `Join for ${price} a month`,
-
-  /* 6: quick answers */
-  answersTitle: 'Quick answers',
+  trainerTitle: (name: string) => `This is ${name}`,
+  trainerBody: (name: string) => `In the hub, ${name} is a message away.`,
   answers: [
-    ['Is the free 90 days a subscription?', 'No. It ends by itself. There’s nothing to cancel and nothing is charged.'],
-    ['Which orders count?', 'All of them: any product, one-off or monthly.'],
-    ['What happens when I order again?', 'Your 90 days start again from the new order. They don’t add up.'],
+    ['Which orders count?', 'All of them: any product, one-off or monthly. Order again and your 90 days start again. They don’t add up.'],
     ['What if I’m on a monthly plan?', 'Your hub is free while the plan runs, and for 90 days after it ends.'],
-    ['What happens after 90 days?', 'You keep your guide and your order history. The rest opens again with your next order.'],
+    ['What happens when it ends?', 'You keep your guide and your order history. The rest opens again with your next order.'],
   ],
   answerPayTitle: 'I pay monthly for the hub. What if I order?',
-  answerPay: 'Your next payment waits until the free 90 days are used up.',
+  answerPay: 'Your next payment waits until the free days are used up.',
   answerPerksTitle: 'Is there anything extra on a monthly plan?',
   perkExtras: 'You can add extras to your next box at your plan saving, with no delivery charge.',
   perkTryNew: (pct: number) => `You can try something new at up to ${pct}% off.`,
   perkGifts: (boxes: number[]) => `There’s a thank-you gift in box ${boxes.join(' and box ')}.`,
 
-  /* Under it all: the hub to play with */
-  tryTitle: 'Have a go',
-  tryPlanTitle: 'Build a week',
-
-  /* The bar at the foot of the screen */
-  barTitle: 'Free for 90 days with any order',
-  barOpen: 'Your hub is open',
-  barCta: 'Shop',
+  /* The page: the plan builder */
+  tryTitle: 'Try it: build a week',
 
   /* The week */
   daysLabel: 'Days a week',
   weekLine: (sessions: number, minutes: number) => `${sessions} sessions, about ${minutes} min each`,
   rest: 'Rest',
 
+  /* An order's two ways of charging the hub (`ChargeCards`) */
+  onceTitle: 'Buy once',
+  onceDays: '90 days',
+  onceBody: 'Open for 90 days from your order. Order again and the 90 days start again.',
+  monthlyTitle: 'Buy monthly',
+  monthlyDays: 'Always on',
+  monthlyBody: 'Open while your plan runs, and for 90 days after it ends.',
+
   /* The day */
   dayDone: (done: number, total: number) => `${done} of ${total} done`,
 
-  /* The trainer */
+  /* The shop's own scenes: the trainer */
   askLabel: 'Things members ask',
   ask1: 'Swap an exercise',
   ask1Full: 'I’m not keen on lunges. What can I do instead?',
@@ -259,11 +243,6 @@ export const HUB_SHOW_COPY = {
   dayNow: 'Now',
   dayNext: 'Next',
   dayOver: 'All done until tomorrow',
-
-  /* The page: the trainer */
-  trainerTitle: (name: string) => `This is ${name}`,
-  trainerFacts: (name: string) => `${name} in numbers`,
-  trainerBody: (name: string) => `In the hub, ${name} is a message away. Pick a question to see it typed, then ask your own once you’re in.`,
 
   /* The page: joining */
   joinLoading: 'Getting your details…',

@@ -20,6 +20,8 @@ import { TraceView } from './TraceView'
 import { Button } from '@/components/system'
 import { useQuizStore } from '@/lib/store'
 import { loadTrace } from '@/lib/consult/trace'
+import type { CodeKind } from '@/components/checkout/PartnerCodeBox'
+import { ShopAlaCarte } from './ShopAlaCarte'
 import { TRACE_COPY } from '@/lib/consult/trace-copy'
 
 interface Props {
@@ -35,6 +37,8 @@ interface Props {
   onChangeVariant?: (slotId: string, variantId: string) => void
   /** Fired when the user taps "Swap product" — the card closes the sheet then opens the swap modal. */
   onSwap?: () => void
+  /** Buying it on its own from the shop: this line, and any code the box carries. Not offered when absent. */
+  separately?: { price: number; code: string | null; codeKind: CodeKind | null; partnerDiscountPct: number }
   /** Fired when the user taps "Remove". */
   onRemove?: () => void
   onClose: () => void
@@ -104,7 +108,7 @@ const SECTION_LABEL = 'text-[10px] font-bold tracking-widest uppercase'
  * copy no claim check has seen.
  */
 export function ProductDetailSheet({
-  slot, product, planType, subscriptionProduct, answers, usage, onChangeVariant, onSwap, onRemove, onClose,
+  slot, product, planType, subscriptionProduct, answers, usage, onChangeVariant, onSwap, separately, onRemove, onClose,
 }: Props) {
   const [mounted, setMounted] = useState(false)
   useEffect(() => { setMounted(true) }, [])
@@ -413,6 +417,17 @@ export function ProductDetailSheet({
             </p>
           )}
         </div>
+
+        {separately && slot.selectedVariantId && product && (
+          <div className="flex-shrink-0 px-5 pb-3">
+            <ShopAlaCarte
+              lines={[{ productId: product.id, variantId: slot.selectedVariantId, price: separately.price }]}
+              partnerDiscountPct={separately.partnerDiscountPct}
+              code={separately.code}
+              codeKind={separately.codeKind}
+            />
+          </div>
+        )}
 
         {/* Sticky footer actions */}
         {(slot.canSwap || slot.canRemove) && (

@@ -39,6 +39,8 @@ export type TemplateId =
   | 'training-day'
   /** Training plan (opt-in): once, after the first week. */
   | 'training-recap'
+  /** "Email me this box" on the results page: sent once, when they ask. */
+  | 'box-by-email'
   /** The member hub on its own: membership started. */
   | 'hub-plan-welcome'
   /** The member hub on its own: a stack order moved the next payment back. */
@@ -76,6 +78,8 @@ export type TemplateId =
    * credential and is not kept. See `./account`.
    */
   | 'password-reset'
+  /** A code to sign in with, asked for a moment ago. Like the reset link, never kept. */
+  | 'sign-in-code'
   /** Their password was changed — the notice that catches it if it wasn't them. */
   | 'password-changed'
 

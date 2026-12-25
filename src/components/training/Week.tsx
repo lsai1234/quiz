@@ -1,11 +1,13 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { TellTrainer, feedbackKey } from './TellTrainer'
 import type { FeedbackTarget } from '@/lib/trainer/feedback'
 import { Button, Grip, Note, RowButton, Tick, buttonSurface, type GripProps } from '@/components/system'
 import { PageHead, RowLink, SectionHead } from '@/components/hub/home/ui'
 import { Icon } from '@/components/ui/Icon'
+import { TrainerAvatar } from '@/components/hub/trainer/TrainerBits'
 import { TRAINER_COPY } from '@/lib/trainer/copy'
 import type { PublicTrainer } from '@/lib/trainer/types'
 import type { PlanCheck } from '@/lib/training/types'
@@ -18,7 +20,7 @@ import { AddSheet } from './AddSheet'
 import { MoveBar, type Moved } from './MoveBar'
 import { useDragTo } from './useDragTo'
 import { ChangePlanSheet } from './ChangePlanSheet'
-import { BackAfterGapCard, ChangedBy, LiveCalendarCard, MeetTrainerCard, TrainingEmailsCard, WeekModeCard, backAfterGap } from './CoachingBits'
+import { BackAfterGapCard, ChangedBy, LiveCalendarCard, TrainingEmailsCard, WeekModeCard, backAfterGap } from './CoachingBits'
 import { RunSheet, RunningCard } from './Running'
 import { GoalsSheet } from './GoalsSheet'
 import { goalText } from '@/lib/training/run-view'
@@ -119,7 +121,6 @@ export function Week({
       {/* What changes the next session comes before it. */}
       {coaching && backAfterGap(plan) && <BackAfterGapCard next={next} act={act} busy={busy} />}
       {programmes && <MissedCard plan={plan} act={act} busy={busy} />}
-      {checker && plan.check && <PlanCheckLine trainer={checker} check={plan.check} />}
       {error && (
         <Note tone="critical" live="assertive">
           {error}
@@ -165,7 +166,18 @@ export function Week({
       </ol>
       {!next && (plan.sessions.some((s) => s.done) && plan.sessions.every((s) => s.done || s.skipped) ? <Note tone="positive">{C.allDone}</Note> : <Note tone="neutral">{C.weekLeft}</Note>)}
 
-      {coaching && state.trainer && !plan.introSeen && <MeetTrainerCard trainer={state.trainer} plan={plan} act={act} busy={busy} />}
+      {/* The trainer, once: where their check has got to, and the way to them. */}
+      {state.trainer && (
+        <section data-week-trainer>
+          <PlanCheckLine trainer={state.trainer} check={checker ? (plan.check ?? null) : null} />
+          <div className="flex flex-wrap items-start" style={{ gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
+            <TellTrainer trainer={state.trainer} target={{ kind: 'plan' }} about={null} waiting={waiting.has('plan')} onSent={onTold} />
+            <Link href="/myhub/trainer" className={buttonSurface('ghost', 'sm').className} style={buttonSurface('ghost', 'sm').style} data-trainer>
+              {C.jackRow(state.trainer.name)}
+            </Link>
+          </div>
+        </section>
+      )}
       {coaching && <WeekModeCard plan={plan} act={act} busy={busy} />}
 
       <section data-goals>
@@ -196,7 +208,7 @@ export function Week({
       </section>
 
       {plan.run && <RunningCard plan={plan} act={act} busy={busy} onSet={() => setRunning(true)} />}
-      {programmes && <ProgrammeCard plan={plan} trainer={state.trainer?.checksPlans ? state.trainer.name : null} act={act} busy={busy} />}
+      {programmes && <ProgrammeCard plan={plan} trainer={null} act={act} busy={busy} />}
       {programmes && <GoalCard plan={plan} act={act} busy={busy} />}
 
       <section>
@@ -212,17 +224,7 @@ export function Week({
               <RowLink href="/myhub/training/progress" title={C.progressRow} line={last ? C.lastWeek(last.done, last.planned) : C.progressRowLine} data="progress" />
             </li>
           )}
-          {state.trainer && (
-            <li>
-              <RowLink href="/myhub/trainer" title={C.jackRow(state.trainer.name)} line={C.jackRowLine(state.trainer.role)} data="trainer" />
-            </li>
-          )}
         </ul>
-        {state.trainer && (
-          <div style={{ marginTop: 'var(--space-3)' }}>
-            <TellTrainer trainer={state.trainer} target={{ kind: 'plan' }} about={null} waiting={waiting.has('plan')} onSent={onTold} />
-          </div>
-        )}
       </section>
 
       {coaching ? (
@@ -398,18 +400,21 @@ function dateOf(weekOf: string, day: number): string {
 }
 
 /**
- * The trainer's check on this plan: waiting (start anyway), or checked, by
- * name. Only while the trainer checks plans.
+ * The trainer, by name: waiting to check this plan (start anyway), checked, or
+ * who they are when they don't check plans.
  */
-function PlanCheckLine({ trainer, check }: { trainer: PublicTrainer; check: PlanCheck }) {
-  const checked = check.state === 'checked'
+function PlanCheckLine({ trainer, check }: { trainer: PublicTrainer; check: PlanCheck | null }) {
+  const checked = check?.state === 'checked'
   return (
-    <div data-plan-check={check.state}>
-      <p className="flex items-center" style={{ ...strong, gap: 'var(--space-2)' }}>
-        <Icon name={checked ? 'check' : 'clock'} size={16} />
-        {checked ? TRAINER_COPY.planChecked(trainer.name) : TRAINER_COPY.planChecking(trainer.name)}
-      </p>
-      <p style={{ ...body, marginTop: 'var(--space-1)' }}>{checked ? TRAINER_COPY.planCheckedLine(trainer.name) : TRAINER_COPY.planCheckingLine(trainer.name, trainer.replyHours)}</p>
+    <div className="flex items-center" style={{ gap: 'var(--space-3)' }} {...(check ? { 'data-plan-check': check.state } : {})}>
+      <TrainerAvatar name={trainer.name} photoUrl={trainer.photoUrl} size={48} />
+      <div className="min-w-0">
+        <p className="flex items-center" style={{ ...strong, gap: 'var(--space-2)' }}>
+          {check && <Icon name={checked ? 'check' : 'clock'} size={16} />}
+          {check ? (checked ? TRAINER_COPY.planChecked(trainer.name) : TRAINER_COPY.planChecking(trainer.name)) : trainer.name}
+        </p>
+        <p style={{ ...meta, marginTop: 'var(--space-1)' }}>{check ? (checked ? TRAINER_COPY.planCheckedLine(trainer.name) : TRAINER_COPY.planCheckingLine(trainer.name, trainer.replyHours)) : trainer.role}</p>
+      </div>
     </div>
   )
 }

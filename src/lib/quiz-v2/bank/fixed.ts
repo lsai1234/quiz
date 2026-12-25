@@ -65,6 +65,8 @@ export const FIXED_QUESTIONS: BankQuestion[] = [
         label: 'On prescription medication',
         answers: { safetyFlags: ['medication'] },
       },
+      // No flag to filter on: this answer ends the quiz (`QuizStop`).
+      { id: 'kidney-liver', label: 'A kidney or liver condition', answers: {} },
       // Real products in the range carry this: krill oil is shellfish, and
       // glucosamine is commonly shellfish-derived. Without the question the
       // flag on those products could never fire.

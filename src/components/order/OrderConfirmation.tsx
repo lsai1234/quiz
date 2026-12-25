@@ -1,5 +1,8 @@
 'use client'
 
+import { ChoosePassword } from '@/components/auth/ChoosePassword'
+import { SIGN_IN_COPY } from '@/lib/auth/copy'
+import { ShareAfterOrder } from '@/components/share-card/ShareAfterOrder'
 import { GUIDE_COPY } from '@/lib/guide/copy'
 import { HUB_COPY } from '@/lib/hub/copy'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -15,10 +18,10 @@ import { LAST_CHANCE_USED_KEY } from '@/lib/last-chance/source'
 import type { ConfirmationLine, ConfirmationResponse } from '@/lib/orders/confirmation'
 import { ReceiptPrinter } from '@/components/receipt/ReceiptPrinter'
 import { receiptFromConfirmation } from '@/lib/receipt/build'
-import { Card as UICard } from '@/components/ui/Card'
+import { PlainPage } from '@/components/hub/PlainPage'
+import { Button, Disclosure, Note, buttonSurface } from '@/components/system'
+import { body, display, eyebrow, meta, stack, strong, title } from '@/components/training/styles'
 import { Icon, type IconName } from '@/components/ui/Icon'
-import { ACCENT, AMBER, GLASS, tint } from '@/lib/ui/tokens'
-
 
 /**
  * The order confirmation screen.
@@ -111,13 +114,11 @@ export function OrderConfirmation({ sessionId, mockOrderId }: { sessionId: strin
   if (resolved.status === 'unresolved') {
     return (
       <Shell>
-        <div role="status" aria-live="polite" className="text-center py-16">
-          <div
-            className="w-10 h-10 mx-auto mb-4 rounded-full border-2 border-t-transparent animate-spin"
-            style={{ borderColor: `${ACCENT} transparent ${ACCENT} ${ACCENT}` }}
-            aria-hidden="true"
-          />
-          <p className="text-sm text-[var(--color-text-2)]">Checking your order…</p>
+        <div role="status" aria-live="polite" className="text-center" style={{ paddingBlock: 'var(--space-8)' }}>
+          <span className="inline-flex animate-spin motion-reduce:animate-none" style={{ color: 'var(--accent)' }} aria-hidden>
+            <Icon name="refresh" size={28} />
+          </span>
+          <p style={{ ...body, marginTop: 'var(--space-3)' }}>Checking your order…</p>
         </div>
       </Shell>
     )
@@ -126,59 +127,47 @@ export function OrderConfirmation({ sessionId, mockOrderId }: { sessionId: strin
   const { data } = resolved
   if (data.state === 'recovery') return <Recovery />
   if (data.state === 'processing') return <Processing data={data} timedOut={Date.now() - startedAt.current >= POLL_CEILING_MS} />
-  return <Confirmed data={data} />
+  return <Confirmed data={data} at={sessionId ? { session_id: sessionId } : mockOrderId ? { order: mockOrderId } : null} />
 }
 
 // ─── Layout ──────────────────────────────────────────────────────────────────
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-screen px-5 py-10" style={{ background: 'var(--color-bg)' }}>
-      <div className="max-w-lg mx-auto">{children}</div>
-    </main>
+    <PlainPage>
+      <div style={stack('var(--space-5)')}>{children}</div>
+    </PlainPage>
   )
 }
 
-function Card({ title, children }: { title?: string; children: React.ReactNode }) {
-  return (
-    <UICard as="section" eyebrow={title} className="mt-4">
-      {children}
-    </UICard>
-  )
-}
+const Heading = ({ children }: { children: React.ReactNode }) => <h1 style={display}>{children}</h1>
 
 /**
- * A link that looks and measures like a `Button`.
- *
- * It has to stay an anchor — these navigate, and Next's prefetching and
- * middle-click both depend on it — so the button's metrics are borrowed rather
- * than the component.
+ * A link that looks and measures like a `Button`: an anchor, because these
+ * navigate, and Next's prefetching and middle-click both depend on it.
  */
-function CtaLink({
-  href, label, cta, icon, primary,
-}: {
-  href: string; label: string; cta: string; icon?: IconName; primary?: boolean
-}) {
+function CtaLink({ href, label, cta, icon, primary }: { href: string; label: string; cta: string; icon?: IconName; primary?: boolean }) {
+  const look = buttonSurface(primary ? 'primary' : 'secondary', 'lg')
   return (
-    <Link
-      href={href}
-      onClick={() => track('confirmation_cta', { cta })}
-      className={[
-        'flex items-center justify-center gap-2 w-full min-h-13 px-5 py-3.5 rounded-2xl',
-        'text-sm font-bold transition-all duration-200 active:scale-[0.97]',
-        'focus-visible:outline-none focus-visible:ring-2',
-      ].join(' ')}
-      style={{
-        fontFamily: 'var(--font-display)',
-        ['--tw-ring-color' as string]: tint(ACCENT, 45),
-        ...(primary
-          ? { background: ACCENT, color: 'var(--color-bg)' }
-          : { background: GLASS.surface, border: `1px solid ${GLASS.hairline}`, color: 'var(--color-text)' }),
-      }}
-    >
+    <Link href={href} onClick={() => track('confirmation_cta', { cta })} className={`${look.className} w-full`} style={look.style}>
       {icon && <Icon name={icon} size={16} />}
       {label}
     </Link>
+  )
+}
+
+/** Somewhere to go, in the hub's list: what it is, a line about it, and a chevron. */
+function RowLink({ href, title: name, sub, onClick, ...data }: { href: string; title: string; sub: string; onClick?: () => void; 'data-guide-link'?: boolean }) {
+  return (
+    <li>
+      <Link href={href} onClick={onClick} className="hub-row-link system-focus" {...data}>
+        <span className="min-w-0 flex-1">
+          <span style={{ ...strong, display: 'block' }}>{name}</span>
+          <span style={{ ...meta, display: 'block' }}>{sub}</span>
+        </span>
+        <Icon name="chevron-right" size={18} />
+      </Link>
+    </li>
   )
 }
 
@@ -211,80 +200,13 @@ function MonthlyAgain({ lines }: { lines: ConfirmationLine[] }) {
   }
 
   return (
-    <div className="mt-3">
-      <button
-        type="button"
-        onClick={go}
-        className={[
-          'flex items-center justify-center gap-2 w-full min-h-13 px-5 py-3.5 rounded-2xl',
-          'text-sm font-bold transition-all duration-200 active:scale-[0.97]',
-          'focus-visible:outline-none focus-visible:ring-2',
-        ].join(' ')}
-        style={{ fontFamily: 'var(--font-display)', ['--tw-ring-color' as string]: tint(ACCENT, 45), background: GLASS.surface, border: `1px solid ${GLASS.hairline}`, color: 'var(--color-text)' }}
-      >
-        <Icon name="calendar" size={16} />
+    <div style={stack('var(--space-2)')}>
+      <Button variant="secondary" size="lg" icon="calendar" fullWidth onClick={go}>
         Get these every month
-      </button>
-      <p className="text-[11px] text-[var(--color-muted)] mt-2 text-center leading-relaxed">
-        Subscribe and save, with each product about when you’d run out, and the member hub. Cancel any time.
-      </p>
-      {missing && <p className="text-xs mt-2 text-center" style={{ color: AMBER }} role="status">None of these are on sale right now.</p>}
+      </Button>
+      <p style={{ ...meta, textAlign: 'center' }}>Subscribe and save, with each product about when you’d run out, and the member hub. Cancel any time.</p>
+      {missing && <Note tone="attention" live="polite">None of these are on sale right now.</Note>}
     </div>
-  )
-}
-
-/** Never a dead end: every state gets a way back into the shop (OC-F-072). */
-function BackToShop({ label = 'Back to shop' }: { label?: string }) {
-  return <div className="mt-3"><CtaLink href="/shop" label={label} cta="back_to_shop" /></div>
-}
-
-function PrimaryCta({ href, label, cta, icon }: { href: string; label: string; cta: string; icon?: IconName }) {
-  return <div className="mt-5"><CtaLink href={href} label={label} cta={cta} icon={icon} primary /></div>
-}
-
-/**
- * The quiz invitation, which is a different KIND of thing from "Continue
- * shopping" and should not look identical to it.
- *
- * It used to be a third full-width pill stacked under two others, directly
- * beneath a receipt that had been carefully art-directed — three identical
- * grey-and-cyan rectangles reading as leftovers under a piece of paper. This is
- * the quiz's own aside language instead: a glyph in a tinted disc, a headline,
- * one line of why, a chevron.
- */
-function QuizInvitation() {
-  return (
-    <Link
-      href="/quiz"
-      onClick={() => track('confirmation_cta', { cta: 'take_quiz' })}
-      className={[
-        'flex items-center gap-3 w-full mt-3 rounded-2xl px-4 py-4',
-        'transition-all duration-200 active:scale-[0.99]',
-        'focus-visible:outline-none focus-visible:ring-2',
-      ].join(' ')}
-      style={{
-        background: `linear-gradient(100deg, ${tint(ACCENT, 12)}, ${tint(ACCENT, 4)})`,
-        border: `1px solid ${tint(ACCENT, 28)}`,
-        boxShadow: `0 8px 30px -14px ${tint(ACCENT, 45)}`,
-        ['--tw-ring-color' as string]: tint(ACCENT, 45),
-      }}
-    >
-      <span
-        className="shrink-0 flex items-center justify-center w-9 h-9 rounded-full"
-        style={{ background: tint(ACCENT, 16), color: ACCENT }}
-      >
-        <Icon name="sparkle" size={17} />
-      </span>
-      <span className="min-w-0 flex-1 text-left">
-        <span className="block text-sm font-bold text-[var(--color-text)]" style={{ fontFamily: 'var(--font-display)' }}>
-          Take the quick quiz
-        </span>
-        <span className="block text-xs text-[var(--color-text-2)] mt-0.5 leading-snug">
-          Two minutes, and we&apos;ll build a stack matched to your goals.
-        </span>
-      </span>
-      <Icon name="chevron-right" size={16} className="shrink-0 text-[var(--color-muted)]" />
-    </Link>
   )
 }
 
@@ -298,21 +220,14 @@ function QuizInvitation() {
 function Recovery() {
   return (
     <Shell>
-      <h1 className="text-2xl font-black" style={{ color: 'var(--color-text)', fontFamily: 'var(--font-display)' }}>
-        We can&apos;t find that order
-      </h1>
-      <p className="text-sm text-[var(--color-text-2)] mt-2 leading-relaxed">
-        This link may have expired, or the checkout wasn&apos;t completed. Nothing here means
-        anything has gone wrong with a payment — if you were charged, the confirmation email
-        has your order details.
-      </p>
-      <Card>
-        <p className="text-xs text-[var(--color-text-2)] leading-relaxed">
-          Still stuck? Email us and we&apos;ll find it — include the email address you used at
-          checkout.
+      <div>
+        <Heading>We can’t find that order</Heading>
+        <p style={{ ...body, marginTop: 'var(--space-3)' }}>
+          This link may have expired, or the checkout wasn’t completed. It doesn’t mean anything has gone wrong with a payment. If you were charged, your confirmation email has the details.
         </p>
-      </Card>
-      <PrimaryCta href="/shop" label="Back to shop" cta="recovery_shop" />
+      </div>
+      <p style={body}>Still stuck? Email us and we’ll find it. Include the email address you used at checkout.</p>
+      <CtaLink href="/shop" label="Back to shop" cta="recovery_shop" primary />
     </Shell>
   )
 }
@@ -328,70 +243,37 @@ function Processing({ data, timedOut }: { data: ConfirmationResponse; timedOut: 
   return (
     <Shell>
       <div aria-live="polite">
-        <h1 className="text-2xl font-black" style={{ color: 'var(--color-text)', fontFamily: 'var(--font-display)' }}>
-          Your order is placed
-        </h1>
-        <p className="text-sm text-[var(--color-text-2)] mt-2 leading-relaxed">
-          We&apos;re just confirming your payment. This can take a little while with some payment
-          methods — you don&apos;t need to do anything, and you don&apos;t need to stay on this page.
+        <Heading>Your order is placed</Heading>
+        <p style={{ ...body, marginTop: 'var(--space-3)' }}>
+          We’re just confirming your payment. Some payment methods take a little while. There’s nothing you need to do, and no need to stay on this page.
         </p>
       </div>
       {data.order && (
-        <Card title="Order reference">
-          <p className="text-lg font-black" style={{ color: 'var(--color-text)', fontFamily: 'var(--font-display)' }}>
-            {data.order.reference}
-          </p>
-        </Card>
+        <p>
+          <span style={eyebrow}>Order reference</span>
+          <span style={{ ...title, display: 'block' }}>{data.order.reference}</span>
+        </p>
       )}
-      {timedOut && (
-        <Card>
-          <p className="text-xs text-[var(--color-text-2)] leading-relaxed">
-            Still confirming. We&apos;ll email you the moment it clears — no need to wait here.
-          </p>
-        </Card>
-      )}
-      <BackToShop />
+      {timedOut && <Note tone="info">Still confirming. We’ll email you the moment it clears.</Note>}
+      <CtaLink href="/shop" label="Back to shop" cta="back_to_shop" />
     </Shell>
   )
 }
 
-/** The stack guide, ready: their products on their day. */
-/** First after the receipt: everything that comes with the order lives in the hub. */
-function HubReadyLink({ email }: { email: string | null }) {
+/** Straight under the order: everything that comes with it lives in the hub. The one button this page is for. */
+function HubReadyLink({ email, at }: { email: string | null; at: Record<string, string> | null }) {
+  const mine = useMyPlan()
+  // Bought as a guest: the hub's sign-in page knows the order, so it's one button there and a code.
+  const guest = !mine.loading && !mine.signedIn
+  const look = buttonSurface('primary', 'lg')
   return (
-    <a
-      href="/myhub?welcome=1"
-      data-hub-ready
-      className="mt-6 flex items-center justify-between gap-3 rounded-2xl px-5 py-5"
-      style={{ background: 'var(--color-accent)', color: 'var(--color-bg)' }}
-    >
-      <span>
-        <span className="block text-base font-black" style={{ fontFamily: 'var(--font-display)' }}>
-          {HUB_COPY.readyTitle}
-        </span>
-        <span className="block text-xs mt-1 font-semibold" style={{ opacity: 0.85 }}>{HUB_COPY.readyLine(email)}</span>
-      </span>
-      <span aria-hidden className="text-xl font-black">→</span>
-    </a>
-  )
-}
-
-function GuideLink({ href }: { href: string }) {
-  return (
-    <a
-      href={href}
-      data-guide-link
-      className="mt-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-4"
-      style={{ borderColor: 'var(--color-accent)', background: 'color-mix(in srgb, var(--color-accent) 8%, transparent)' }}
-    >
-      <span>
-        <span className="block text-sm font-bold" style={{ color: 'var(--color-text)', fontFamily: 'var(--font-display)' }}>
-          {HUB_COPY.guideAlso}
-        </span>
-        <span className="block text-xs mt-0.5 text-[var(--color-text-2)]">{GUIDE_COPY.readyLine}</span>
-      </span>
-      <span aria-hidden className="text-lg font-black" style={{ color: 'var(--color-accent)' }}>→</span>
-    </a>
+    <section style={stack('var(--space-2)')}>
+      <a href={`/myhub?${new URLSearchParams({ welcome: '1', ...(guest && at ? at : {}) })}`} data-hub-ready className={`${look.className} w-full`} style={look.style}>
+        {guest ? SIGN_IN_COPY.openCta : HUB_COPY.readyTitle}
+        <Icon name="chevron-right" size={18} />
+      </a>
+      <p style={{ ...meta, textAlign: 'center' }}>{HUB_COPY.readyLine(guest ? email : null)}</p>
+    </section>
   )
 }
 
@@ -406,7 +288,7 @@ function GuideLink({ href }: { href: string }) {
  * disagree. The cards that remain are the ones a receipt has no business
  * printing: why this stack was chosen, and where to go next.
  */
-function Confirmed({ data }: { data: ConfirmationResponse }) {
+function Confirmed({ data, at }: { data: ConfirmationResponse; at: Record<string, string> | null }) {
   const { order, subscription, personalisation, variant } = data
   // Paid for: the basket that went to checkout empties (`basket/paid`), and only that basket.
   useEffect(() => {
@@ -415,72 +297,61 @@ function Confirmed({ data }: { data: ConfirmationResponse }) {
   const isSub = variant === 'personalised_subscription' || variant === 'standard_subscription'
   const name = personalisation?.firstName
   const receipt = receiptFromConfirmation(data)
+  const guidePath = order?.guidePath || subscription?.guidePath
 
   return (
     <Shell>
-      <h1 className="text-2xl font-black" style={{ color: 'var(--color-text)', fontFamily: 'var(--font-display)' }}>
-        {isSub ? "You're subscribed" : 'Your order is confirmed'}
-        {name ? `, ${name}` : ''}
-      </h1>
-      {personalisation?.goalPathLabel && (
-        <p className="text-sm mt-1" style={{ color: ACCENT }}>
-          Your {personalisation.goalPathLabel} stack
-        </p>
-      )}
-
-      {order?.emailMasked && (
-        <p className="text-sm text-[var(--color-text-2)] mt-2 leading-relaxed">
-          We&apos;ve emailed your confirmation to <strong>{order.emailMasked}</strong>.
-        </p>
-      )}
-
-      {receipt && <ReceiptPrinter receipt={receipt} className="mt-6 mb-1" />}
-
-      <HubReadyLink email={order?.emailMasked ?? null} />
-      {(order?.guidePath || subscription?.guidePath) && <GuideLink href={(order?.guidePath || subscription?.guidePath)!} />}
-
-      {order?.refunded && (
-        <Card>
-          <p className="text-xs" style={{ color: AMBER }}>
-            A refund has been issued on this order.
+      <header>
+        <Heading>
+          {isSub ? "You're subscribed" : 'Your order is confirmed'}
+          {name ? `, ${name}` : ''}
+        </Heading>
+        {order?.emailMasked && (
+          <p style={{ ...body, marginTop: 'var(--space-3)' }}>
+            We’ve emailed your confirmation to <strong style={{ color: 'var(--ink-1)' }}>{order.emailMasked}</strong>.
           </p>
-        </Card>
-      )}
+        )}
+      </header>
 
+      <HubReadyLink email={order?.emailMasked ?? null} at={at} />
+      {isSub && <ChoosePassword />}
+
+      {receipt && <ReceiptPrinter receipt={receipt} />}
+      {order?.refunded && <Note tone="attention">A refund has been issued on this order.</Note>}
       {subscription && (
-        <Card>
-          <p className="text-[11px] text-[var(--color-muted)] leading-relaxed">
-            No minimum term. Cancel any time from your account before your next payment — you&apos;ll
-            only settle the balance on anything already sent to you.
-          </p>
-        </Card>
+        <p style={meta}>No minimum term. Cancel any time from your account before your next payment. You’ll only settle the balance on anything already sent to you.</p>
       )}
 
-      {personalisation && personalisation.rationale.length > 0 && (
-        <Card title="Why this stack">
-          <ul className="space-y-3">
-            {personalisation.rationale.map((r, i) => (
-              <li key={i}>
-                <p className="text-sm font-semibold text-[var(--color-text)]">{r.name}</p>
-                <p className="text-xs text-[var(--color-text-2)] leading-relaxed">{r.copy}</p>
-              </li>
-            ))}
-          </ul>
-          <p className="text-[10px] text-[var(--color-muted)] mt-3 leading-relaxed">
-            Chosen from what you told us about your goals and preferences. This is a product
-            recommendation, not health advice.
-          </p>
-        </Card>
-      )}
+      <div>
+        {personalisation && personalisation.rationale.length > 0 && (
+          <div className="hub-row" style={{ borderTop: '1px solid var(--edge)' }}>
+            <Disclosure summary="Why this box">
+              <ul style={stack('var(--space-3)')}>
+                {personalisation.rationale.map((r, i) => (
+                  <li key={i}>
+                    <p style={strong}>{r.name}</p>
+                    <p style={body}>{r.copy}</p>
+                  </li>
+                ))}
+              </ul>
+              <p style={{ ...meta, marginTop: 'var(--space-3)' }}>
+                Chosen from what you told us about your goals and preferences. This is a product recommendation, not health advice.
+              </p>
+            </Disclosure>
+          </div>
+        )}
+        <ul className="hub-list">
+          {guidePath && <RowLink href={guidePath} title={HUB_COPY.guideAlso} sub={GUIDE_COPY.readyLine} data-guide-link />}
+          {isSub && <RowLink href="/myhub?welcome=1" title="Manage your subscription" sub="Change, skip or pause your next box" onClick={() => track('confirmation_cta', { cta: 'manage_subscription' })} />}
+          {!isSub && !personalisation && (
+            <RowLink href="/quiz" title="Take the quick quiz" sub="About a minute, and we’ll put a box together for what you want" onClick={() => track('confirmation_cta', { cta: 'take_quiz' })} />
+          )}
+          <RowLink href="/shop" title="Continue shopping" sub="Everything we sell" onClick={() => track('confirmation_cta', { cta: 'continue_shopping' })} />
+        </ul>
+      </div>
 
-      {isSub ? (
-        <PrimaryCta href="/myhub?welcome=1" label="Manage your subscription" cta="manage_subscription" icon="sliders" />
-      ) : (
-        <PrimaryCta href="/shop" label="Continue shopping" cta="continue_shopping" />
-      )}
       {!isSub && order && <MonthlyAgain lines={order.lineItems} />}
-      {isSub && <BackToShop label="Keep exploring" />}
-      {!isSub && !personalisation && <QuizInvitation />}
+      {personalisation && <ShareAfterOrder />}
     </Shell>
   )
 }

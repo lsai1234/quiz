@@ -2,7 +2,7 @@
 
 Written by `npm run claims:signoff:consult` from the persona suite and the mock catalogue. For each persona, every product in its Complete tier: the reason before Phase 5, the reason now (the needs and patterns map is not live until signed off), and the reason once it is. A reason names a goal, a need or a pattern only where the claims maps back the claim the product carries; otherwise it restates an answer, or says "Picked from your answers".
 
-121 reasons change.
+119 reasons change.
 
 ## p06: On blood thinners, wants healthy ageing
 
@@ -93,7 +93,6 @@ Written by `npm run claims:signoff:consult` from the persona suite and the mock 
 | --- | --- | --- | --- |
 | CHRGD Sport Multivitamin | Energy is your top goal | Picked from your answers | Picked from your answers |
 | CHRGD Ashwagandha KSM-66 | Energy is your top goal | Picked from your answers | Picked from your answers |
-| CHRGD Stim-Free Pre-Workout | Energy is your top goal | You're in the gym 2 days a week | You're in the gym 2 days a week |
 | CHRGD Super Greens | Energy is your top goal | Picked from your answers | Picked from your answers |
 
 ## p16: Fully plant-based
@@ -169,7 +168,6 @@ Written by `npm run claims:signoff:consult` from the persona suite and the mock 
 | Product | Before | Now | Once signed off |
 | --- | --- | --- | --- |
 | CHRGD Sport Multivitamin | Energy is your top goal | Picked from your answers | Picked from your answers |
-| CHRGD Pre-Workout | Energy is your top goal | You're in the gym 2 days a week | You're in the gym 2 days a week |
 | CHRGD Ashwagandha KSM-66 | Energy is your top goal | Picked from your answers | Picked from your answers |
 | CHRGD Super Greens | Energy is your top goal | Picked from your answers | Picked from your answers |
 

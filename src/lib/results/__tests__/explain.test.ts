@@ -106,7 +106,7 @@ describe('explainProduct: the three demo personas', () => {
   it('muscle: protein from the goal, creatine from how they lift, nothing for products no claim backs', () => {
     const { byProduct } = explainAll(MUSCLE)
     expect(byProduct['chrgd-whey-protein']).toEqual({
-      kind: 'goal', goal: 'muscle', sentence: 'You said you want to build muscle.', claim: CLAIMS['protein-muscle-growth'],
+      kind: 'goal', goal: 'muscle', sentence: 'You want to build muscle.', claim: CLAIMS['protein-muscle-growth'],
     })
     // Creatine's largest answer term is the hypertrophy follow-up (20 > 15 for the goal).
     expect(byProduct['chrgd-creatine']).toEqual({
@@ -122,7 +122,7 @@ describe('explainProduct: the three demo personas', () => {
 
   it('general health: the goal line with whatever claim the kind carries, beside it', () => {
     const { byProduct } = explainAll(HEALTH)
-    const line = 'You said you want to feel healthier.'
+    const line = 'You want to feel healthier.'
     expect(byProduct['chrgd-omega-3']).toEqual({ kind: 'goal', goal: 'health', sentence: line, claim: CLAIMS['epa-dha-heart'] })
     expect(byProduct['chrgd-vitamin-d3-k2']).toEqual({ kind: 'goal', goal: 'health', sentence: line, claim: CLAIMS['vitd-immune'] })
     expect(byProduct['chrgd-plant-protein']).toEqual({ kind: 'goal', goal: 'health', sentence: line, claim: CLAIMS['protein-bones'] })
@@ -144,7 +144,7 @@ describe('explainProduct: what it walks past', () => {
     // health pairs with omega-3's own claim.
     const answers = A({ track: 'wellbeing', goals: ['sleep-better', 'health'] })
     const e = explainProduct({ product: product('chrgd-omega-3'), slotType: 'health', answers })
-    expect(e).toMatchObject({ kind: 'goal', goal: 'health', sentence: 'You said you want to feel healthier.' })
+    expect(e).toMatchObject({ kind: 'goal', goal: 'health', sentence: 'You want to feel healthier.' })
     expect(e?.claim).toBe(CLAIMS['epa-dha-heart'])
   })
 
@@ -216,10 +216,10 @@ describe('whatWeChecked', () => {
   it('says what was left out for this person, things they told us first', () => {
     const bp = buildStackBlueprint(ALREADY_TAKING, MOCK_CATALOGUE)
     expect(whatWeChecked({ blueprint: bp, products: MOCK_CATALOGUE })).toEqual([
-      'Left out creatine: you said you already take it.',
-      'Left out vitamin D: you said you already take it.',
-      'Left out anything that isn’t vegan: you said your diet is plant-based.',
-      'Left out anything with stimulants: you said you avoid caffeine.',
+      'No creatine, you already take it.',
+      'No vitamin D, you already take it.',
+      'Only products marked vegan, as you asked.',
+      'No caffeine, as you asked.',
     ])
   })
 
@@ -262,8 +262,8 @@ describe('whatWeChecked', () => {
     const bp = buildStackBlueprint(ALREADY_TAKING, MOCK_CATALOGUE)
     const swapped = bp.slots.map((s, i) => (i === 0 ? { ...s, selectedProductId: 'chrgd-creatine' } : s))
     const lines = whatWeChecked({ blueprint: bp, products: MOCK_CATALOGUE, slots: swapped })
-    expect(lines).not.toContain('Left out creatine: you said you already take it.')
-    expect(lines).toContain('Left out vitamin D: you said you already take it.')
+    expect(lines).not.toContain('No creatine, you already take it.')
+    expect(lines).toContain('No vitamin D, you already take it.')
   })
 
   it('orders by kind, keeps one line per thing, and stops at the cap', () => {
@@ -282,11 +282,11 @@ describe('whatWeChecked', () => {
     const lines = whatWeChecked({ blueprint: { slots: [], checks }, products: MOCK_CATALOGUE })
     expect(lines).toHaveLength(MAX_CHECK_LINES)
     expect(lines).toEqual([
-      'Left out omega-3: you said you already take it.',
-      'Left out protein: you said you already use it.',
-      'Left out bovine collagen: you said you’re vegetarian or vegan.',
-      'Left out anything that isn’t gluten-free, as you asked.',
-      'Left out anything with stimulants: you asked us to keep it stim-free.',
+      'No omega-3, you already take it.',
+      'No protein, you already have some.',
+      'No bovine collagen: you said you’re vegetarian or vegan.',
+      'Only products marked gluten-free, as you asked.',
+      'No stimulants, as you asked.',
     ])
     // A doubled-up line needs the one product it was kept for still on screen.
     const kept = [slotFor('chrgd-magnesium')]
@@ -311,10 +311,10 @@ describe('whatWeChecked', () => {
   it('drops a "left out" line when a product on screen fails the same gate for these answers', () => {
     const bp = buildStackBlueprint(ALREADY_TAKING, MOCK_CATALOGUE)
     expect(whatWeChecked({ blueprint: bp, products: MOCK_CATALOGUE, answers: ALREADY_TAKING }))
-      .toContain('Left out vitamin D: you said you already take it.')
+      .toContain('No vitamin D, you already take it.')
     // A vitamin D added on its own: the line would now sit above a vitamin D.
     const added = [...bp.slots, slotFor('chrgd-vitamin-d3-k2')]
     const lines = whatWeChecked({ blueprint: bp, products: MOCK_CATALOGUE, slots: added, answers: ALREADY_TAKING })
-    expect(lines).not.toContain('Left out vitamin D: you said you already take it.')
+    expect(lines).not.toContain('No vitamin D, you already take it.')
   })
 })

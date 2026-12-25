@@ -343,22 +343,29 @@ export function strengthSession(day: Weekday, template: Template, prefs: Trainin
 }
 
 /** The training sessions only, one per training day. */
-export function strengthWeek(prefs: TrainingPrefs, seed: number): StrengthSession[] {
-  return strengthOn(trainingDays(prefs), prefs, seed)
+export function strengthWeek(prefs: TrainingPrefs, seed: number, from?: Weekday): StrengthSession[] {
+  return strengthOn(trainingDays(prefs), prefs, seed, from)
 }
 
-/** Sessions for these days, one each. */
-export function strengthOn(days: readonly Weekday[], prefs: TrainingPrefs, seed: number): StrengthSession[] {
+/**
+ * Sessions for these days, one each. `from` is the day they join: the first
+ * training day left that week gets the first session, and the rest follow on
+ * round into Monday, so someone who joins on a Friday starts with A, not C.
+ */
+export function strengthOn(days: readonly Weekday[], prefs: TrainingPrefs, seed: number, from?: Weekday): StrengthSession[] {
   const templates = templatesFor(prefs, days.length)
   const rotation: Rotation = new Map()
   const ids = new Set<string>()
-  return days.map((day, i) => {
+  const first = from == null ? 0 : Math.max(0, days.findIndex((d) => d >= from))
+  const inTurn = [...days.slice(first), ...days.slice(0, first)]
+  const sessions = inTurn.map((day, i) => {
     const s = strengthSession(day, templates[i], prefs, seed, rotation)
     // The same session twice in a day still needs a name each.
     if (ids.has(s.id)) s.id = `${s.id}-2`
     ids.add(s.id)
     return s
   })
+  return [...sessions.slice(days.length - first), ...sessions.slice(0, days.length - first)]
 }
 
 /** Everything in the week, by day, training before activities on the same day. */
@@ -366,8 +373,8 @@ export function sortSessions(sessions: Session[]): Session[] {
   return [...sessions].sort((a, b) => a.day - b.day || (a.type === b.type ? 0 : a.type === 'strength' ? -1 : 1))
 }
 
-export function buildWeek(prefs: TrainingPrefs, seed: number): Session[] {
-  return sortSessions([...strengthWeek(prefs, seed), ...activitySessions(prefs)])
+export function buildWeek(prefs: TrainingPrefs, seed: number, from?: Weekday): Session[] {
+  return sortSessions([...strengthWeek(prefs, seed, from), ...activitySessions(prefs)])
 }
 
 /** Just the activities, rebuilt from the setup (after days, focus or areas change). */

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { getHubUser } from '@/lib/auth/session'
 import { getOfferSettings } from '@/lib/offer/store'
+import type { UserRecord } from '@/lib/db/users'
+import { openGuide } from '@/lib/hub/home'
 import { trainerLive } from '@/lib/offer/settings'
 import { deviceIdFor } from '@/lib/push/devices'
 import { ensureVapidKeys } from '@/lib/push/keys'
@@ -22,15 +24,15 @@ import { addMemberDevice, getMemberPush, memberSubscription, removeMemberDevice,
  */
 export const dynamic = 'force-dynamic'
 
-async function view(p: MemberPush) {
-  const settings = await getOfferSettings()
-  return { devices: p.devices.map((d) => d.id), choices: p.choices, trainer: trainerLive(settings) ? settings.trainer.name.trim() : null, training: settings.services.training }
+async function view(user: Pick<UserRecord, 'id' | 'email'>, p: MemberPush) {
+  const [settings, guide] = await Promise.all([getOfferSettings(), openGuide(user)])
+  return { devices: p.devices.map((d) => d.id), choices: p.choices, trainer: trainerLive(settings) ? settings.trainer.name.trim() : null, training: settings.services.training, take: guide !== null }
 }
 
 export async function GET() {
   const user = await getHubUser()
   if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 })
-  return NextResponse.json(await view(await getMemberPush(user.id)))
+  return NextResponse.json(await view(user, await getMemberPush(user.id)))
 }
 
 export async function POST(req: Request) {
@@ -45,13 +47,13 @@ export async function POST(req: Request) {
       const sub = memberSubscription(body.subscription)
       if (!sub) return NextResponse.json({ error: 'That isn’t a phone we can send to' }, { status: 400 })
       await addMemberDevice(user.id, sub)
-      return NextResponse.json(await view(await setReminderChoices(user.id, choices)))
+      return NextResponse.json(await view(user, await setReminderChoices(user.id, choices)))
     }
     case 'choose':
-      return NextResponse.json(await view(await setReminderChoices(user.id, choices)))
+      return NextResponse.json(await view(user, await setReminderChoices(user.id, choices)))
     case 'off':
       if (typeof body.endpoint !== 'string') return NextResponse.json({ error: 'Which phone?' }, { status: 400 })
-      return NextResponse.json(await view(await removeMemberDevice(user.id, deviceIdFor(body.endpoint))))
+      return NextResponse.json(await view(user, await removeMemberDevice(user.id, deviceIdFor(body.endpoint))))
     case 'test': {
       const sent = await sendToMember(user.id, { title: REMINDER_COPY.testTitle, body: REMINDER_COPY.testBody, url: '/myhub', tag: 'test' })
       return sent ? NextResponse.json({ ok: true }) : NextResponse.json({ error: 'It didn’t go through' }, { status: 502 })

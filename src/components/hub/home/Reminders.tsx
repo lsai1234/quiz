@@ -11,11 +11,11 @@ import { meta, SectionHead, strong } from './ui'
  * turning the first on is what asks the phone's permission. On an iPhone that
  * only works from the Home Screen, so in a Safari tab this says how to get there.
  */
-type Choices = { training: boolean; replies: boolean }
-type View = { devices: string[]; choices: Choices; trainer: string | null; training: boolean }
+type Choices = { take: boolean; training: boolean; replies: boolean }
+type View = { devices: string[]; choices: Choices; trainer: string | null; training: boolean; take: boolean }
 type Phase = 'loading' | 'install' | 'unsupported' | 'blocked' | 'ready'
 
-const OFF: Choices = { training: false, replies: false }
+const OFF: Choices = { take: false, training: false, replies: false }
 
 async function post(body: Record<string, unknown>) {
   const res = await fetch('/api/hub/reminders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -98,7 +98,7 @@ export function Reminders() {
       setOn(false)
     })
 
-  if (!view || (!view.training && !view.trainer)) return null
+  if (!view || (!view.training && !view.trainer && !view.take)) return null
   const shown = on ? view.choices : OFF
   return (
     <section data-reminders={phase}>
@@ -120,6 +120,9 @@ export function Reminders() {
       {phase === 'ready' && (
         <div style={{ display: 'grid', gap: 'var(--space-3)' }}>
           <p style={meta}>{C.intro}</p>
+          {view.take && (
+            <Checkbox label={C.take} hint={C.takeLine} checked={shown.take} disabled={busy} onChange={(e) => void choose('take', e.target.checked)} data-remind="take" />
+          )}
           {view.training && (
             <Checkbox label={C.training} hint={C.trainingLine} checked={shown.training} disabled={busy} onChange={(e) => void choose('training', e.target.checked)} data-remind="training" />
           )}

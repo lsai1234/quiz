@@ -162,7 +162,7 @@ export function GoalTiles({ scene, answers, onAnswer, ai, comfort }: SceneProps)
                     color: i === 0 ? 'var(--amp-accent)' : 'var(--amp-ink-2)',
                   }}
                 >
-                  {i + 1}. {GOAL_LABEL[g].toUpperCase()}
+                  {i + 1}. {GOAL_LABEL[g]}
                 </span>
                 {i > 0 && (
                   <button

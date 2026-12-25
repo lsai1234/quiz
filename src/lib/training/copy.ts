@@ -266,7 +266,6 @@ export const TRAINING_COPY = {
   progressRow: 'Progress',
   progressRowLine: 'Your lifts, your runs and your weeks',
   jackRow: (name: string) => `Talk to ${name}`,
-  jackRowLine: (role: string) => role,
   calendarRow: 'In your calendar',
   save: 'Save changes',
   saving: 'Saving…',
@@ -328,8 +327,20 @@ export const EQUIPMENT_COPY: Record<Equipment, { label: string; sub: string }> =
 
 export const EXPERIENCE_COPY: Record<Experience, { label: string; sub: string }> = {
   new: { label: 'New to it', sub: 'Or back after a break' },
-  some: { label: 'Some', sub: 'I know the basics' },
+  some: { label: 'Some experience', sub: 'I know the basics' },
   experienced: { label: 'Experienced', sub: 'Years of training' },
+}
+
+/** Their kit and experience in the plan's one line: "Gym, some experience". */
+export const KIT_SHORT: Record<Equipment, string> = { gym: 'Gym', home: 'Home weights', bodyweight: 'No kit' }
+
+/** How much of each warm-up move, and nothing about what it does for them. */
+export const WARMUP_DOSE: Record<string, string> = {
+  'arm-circles': '10 each way',
+  'thread-the-needle': '6 each side',
+  'cat-cow': '8, slowly',
+  'worlds-greatest-stretch': '5 each side',
+  'leg-swings': '10 each leg',
 }
 
 export const AREA_COPY: Record<Area, string> = {

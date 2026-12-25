@@ -7,16 +7,16 @@ import { DealsCard } from '../DealsCard'
 import { HubLoadProblem } from '../HubLoadProblem'
 import { HubScreen } from '../HubScreen'
 import { SubscriptionDashboard } from '../SubscriptionDashboard'
+import { TermsRow } from '../TermsRow'
 import { OrdersSection } from './AccountBits'
 import { StackSection } from './StackSection'
-import { TipsTile } from './Tiles'
-import { WhatYouHave } from './WhatYouHave'
+import { PlanEnded } from './WhatYouHave'
 import { PageHead } from './ui'
 import { useHubHome } from './useHubHome'
 
 /**
- * /myhub/stack: their products, the next box, orders with tracking, and
- * member prices. Someone on a plan has its controls here too.
+ * /myhub/stack, one list: the next box, their products, member prices for what's
+ * running out, then past orders, billing and terms as a row each.
  */
 export function StackPage() {
   return <HubScreen nav="stack">{(session) => <Stack email={session.email} />}</HubScreen>
@@ -37,25 +37,34 @@ function Stack({ email }: { email: string }) {
   }, [ready])
 
   const open = home?.access.state === 'subscriber' || home?.access.state === 'member'
+  const running = Boolean(subscription && subscription.status !== 'cancelled')
+  const ended = !running && (subscription?.status === 'cancelled' || home?.plan?.status === 'cancelled')
+  const deals = home && open && home.services.deals ? <DealsCard quiet={running} /> : null
+  const orders = home ? <OrdersSection orders={home.orders} hasPlan={running} /> : null
   return (
     <div className="hub-page" data-stack-page>
-      <PageHead title={C.stackTitle} sub={home?.guide?.stackName ?? undefined} />
+      <PageHead title={C.stackTitle} />
       {failed && !home && <HubLoadProblem what="hub" onRetry={load} />}
-      {home && <WhatYouHave plan={home.plan ?? null} />}
+      {ended && <PlanEnded endedAt={home?.plan?.endedAt ?? null} />}
 
       {/* A plan's controls don't wait for the rest. */}
-      {subscription ? (
-        <section data-plan aria-label={C.planTitle}>
-          <SubscriptionDashboard embedded />
-        </section>
-      ) : loadProblem === 'plan' ? (
-        <HubLoadProblem what="plan" onRetry={refresh} />
-      ) : null}
-
-      {home && open && home.services.deals && <DealsCard quiet={Boolean(subscription)} />}
-      {home?.guide && <StackSection guide={home.guide} />}
-      {home && open && home.tips.length > 0 && <TipsTile tips={home.tips} />}
-      {home && <OrdersSection orders={home.orders} hasPlan={Boolean(home.plan && home.plan.status !== 'cancelled')} />}
+      {running ? (
+        <SubscriptionDashboard guide={home?.guide ?? null} deals={deals} orders={orders} terms={<TermsRow consent />} />
+      ) : (
+        <>
+          {loadProblem === 'plan' && <HubLoadProblem what="plan" onRetry={refresh} />}
+          {home?.guide && <StackSection guide={home.guide} />}
+          {deals}
+          {home && (
+            <ul className="hub-list" data-stack-rows>
+              <li>{orders}</li>
+              <li>
+                <TermsRow consent={false} />
+              </li>
+            </ul>
+          )}
+        </>
+      )}
     </div>
   )
 }

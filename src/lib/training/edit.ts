@@ -24,6 +24,7 @@ import {
   trainingDays,
   templatesFor,
   warmupFor,
+  weekdayOf,
   type Rotation,
 } from './generate'
 import { neverPlanned } from './missed'
@@ -100,7 +101,7 @@ export function newPlan(userId: string, prefs: TrainingPrefs, now: Date, seed = 
     updatedAt: at,
     weekOf: mondayOf(now),
     prefs,
-    sessions: sessions ?? buildWeek(prefs, seed),
+    sessions: sessions ?? buildWeek(prefs, seed, weekdayOf(now)),
     source,
     seed,
     history: [],
@@ -152,13 +153,19 @@ function resize(s: StrengthSession, all: TrainingPrefs, seed: number): StrengthS
   return { ...s, exercises: [...fitted, ...after] }
 }
 
+/** The day they joined, while it's still that week: their sessions start from it. */
+function joiningDay(plan: Pick<TrainingPlan, 'createdAt' | 'weekOf'>): Weekday | undefined {
+  const built = new Date(plan.createdAt)
+  return Number.isFinite(built.getTime()) && mondayOf(built) === plan.weekOf ? weekdayOf(built) : undefined
+}
+
 /** New training sessions for the setup, keeping the activities they chose. */
 function rebuildStrength(plan: TrainingPlan, prefs: TrainingPrefs, seed: number): Session[] {
   // Sessions of their own stay as they are, on days they still train.
   const own = strength(plan.sessions).filter((s) => s.own && prefs.days.includes(s.movedFrom ?? s.day))
   const days = trainingDays(prefs)
   for (const s of own) days.splice(days.indexOf(s.movedFrom ?? s.day), 1)
-  return sortSessions([...own, ...strengthOn(days, prefs, seed), ...rebuildActivities(prefs)].map((s) => (own.includes(s as StrengthSession) ? s : keepDone(plan, s))))
+  return sortSessions([...own, ...strengthOn(days, prefs, seed, joiningDay(plan)), ...rebuildActivities(prefs)].map((s) => (own.includes(s as StrengthSession) ? s : keepDone(plan, s))))
 }
 
 /** A session that was done stays done if the same thing is still on the same day. */

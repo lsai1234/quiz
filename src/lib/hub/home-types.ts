@@ -37,6 +37,8 @@ export interface GuideProductLite {
   daysLabel: string
   amount: string
   serving: string | null
+  /** About how many days of it are left, from when they last bought it; null when we can't say. */
+  daysLeft: number | null
   claims: { text: string; condition: string | null }[]
   warnings: string[]
 }

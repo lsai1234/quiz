@@ -20,12 +20,6 @@ async function openHub(page: import('@playwright/test').Page) {
   await expect(page.locator('[data-plan]')).toBeVisible({ timeout: 20_000 })
 }
 
-/** The re-consent notice covers the dashboard until it is answered. */
-async function dismissReconsent(page: import('@playwright/test').Page) {
-  const notNow = page.getByRole('button', { name: /Not now/ })
-  if (await notNow.count()) await notNow.click()
-}
-
 test.describe('the gate', () => {
   test('refuses a wrong password without saying which half was wrong', async ({ page }) => {
     const who = await signUpViaApi(page)
@@ -93,10 +87,11 @@ test.describe('Today', () => {
 test.describe('the dashboard', () => {
   test('names the next box, the monthly amount and what it covers', async ({ page }) => {
     await openHub(page)
-    await dismissReconsent(page)
 
-    // The dashboard's own heading ("Your next box, ships in …"), not "What you have"'s shop link.
-    await expect(page.getByText(/^YOUR NEXT BOX,/i)).toBeVisible()
+    const box = page.locator('[data-next-box]')
+    await expect(box).toContainText('Next box')
+    const pay = Number((await box.locator('[data-next-pay]').innerText()).match(/£(\d+\.\d{2})/)?.[1])
+    await page.getByRole('button', { name: 'Billing and card' }).click()
     await expect(page.getByText(/HOW YOU’RE BILLED/i)).toBeVisible()
     await expect(page.getByText(/Next charge/i)).toBeVisible()
 
@@ -109,11 +104,13 @@ test.describe('the dashboard', () => {
     const next = Number(billing.match(/Next charge\s*£(\d+\.\d{2})/)?.[1])
     expect(plan, `couldn't read the plan figure from:\n${billing.slice(0, 800)}`).toBeGreaterThan(0)
     expect((plan + delivery).toFixed(2)).toBe(next.toFixed(2))
+    // One price: the card at the top says the same.
+    expect(pay).toBe(next)
   })
 
   test('shows a delivery calendar of upcoming boxes', async ({ page }) => {
     await openHub(page)
-    await dismissReconsent(page)
+    await page.getByRole('button', { name: 'Billing and card' }).click()
     await expect(page.getByText(/DELIVERY CALENDAR/i)).toBeVisible()
     const months = page.getByRole('button').filter({ hasText: /^(Next|Sept?|Oct|Nov|Dec|Jan|Feb|Mar|Apr|May|June?|July?|Aug)/ })
     expect(await months.count()).toBeGreaterThan(2)
@@ -121,15 +118,15 @@ test.describe('the dashboard', () => {
 
   test('offers the stack controls a member manages their plan with', async ({ page }) => {
     await openHub(page)
-    await dismissReconsent(page)
     await expect(page.getByRole('button', { name: 'Add product' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Swap' }).first()).toBeVisible()
-    await expect(page.getByRole('button', { name: /Plan & billing settings/ })).toBeVisible()
+    for (const name of ['Change', 'Skip', 'Pause']) await expect(page.locator('[data-next-box]').getByRole('button', { name, exact: true })).toBeVisible()
+    // Each product once, and then a row each for the rest.
+    await expect(page.locator('[data-stack-line]').first()).toContainText(/days? left|Comes|Due about now/)
+    await expect(page.locator('[data-stack-rows] > li > div > button')).toHaveText([/Past orders/, /Billing and card/, /Terms/])
   })
 
   test('renders cleanly', async ({ page }) => {
     await openHub(page)
-    await dismissReconsent(page)
     const findings = await inspect(page)
     expect(report('/myhub', findings), report('/myhub', findings)).toBe('')
   })
@@ -142,6 +139,10 @@ test.describe('re-consent', () => {
    */
   test('is dismissible, and nothing stops working', async ({ page }) => {
     await openHub(page)
+    // It waits in the Terms row, which says so.
+    const terms = page.getByRole('button', { name: /^Terms/ })
+    await expect(terms).toContainText('Updated', { timeout: 15_000 })
+    await terms.click()
     await expect(page.getByText(/subscription terms have changed/i)).toBeVisible()
     await page.getByRole('button', { name: /Not now/ }).click()
     await expect(page.getByText(/subscription terms have changed/i)).toBeHidden()
@@ -150,6 +151,7 @@ test.describe('re-consent', () => {
 
   test('accepting records the consent and the notice does not come back', async ({ page }) => {
     await openHub(page)
+    await page.getByRole('button', { name: /^Terms/ }).click()
     await page.getByRole('button', { name: /I’ve read these — accept/ }).click()
     await expect(page.getByText(/subscription terms have changed/i)).toBeHidden({ timeout: 15_000 })
     await page.reload()
@@ -204,10 +206,10 @@ test.describe('a brand-new subscriber', () => {
 
     await page.goto('/myhub/stack')
     await expect(page.locator('[data-plan]')).toBeVisible({ timeout: 20_000 })
-    await dismissReconsent(page)
 
-    // The long-form status pill is on screen — otherwise this is testing nothing.
-    await expect(page.getByText(/New · week \d+ of \d+/).first()).toBeVisible()
+    // A first box is on its way, so each line has its whole supply left, or says when it comes. With billing open, the longest the page gets.
+    await expect(page.locator('[data-stack-line]').first()).toContainText(/days left|Comes/)
+    await page.getByRole('button', { name: 'Billing and card' }).click()
 
     const findings = await inspect(page)
     expect(report('/myhub (new subscriber)', findings), report('/myhub (new subscriber)', findings)).toBe('')
@@ -218,7 +220,7 @@ test.describe('a brand-new subscriber', () => {
     await subscribeFromQuiz(page, who)
     await page.goto('/myhub/stack')
     await expect(page.locator('[data-plan]')).toBeVisible({ timeout: 20_000 })
-    await dismissReconsent(page)
+    await page.getByRole('button', { name: 'Billing and card' }).click()
     await expect(page.getByText(/DELIVERY CALENDAR/i)).toBeVisible()
 
     /* Each box is a `Button layout="stack"`. It used to be a default row-layout

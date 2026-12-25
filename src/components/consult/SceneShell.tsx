@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode, type Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { ChargeMeter, chargePercent, type MeterSection } from './ChargeMeter'
 import { Glyph } from './Glyph'
 
@@ -8,7 +8,7 @@ import { Glyph } from './Glyph'
  * The full-screen frame every scene drops into (build S5).
  *
  *   ┌───────────────────────────────────────┐
- *   │ ‹  4 / 12 · TRAINING        ▮▮▮▯▯ 38% │  top bar
+ *   │ ‹  TRAINING                    ▮▮▮▯▯ │  top bar
  *   │                                       │
  *   │ ⚡ Four a week, solid.                 │  Amp + reaction
  *   │ MAP YOUR TRAINING WEEK                │  the question
@@ -43,6 +43,8 @@ export interface SceneShellProps {
   reaction?: string
   question: string
   hint?: string
+  /** A few words over the question: "Most like you". */
+  kicker?: string
   /** The scene's interaction. */
   children: ReactNode
   /** The action bar: normally a Next button. */
@@ -68,6 +70,7 @@ export function SceneShell({
   reaction,
   question,
   hint,
+  kicker,
   children,
   action,
   footer,
@@ -76,7 +79,6 @@ export function SceneShell({
   align = 'center',
 }: SceneShellProps) {
   const percent = chargePercent(meter)
-  const moreBelow = useMoreBelow()
 
   return (
     <div
@@ -128,9 +130,11 @@ export function SceneShell({
             color: 'var(--amp-ink-3)',
           }}
         >
-          <span className="sr-only">Scene </span>
-          {index}/{total} · {sectionLabel}
-          <span className="sr-only">, {percent}% charged</span>
+          {/* The battery is the one sign of how far along they are. */}
+          {sectionLabel}
+          <span className="sr-only">
+            , scene {index} of {total}, {percent}% charged
+          </span>
         </p>
 
         {/* No percentage beside the battery here: on a 360px phone it pushes the
@@ -153,6 +157,7 @@ export function SceneShell({
           </div>
         )}
 
+        {kicker && <p style={{ marginBottom: 'var(--amp-space-1)', fontSize: 'var(--amp-text-body)', color: 'var(--amp-ink-2)' }}>{kicker}</p>}
         <h1
           ref={headingRef}
           id={headingId}
@@ -192,7 +197,7 @@ export function SceneShell({
 
       {/* ── Action bar ──────────────────────────────────────────────────── */}
       {/* Only when there's something in it: an empty bar's padding is height a phone hasn't got. */}
-      {(action || footer || moreBelow) && (
+      {(action || footer) && (
         <footer
           className="sticky bottom-0 flex flex-col items-stretch"
           style={{
@@ -202,56 +207,10 @@ export function SceneShell({
             background: 'linear-gradient(to top, var(--amp-ground) 70%, transparent)',
           }}
         >
-          {moreBelow && (
-            <button
-              type="button"
-              onClick={() => window.scrollBy({ top: Math.round(window.innerHeight * 0.6), behavior: 'smooth' })}
-              className="amp-press amp-anim-fade inline-flex items-center self-center"
-              style={{
-                gap: 'var(--amp-space-1)',
-                minHeight: 'var(--amp-space-6)',
-                padding: '0 var(--amp-space-3)',
-                borderRadius: 'var(--amp-radius-pill)',
-                background: 'var(--amp-glass-solid)',
-                color: 'var(--amp-ink-2)',
-                fontSize: 'var(--amp-text-meta)',
-              }}
-            >
-              More below
-              <span aria-hidden style={{ display: 'inline-flex', transform: 'rotate(90deg)' }}>
-                <Glyph name="next" size={14} />
-              </span>
-            </button>
-          )}
           {action}
           {footer && <div className="flex justify-center">{footer}</div>}
         </footer>
       )}
     </div>
   )
-}
-
-/**
- * Whether the scene carries on below the fold. The action bar sits on top of
- * the scroll, so without a cue the last row of a tall scene just looks like
- * the end. Re-checked on scroll, resize, and whenever the page changes size
- * (a card expanding, a sheet of chips appearing).
- */
-function useMoreBelow(): boolean {
-  const [more, setMore] = useState(false)
-  useEffect(() => {
-    const el = document.scrollingElement ?? document.documentElement
-    const check = () => setMore(el.scrollHeight - (el.scrollTop + window.innerHeight) > 32)
-    check()
-    window.addEventListener('scroll', check, { passive: true })
-    window.addEventListener('resize', check)
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null
-    ro?.observe(document.body)
-    return () => {
-      window.removeEventListener('scroll', check)
-      window.removeEventListener('resize', check)
-      ro?.disconnect()
-    }
-  }, [])
-  return more
 }

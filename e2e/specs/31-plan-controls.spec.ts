@@ -37,7 +37,7 @@ async function auditSheet(page: Page) {
 }
 
 async function openSheet(page: Page, productId: string, title: string) {
-  await page.locator(`[data-stack-line="${productId}"]`).getByRole('button', { name: 'Manage' }).click()
+  await page.locator(`[data-stack-line="${productId}"]`).getByRole('button').click()
   const sheet = page.getByRole('dialog', { name: `Manage ${title}` })
   await expect(sheet).toBeVisible({ timeout: 15_000 })
   return sheet
@@ -77,7 +77,10 @@ test('how often, skipping the next one and one more in the next box all change t
   expect(changed.lines.find((l) => l.id === pre.id)!.cadenceFrom).toEqual({ cycle: 4, made: 2, last: 2 })
   expect(changed.subscriptionDiscountRate).toBe(0.2)
   expect(before.subscriptionDiscountRate).toBe(0.15)
-  await expect(page.locator(`[data-stack-line="${pre.productId}"]`)).toContainText(/Every 2 months · next/)
+  sheet = await openSheet(page, pre.productId, pre.productTitle)
+  await expect(sheet).toContainText(/Every 2 months · next/)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 
   // Skip the next one: it comes out of that box, and its value is credited.
   sheet = await openSheet(page, pre.productId, pre.productTitle)

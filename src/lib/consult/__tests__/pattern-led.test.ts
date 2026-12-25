@@ -22,10 +22,11 @@ import {
   seeTurn,
   settle,
   stopRound,
-  toHelps,
+  matchesOf,
   whoOf,
 } from '../patterns/round'
 import { patternEffects } from '../patterns/effects'
+import { MOCK_CATALOGUE } from '@/lib/catalogue'
 import { QUESTION_BY_ID, TRAINS_GATE } from '../patterns/questions'
 import { PATTERN_BY_ID } from '../patterns/patterns'
 import { honest, plant, rng, healthy, type Truth } from '../patterns/simulate'
@@ -87,16 +88,12 @@ describe('the pattern-led consult', () => {
     expect(flowReducer(s, { type: 'version', engine: 'patterns' }).answers.engine).toBeNull()
   })
 
-  it('runs the round to the reveal, then what helps, then on to what they already take', () => {
+  it('runs the round to the reveal, then straight on to what they already take', () => {
     const truth = plant(['short-on-sleep'], rng(7))
     let s = play({ ...toRound(), answers: { ...toRound().answers, patterns: newRound('c_test') } }, truth)
     const reveal = roundView(s.answers)
     expect(reveal.kind).toBe('reveal')
     expect(isAnswered('patterns', s.answers)).toBe(false)
-    s = flowReducer(s, { type: 'answer', patch: { patterns: toHelps(s.answers) } })
-    const helps = roundView(s.answers)
-    expect(helps.kind).toBe('helps')
-    expect(roundHeading(helps).heading).toBe('What helps')
     s = flowReducer(s, { type: 'answer', patch: { patterns: finishRound(s.answers) } })
     expect(isAnswered('patterns', s.answers)).toBe(true)
     s = flowReducer(s, { type: 'next' })
@@ -108,7 +105,7 @@ describe('the pattern-led consult', () => {
     const s = play({ ...toRound(), answers: { ...toRound().answers, patterns: newRound('c_test') } }, truth)
     const v = roundView(s.answers)
     if (v.kind !== 'reveal') throw new Error('expected the reveal')
-    expect(v.verdict.findings.map((f) => f.id)).toContain('short-on-sleep')
+    expect(v.matches[0].id).toBe('short-on-sleep')
     const needs = scoreNeeds(s.answers)
     expect(needs.sleep.sources.map((x) => x.why)).toContain(PATTERN_BY_ID['short-on-sleep'].because)
     expect(summarise('patterns', { ...s.answers, patterns: finishRound(s.answers) })).toContain('Short on sleep')
@@ -120,18 +117,17 @@ describe('the pattern-led consult', () => {
     const engine = { ranked: [], notes: [], unmetGoals: [] }
     const done = { ...s.answers, patterns: finishRound(s.answers) }
     const read = buildRead({ consultId: 'c_test', answers: done, engine })
-    expect(read.words).toBe(READ_COPY.roundFound(['Short on sleep']))
+    // The same leads, in the same order, as the reveal showed.
+    const names = matchesOf(done).map((m) => m.name)
+    expect(names[0]).toBe('Short on sleep')
+    expect(read.words).toBe(READ_COPY.roundFound(names))
+    expect(read.closest).toBe('Short on sleep')
+    expect(summarise('patterns', done)).toBe(names.join(', '))
     expect(read.profile).toBeNull()
     expect(read.patterns).toEqual([])
     // After "Not quite", it isn't read back either.
     const notQuite = { ...done, patterns: sayOf(done, 'short-on-sleep', 'not-quite') }
-    expect(buildRead({ consultId: 'c_test', answers: notQuite, engine }).words).not.toContain('Short on sleep')
-  })
-
-  it('reads back "nothing that needs fixing" when the round found nothing', () => {
-    const s = play({ ...toRound(), answers: { ...toRound().answers, patterns: newRound('c_test') } }, healthy())
-    const read = buildRead({ consultId: 'c_test', answers: { ...s.answers, patterns: finishRound(s.answers) }, engine: { ranked: [], notes: [], unmetGoals: [] } })
-    expect(read.words).toBe(READ_COPY.roundNothing)
+    expect(buildRead({ consultId: 'c_test', answers: notQuite, engine }).words).not.toContain('hort on sleep')
   })
 
   it('leaves a finding out of the stack when the person says "Not quite"', () => {
@@ -155,23 +151,63 @@ describe('the pattern-led consult', () => {
     expect(found).toBe(true)
   })
 
-  it('finds nothing to act on for someone with nothing going on, and says so', () => {
+  it('never ends without a match, and says when it’s only a first guess', () => {
     const s = play({ ...toRound(), answers: { ...toRound().answers, patterns: newRound('c_test') } }, healthy())
     const v = roundView(s.answers)
     if (v.kind !== 'reveal') throw new Error('expected the reveal')
     expect(v.verdict.nothingFound).toBe(true)
-    expect(roundHeading(v).heading).toBe('Nothing big stands out')
+    expect(v.matches).toHaveLength(1)
+    expect(v.matches[0].sure).toBe(1)
+    // A guess never sends anyone to their GP.
+    expect(v.matches[0].kind).not.toBe('signpost')
+    expect(roundHeading(v)).toMatchObject({ heading: v.matches[0].name, kicker: 'Most like you' })
   })
 
-  it('offers "See my results" from the eighth answer, and "Keep going" after', () => {
+  it('always matches someone, whatever they tap, within 18 questions', () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      let s = { ...toRound(), answers: { ...toRound().answers, patterns: newRound(`c_${seed}`) } }
+      const rand = rng(seed)
+      for (let i = 0; i < 60; i++) {
+        const v = roundView(s.answers)
+        if (v.kind === 'reveal') break
+        s = { ...s, answers: { ...s.answers, patterns: v.kind === 'turn' ? seeTurn(s.answers) : answerRound(s.answers, v.question.id, v.question.options[Math.floor(rand() * v.question.options.length)].id) } }
+      }
+      const v = roundView(s.answers)
+      if (v.kind !== 'reveal') throw new Error('expected the reveal')
+      expect(v.asked).toBeLessThanOrEqual(18)
+      expect(v.matches.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('moves on to the next match after "Not me", and can put it back', () => {
+    const s = play({ ...toRound(), answers: { ...toRound().answers, patterns: newRound('c_test') } }, plant(['short-on-sleep'], rng(7)))
+    const out = { ...s.answers, patterns: sayOf(s.answers, 'short-on-sleep', 'not-quite') }
+    expect(matchesOf(out)[0].id).not.toBe('short-on-sleep')
+    expect(matchesOf({ ...out, patterns: sayOf(out, 'short-on-sleep', 'not-quite') })[0].id).toBe('short-on-sleep')
+  })
+
+  it('leaves a pre-workout out unless they train and performance is a goal', () => {
+    const consent = { accepted: true as const, version: 'test', at: '2026-09-25T00:00:00Z' }
+    const pre = MOCK_CATALOGUE.find((p) => p.swapGroup === 'pre-workout-stim')!
+    const with_ = (goals: ConsultAnswers['goals'], o: string) => consultGate({ ...toRound(goals).answers, patterns: { ...newRound('c'), answers: [{ q: TRAINS_GATE, o }] }, circuit: { flags: [], none: true }, healthConsent: consent }).keepOut(pre)
+    expect(with_(['energy'], 'three-or-four-times')).toBe('performance isn’t one of your goals')
+    expect(with_(['energy', 'performance'], 'not-at-the-moment')).toBe('it’s made for training')
+    expect(with_(['performance'], 'three-or-four-times')).toBeNull()
+  })
+
+  it('offers "See my results" from the twelfth answer, and "Keep going" after', () => {
     let s = toRound()
     s = { ...s, answers: { ...s.answers, patterns: newRound('c_test') } }
     const answer = honest(healthy())
     const rand = rng(2)
-    for (let i = 0; i < 8; i++) {
+    while (s.answers.patterns!.answers.length < 12) {
       const v = roundView(s.answers)
+      if (v.kind === 'turn') {
+        s = { ...s, answers: { ...s.answers, patterns: seeTurn(s.answers) } }
+        continue
+      }
       if (v.kind !== 'question') throw new Error('expected a question')
-      expect(v.canStop).toBe(i >= 8)
+      expect(v.canStop).toBe(false)
       s = { ...s, answers: { ...s.answers, patterns: answerRound(s.answers, v.question.id, answer(v.question, rand)) } }
     }
     const v = roundView(s.answers)
@@ -240,7 +276,7 @@ describe('the pattern-led consult', () => {
     s = { ...s, answers: { ...s.answers, patterns: stopRound(s.answers) } }
     const reveal = roundView(s.answers)
     if (reveal.kind !== 'reveal') throw new Error('expected the reveal')
-    const lead = reveal.verdict.possible.find((p) => p.settle.length)
+    const lead = reveal.matches.find((p) => p.settleIn > 0)
     if (!lead) return
     s = { ...s, answers: { ...s.answers, patterns: settle(s.answers, lead.id) } }
     let asked = 0

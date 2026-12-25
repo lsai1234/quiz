@@ -75,6 +75,31 @@ export function todayFrom(guide: StackGuide, now: Date, done: readonly string[])
   return items.map((item, n) => ({ item, n })).sort((a, b) => fromWake(a.item.minutes) - fromWake(b.item.minutes) || a.n - b.n).map((x) => x.item)
 }
 
+/** Their guide, the plan's or their latest order's, while their hub is open. */
+export async function openGuide(user: Pick<UserRecord, 'id' | 'email'>, now = new Date()): Promise<StackGuide | null> {
+  const [{ getSubscription }, { listPaidOrdersFor }, { ordersWho }, { getGuide }] = await Promise.all([
+    import('@/lib/db/hub-data'),
+    import('@/lib/orders/repo'),
+    import('./email-proof'),
+    import('@/lib/guide/store'),
+  ])
+  if (!isOpen(await hubAccess(user, now))) return null
+  const token = (await getSubscription(user.id))?.guideToken ?? (await listPaidOrdersFor(await ordersWho(user), '1970-01-01T00:00:00.000Z', 20)).find((o) => o.guideToken)?.guideToken ?? null
+  return token ? getGuide(token) : null
+}
+
+/** What's on today's day to take, for the morning reminder: each one's short name and its time or moment. */
+export async function takeToday(user: Pick<UserRecord, 'id' | 'email'>, now = new Date()): Promise<{ name: string; when: string }[]> {
+  const guide = await openGuide(user, now)
+  if (!guide) return []
+  const [{ getResolvedCatalogue }, { shortNameOf }] = await Promise.all([import('@/lib/catalogue/resolve'), import('@/lib/catalogue/short-name')])
+  const { products } = await getResolvedCatalogue()
+  return todayFrom(guide, now, []).map((i) => {
+    const p = products.find((x) => x.id === i.productId)
+    return { name: p ? shortNameOf(p) : i.title, when: i.time ?? i.moment.charAt(0).toLowerCase() + i.moment.slice(1) }
+  })
+}
+
 /** What a strength session starts with: last time's best set, and what to aim for. */
 async function firstOf(plan: TrainingPlan, s: Session, today: string): Promise<NonNullable<HubHome['todaySession']>['first']> {
   if (s.type !== 'strength' || !s.exercises.length) return null
@@ -250,6 +275,19 @@ export async function hubHome(user: Who, now = new Date()): Promise<HubHome> {
   const { hubOnSale } = await import('@/lib/offer/settings')
   const joinOffer = hubOnSale(settings) && !open && !boxRunning && !membership ? { monthly: settings.hubPrice.monthly } : null
 
+  // About how much of each they have left, from when they last bought it.
+  const { frequencyFor, runOutDays, variantFor } = await import('@/lib/deals/engine')
+  const trainDays = orders.find((o) => o.guideSeed?.day)?.guideSeed?.day.trainDays ?? null
+  const leftOf = (id: string): number | null => {
+    const product = catalogue.find((p) => p.id === id)
+    const order = orders.find((o) => o.lines.some((l) => l.productId === id && l.bonus !== true))
+    const line = order?.lines.find((l) => l.productId === id && l.bonus !== true)
+    const variant = product && line ? variantFor(product, line.variantTitle) : null
+    if (!product || !order || !line || !variant) return null
+    const lasts = runOutDays(product, variant, line.quantity, trainDays ? { trainingFrequency: frequencyFor(trainDays) } : null)
+    return lasts.estimated ? null : Math.max(0, Math.round(lasts.days - (now.getTime() - Date.parse(order.createdAt)) / 86_400_000))
+  }
+
   // "Set up your hub": anything to set up, and not been through it yet.
   const { needsSetup } = await import('./welcome')
   const { welcomeDone } = await import('./welcome-store')
@@ -285,6 +323,7 @@ export async function hubHome(user: Who, now = new Date()): Promise<HubHome> {
             daysLabel: p.daysLabel,
             amount: p.amount,
             serving: p.serving,
+            daysLeft: leftOf(p.id),
             claims: p.claims.map((c) => ({ text: c.wording, condition: c.condition ?? null })),
             warnings: p.warnings,
           })),

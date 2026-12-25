@@ -8,10 +8,12 @@ import { isFounderEmail } from '@/lib/hub/founder'
 /**
  * POST /api/auth/signup
  * Body: { email, password, name?, key? } → { ok, user } | { error }
+ * { later: true } instead of a password: at the monthly checkout, where they
+ * choose one after paying (`/api/auth/set-password`) or sign in with a code.
  * Creates a customer account and signs it in (sets the hub_session cookie).
  */
 export async function POST(req: Request) {
-  let body: { email?: unknown; password?: unknown; name?: unknown; key?: unknown }
+  let body: { email?: unknown; password?: unknown; name?: unknown; key?: unknown; later?: unknown }
   try {
     body = await req.json()
   } catch {
@@ -25,7 +27,8 @@ export async function POST(req: Request) {
   if (!/\S+@\S+\.\S+/.test(email)) {
     return NextResponse.json({ error: 'Enter a valid email address' }, { status: 400 })
   }
-  const weak = passwordProblem(password)
+  const later = body.later === true && !password
+  const weak = later ? null : passwordProblem(password)
   if (weak) return NextResponse.json({ error: weak }, { status: 400 })
   // A founder's address already has a way in (`lib/hub/founder`), so nobody else can claim it here.
   if (isFounderEmail(email) || (await getUserByEmail(email))) {
@@ -35,7 +38,7 @@ export async function POST(req: Request) {
     )
   }
 
-  const user = await createUser({ email, name, passwordHash: hashPassword(password) })
+  const user = await createUser({ email, name, passwordHash: later ? null : hashPassword(password) })
   // Opened from one of our emails to this address: it's theirs, so their orders join now.
   await proveWithKey(user, body.key)
   await startHubSession(user.id)

@@ -26,6 +26,7 @@
 import { journeyOf } from './journey'
 import { pinpointEffects } from './pinpoint/effects'
 import { patternEffects } from './patterns/effects'
+import { whoOf } from './patterns/round'
 import { isOut, leads } from './pinpoint/leads'
 import type { PatternId } from './pinpoint/types'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
@@ -468,6 +469,7 @@ export function consultGate(a: ConsultAnswers): ConsultGate {
 
 
   const plantBased = a.plate ? readPlate(a.plate).plantBased : false
+  const trains = whoOf(a).trains === true
   return {
     exclude,
     why,
@@ -475,6 +477,8 @@ export function consultGate(a: ConsultAnswers): ConsultGate {
       const hit = [...ingredientsOf(product)].find((i) => exclude.has(i))
       if (hit) return why[hit] ?? 'ruled out by your circuit check'
       if (plantBased && !product.dietaryTags.includes('vegan')) return 'it isn’t vegan and your plate is fully plant-based'
+      // A pre-workout is for training: wanting more energy isn't a reason for one on its own.
+      if (familyOf(product) === 'pre-workout' && !(trains && a.goals.includes('performance'))) return trains ? 'performance isn’t one of your goals' : 'it’s made for training'
       const unsuited = proteinOut(a, product.swapGroup)
       if (unsuited) return unsuited
       const covered = shelf.find((s) => SHELF_COVERS[s].includes(product.swapGroup))

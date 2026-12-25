@@ -103,7 +103,7 @@ export function ShopAlaCarte({ lines, partnerDiscountPct, code = null, codeKind 
         className="w-full mt-3 text-[11.5px] underline underline-offset-4 transition-colors"
         style={{ color: 'var(--color-muted)', textDecorationColor: 'var(--color-border)' }}
       >
-        Prefer to buy these separately?
+        {lines.length === 1 ? 'Buy this one separately' : 'Prefer to buy these separately?'}
       </button>
     )
   }

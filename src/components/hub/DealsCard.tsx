@@ -16,8 +16,8 @@ import { emailSwitchedOn } from '@/lib/notify/switched'
  * anything due within 30 days can join early at its own member price, so one
  * parcel covers them. The server prices the box as it changes (free delivery
  * over the founders' line), and the checkout prices it again and never
- * charges more than shown. What's further off is listed with when it opens.
- * Nothing shows while deals are off or there are none.
+ * charges more than shown. Nothing shows until something is within 30 days of
+ * its price opening, or while deals are off.
  */
 
 const day = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
@@ -95,25 +95,24 @@ export function DealsCard({ quiet = false }: { /** Something else on the page is
     return {
       open: deals.filter((d) => d.state === 'open'),
       early: deals.filter((d) => d.state === 'upcoming' && d.boxable),
-      later: deals.filter((d) => d.state === 'upcoming' && !d.boxable),
     }
   }, [state])
 
-  if (!state?.enabled || !state.deals?.length) return null
+  // Only what's close to running out: a price that opens in two months isn't one to read about today.
+  if (!state?.enabled || (!groups.open.length && !groups.early.length)) return null
   const busy = buying.status === 'loading' || buying.status === 'redirecting'
   const toggle = (id: string, on: boolean) => setPicked((p) => (on ? [...new Set([...(p ?? []), id])] : (p ?? []).filter((x) => x !== id)))
   const canBuy = Boolean(box) && groups.open.some((d) => picked?.includes(d.variantId))
   // With nothing open yet, what's due soon is simply coming up.
-  const comingUp = groups.open.length ? groups.later : [...groups.early, ...groups.later]
+  const comingUp = groups.open.length ? [] : groups.early
 
   return (
     <div data-deals id="deals">
       <Card padding="roomy" glow={groups.open.length ? 'positive' : undefined}>
         <div className="flex items-center justify-between" style={{ gap: 'var(--space-3)' }}>
-          <p style={eyebrow}>{C.eyebrow}</p>
+          <h2 style={{ ...strong, fontSize: 'var(--text-title)', fontFamily: 'var(--font-display)' }}>{C.heading}</h2>
           {groups.open.length > 0 && <Badge tone="positive" dot>{HUB_COPY.dealsOpen(groups.open.length)}</Badge>}
         </div>
-        <h2 style={{ ...strong, fontSize: 'var(--text-title)', fontFamily: 'var(--font-display)', marginTop: 'var(--space-2)' }}>{C.heading}</h2>
         <p style={{ color: 'var(--ink-2)', fontSize: 'var(--text-body-sm)', lineHeight: 'var(--leading-body)', marginTop: 'var(--space-2)' }}>{C.intro}</p>
 
         {groups.open.length > 0 && (

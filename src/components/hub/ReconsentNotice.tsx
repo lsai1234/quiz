@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/components/system'
 import { tint } from '@/lib/ui/tokens'
 import type { ConsentStanding } from '@/lib/legal/campaign'
@@ -10,7 +10,7 @@ interface Notice {
   body: string[]
 }
 
-interface Payload {
+export interface ConsentPayload {
   standing: ConsentStanding
   notice: Notice | null
   documents: { id: string; version: string; title: string }[]
@@ -28,20 +28,9 @@ interface Payload {
  *
  * So: what changed, in plain words, with the option to do nothing.
  */
-export function ReconsentNotice() {
-  const [payload, setPayload] = useState<Payload | null>(null)
-  const [dismissed, setDismissed] = useState(false)
+export function ReconsentNotice({ payload, onSettled }: { payload: ConsentPayload; /** Accepted, or left for now. */ onSettled: () => void }) {
   const [saving, setSaving] = useState(false)
-  const [done, setDone] = useState(false)
-
-  useEffect(() => {
-    fetch('/api/hub/consent')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d && setPayload(d))
-      .catch(() => {})
-  }, [])
-
-  if (!payload?.notice || dismissed || done) return null
+  if (!payload.notice) return null
 
   const terms = payload.documents.find((d) => d.id === 'terms')
   const disclaimer = payload.documents.find((d) => d.id === 'disclaimer')
@@ -55,12 +44,12 @@ export function ReconsentNotice() {
       body: JSON.stringify({ accepted: true, termsVersion: terms.version, disclaimerVersion: disclaimer.version }),
     })
     setSaving(false)
-    if (res.ok) setDone(true)
+    if (res.ok) onSettled()
   }
 
   return (
     <div
-      className="rounded-2xl p-4 mb-4"
+      className="rounded-2xl p-4"
       style={{
         background: 'var(--surface-1)',
         border: '1px solid var(--edge-strong)',
@@ -70,7 +59,7 @@ export function ReconsentNotice() {
         <p className="text-sm font-bold text-[var(--ink-1)]" style={{ fontFamily: 'var(--font-display)' }}>
           {payload.notice.headline}
         </p>
-        <Button variant="ghost" size="sm" icon="x" aria-label="Dismiss" onClick={() => setDismissed(true)} className="-mr-1 -mt-1" />
+        <Button variant="ghost" size="sm" icon="x" aria-label="Dismiss" onClick={onSettled} className="-mr-1 -mt-1" />
       </div>
 
       {payload.notice.body.map((line) => (
@@ -98,7 +87,7 @@ export function ReconsentNotice() {
         </a>
         {/* Saying this out loud is the point. A member who does not know they can
             decline has not really been given a choice. */}
-        <Button variant="ghost" size="sm" fullWidth={false} onClick={() => setDismissed(true)} className="underline">
+        <Button variant="ghost" size="sm" fullWidth={false} onClick={onSettled} className="underline">
           Not now — nothing changes
         </Button>
       </div>

@@ -12,13 +12,26 @@ import {
   addBoosterSlot,
   removeOptionalSlot,
 } from '@/lib/stack-blueprint/helpers'
-import { calculatePricing, buildSubscriptionPlan, formatGBP, getPricingConfig, getSubscriptionProduct, levelSubscriptionRate, planComparison, servingsEachTime } from '@/lib/stack-blueprint/pricing'
+import { calculatePricing, buildSubscriptionPlan, formatGBP, getPricingConfig, getSubscriptionProduct, planComparison, servingsEachTime } from '@/lib/stack-blueprint/pricing'
 import { planTiers, tierPlanFor, type TierPlan } from '@/lib/stack-blueprint/tier-plan'
 import { boxOn, levelForCount, startingBox } from '@/lib/offer/box'
-import { chargeView } from '@/lib/offer/levels'
 import { BOX_COPY } from '@/lib/offer/box-copy'
 import { dayFromQuiz, routineFor } from '@/lib/routine'
-import { BoxBuilder, type BoxRow } from './BoxBuilder'
+import { BoxBuilder, PLAN_ANCHOR, flavourChoices, type BoxRow } from './BoxBuilder'
+import { DarkInset, FoldRow, FoldRows } from './FoldRows'
+import { EmailBox } from './EmailBox'
+import { YourDay } from './YourDay'
+import { AmpFound, hasAmpFound } from './YouScene'
+import { LIGHT_TOKENS, YOU_PALETTE as P } from './you-palette'
+import { goalLabels } from '@/lib/quiz-goals'
+import { cardFacts, usageFor } from '@/lib/results/card-facts'
+import { packLengthLabel } from '@/lib/product-facts'
+import { interchangeableVariants } from '@/lib/shop/per-serving'
+import { ShareAfterOrder } from '@/components/share-card/ShareAfterOrder'
+import { READ_COPY } from '@/lib/consult/read-copy'
+import { saveShareForOrder } from '@/lib/share-card/after-order'
+import { MEMBER_HUB_TERMS_PATH } from './HubPreview'
+import { useQuizArmState } from '@/lib/experiments/client'
 import { ProductDetailSheet } from './ProductDetailSheet'
 import type { StackSlotEntry } from '@/lib/stack-blueprint'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
@@ -29,7 +42,7 @@ import { useStackCheckout } from '@/hooks/useStackCheckout'
 import { StackHero } from './StackHero'
 import { StackDeck } from './StackDeck'
 import { YouScene, type YouSceneItem } from './YouScene'
-import { explainProductSafe, whatWeChecked, type ProductExplanation } from '@/lib/results'
+import { explainProductSafe, notTakenYet, ruledOut, whatWeChecked, type ProductExplanation } from '@/lib/results'
 import { CLAIMS } from '@/lib/consult/claims'
 import { consultTierPlans } from '@/lib/consult/tiers'
 import type { SlotType } from '@/lib/stack-blueprint/factory'
@@ -71,12 +84,6 @@ import { withoutExcluded } from '@/lib/consult/exclusions'
 import { UpgradesCard } from './UpgradesCard'
 import { defaultVariantId } from '@/lib/catalogue/variants'
 import { AccountGate } from '@/components/auth/AccountGate'
-import { ShareSheet } from '@/components/share-card/ShareSheet'
-import { GiveawayEntry } from '@/components/share-card/GiveawayEntry'
-import { StackEmailGate } from './StackEmailGate'
-import { giveawayOver } from '@/lib/competition/dates'
-import { emailGiven } from '@/lib/stack-emails/client'
-import { ShareStackButton } from '@/components/share-card/ShareStackButton'
 import { buildSharePayload } from '@/lib/share-card/payload'
 import { ConsentGate } from '@/components/legal/ConsentGate'
 import { funnel } from '@/lib/analytics/quiz'
@@ -211,6 +218,8 @@ function StackTierSelector({
   )
 }
 
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
 /**
  * The deck's heading. "Swipe to see all 5" says how many there are and that the
  * rest are off to the side; with one or two products there is less to say.
@@ -256,15 +265,13 @@ function StackPanel({ children }: { children: ReactNode }) {
  * depends on state that lives in this component (a partner's code, a claim).
  */
 export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } = {}) {
-  // From 1 January "Save your stack" takes the giveaway's place, unless they already gave an email this visit.
-  const [hadEmail] = useState(() => (typeof window === 'undefined' ? false : emailGiven()))
   const {
     stackBlueprint, setStackBlueprint, planType, setPlanType, answers, setAnswer,
     stackLevel, setStackLevel, subscriptionUsage, setSubscriptionUsage, subscriptionCustomised, setSubscriptionCustomised,
     revealedIntroDiscount, setRevealedIntroDiscount, consultExclusions,
   } = useQuizStore()
   const [journeyOpen, setJourneyOpen] = useState(false)
-  const [shareOpen, setShareOpen] = useState(false)
+  const { arm: quizArm } = useQuizArmState()
   // What to do if a product becomes unavailable — chosen in the subscription
   // journey, carried to checkout so it's stored with the plan rather than asked
   // for afterwards. Defaults to keeping the plan whole.
@@ -667,8 +674,11 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
           const p = products.find((x) => x.id === (slot.recommendedProductId || slot.selectedProductId))
           return { id: slot.slotId, price: p?.variants.find((v) => v.available)?.price ?? p?.basePrice ?? 0 }
         }),
+        // Where the one-off saving starts: a box just short of it takes one more.
+        { savesFrom: getPricingConfig().bundleTiers.find((t) => t.minSubtotal != null && t.minItems == null)?.minSubtotal ?? null },
       ),
-    [boxList, products],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pricingVersion stands in for the module-level config
+    [boxList, products, pricingVersion],
   )
   /*
     The starting box is fixed at their first change. Until then it follows the
@@ -770,16 +780,9 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on the refusal itself
   }, [checkoutState])
 
-  // The box is the offer; "Just want one?" is the quiet way out of it, and the
-  // bar follows it only once they have tapped it.
-  const [option, setOption] = useState<'core' | 'stack'>('stack')
-  // A founder code is for the stack (it sets the stack's price), so with one
-  // applied the bar follows the stack.
-  const chosen: 'core' | 'stack' = core && !founderKind ? option : 'stack'
   const chooseDepth = useCallback(
     (level: StackLevel) => {
       setStackLevel(level)
-      setOption('stack')
     },
     [setStackLevel],
   )
@@ -841,6 +844,27 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
     [routineDay, answers.primaryGoal, answers.goals, answers.name, answers.trainingType, answers.trainingExperience, answers.trainingFocus, activeBlueprint.stackName],
   )
 
+  /**
+   * The share card's snapshot.
+   *
+   * Built here rather than inside the sheet so it is taken from the stack as it
+   * stands on screen — after tier changes and product swaps — which is the stack
+   * they ordered: the page after the order offers it (`saveShareForOrder`). Its headline is
+   * the stack's own name, the same one the You scene shows.
+   *
+   * `answers.name` is passed so the builder can keep it off the card. Showing
+   * it is the separate `showFirstName` flag, and it stays off until there is a
+   * control for it.
+   */
+  const sharePayload = useMemo(
+    () =>
+      buildSharePayload(activeBlueprint, null, products, {
+        customerName: answers.name,
+        code: partnerCode?.code ?? null,
+      }),
+    [activeBlueprint, products, answers.name, partnerCode],
+  )
+
   const placeOrder = useCallback(
     (deliveryAddress?: SupplierAddress | null) =>
       checkout(activeBlueprint, products, starterPlanType ?? planType, answers, {
@@ -862,7 +886,7 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
   const handleCheckout = useCallback(() => {
     // An empty box is not an order (its button says to switch one on).
     if (activeSlots.length === 0) return
-    setOption('stack')
+    saveShareForOrder(sharePayload)
     if (claiming || freeCode) {
       setAddressOpen(true)
       // The form is by the receipt; the box's button can be a long way up.
@@ -870,7 +894,7 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
       return
     }
     void placeOrder()
-  }, [activeSlots.length, claiming, freeCode, placeOrder])
+  }, [activeSlots.length, claiming, freeCode, placeOrder, sharePayload])
 
   const pricing = calculatePricing(activeBlueprint, products, answers, undefined, subOpts)
   const subscriptionPlan = useMemo(
@@ -878,27 +902,6 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
     [activeBlueprint, products, answers, subOpts],
   )
   const slotTitleById = Object.fromEntries(blueprint.slots.map((s) => [s.slotId, s.title]))
-
-  /**
-   * The share card's snapshot.
-   *
-   * Built here rather than inside the sheet so it is taken from the stack as it
-   * stands on screen — after tier changes and product swaps — which is the stack
-   * the customer is actually looking at when they press Share. Its headline is
-   * the stack's own name, the same one the You scene shows.
-   *
-   * `answers.name` is passed so the builder can keep it off the card. Showing
-   * it is the separate `showFirstName` flag, and it stays off until there is a
-   * control for it.
-   */
-  const sharePayload = useMemo(
-    () =>
-      buildSharePayload(activeBlueprint, null, products, {
-        customerName: answers.name,
-        code: partnerCode?.code ?? null,
-      }),
-    [activeBlueprint, products, answers.name, partnerCode],
-  )
 
   /*
     The You scene: every product on screen (the depth chosen, swaps and add-ons
@@ -1081,33 +1084,19 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
     return () => io.disconnect()
   }, [ctaEl])
 
-  /*
-    "Start here" has its own buy button. While it is on screen the bar would be
-    the same purchase twice, or a different one sitting on top of it, so it
-    steps aside there too.
-  */
-  const [offerCtaEl, setOfferCtaEl] = useState<HTMLButtonElement | null>(null)
-  const [offerCtaOnScreen, setOfferCtaOnScreen] = useState(false)
-  useEffect(() => {
-    if (!offerCtaEl || typeof IntersectionObserver === 'undefined') {
-      setOfferCtaOnScreen(false)
-      return
-    }
-    const io = new IntersectionObserver(([entry]) => setOfferCtaOnScreen(entry.isIntersecting), {
-      rootMargin: '0px 0px -96px 0px',
-    })
-    io.observe(offerCtaEl)
-    return () => io.disconnect()
-  }, [offerCtaEl])
-
-  const showStickyBar = !swapSlot && !journeyOpen && !shareOpen && !ctaOnScreen && !offerCtaOnScreen
-    && (activeSlots.length > 0 || option === 'core')
+  const showStickyBar = !swapSlot && !journeyOpen && !ctaOnScreen
+    && activeSlots.length > 0
     && checkoutState.status !== 'needs-account'
     && checkoutState.status !== 'needs-consent'
+  const continueToPlan = () => {
+    const plan = document.getElementById(PLAN_ANCHOR)
+    const still = reducedMotion || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    plan?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
+    plan?.focus({ preventScroll: true })
+  }
   const leavingForStripe = checkoutState.status === 'redirecting'
   const startWithCore = useCallback(() => {
     if (!core || checkoutState.status === 'loading' || leavingForStripe || coreWithdrawn) return
-    setOption('core')
     void buyCore({
       variantId: core.variant.id,
       productTitle: core.product.title,
@@ -1116,7 +1105,6 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
       hero: core.kind === 'hero',
     })
   }, [core, checkoutState.status, leavingForStripe, coreWithdrawn, buyCore, coreOverride])
-  const barOnCore = chosen === 'core' && core !== null
 
   // Funnel: the built-bundle screen was reached (once), and the checkout
   // start/success transitions — closing the quiz → checkout conversion loop.
@@ -1159,8 +1147,13 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
   // out, and nothing ruled out there can come back in here (H9): omega-3 is not
   // an extra for somebody on blood thinners.
   const offerableProducts = useMemo(
-    () => withoutExcluded(inStockOnly(products), consultExclusions),
-    [products, consultExclusions],
+    () => {
+      if (consultExclusions) return withoutExcluded(inStockOnly(products), consultExclusions)
+      // The quiz's own rules, the same way: what they avoid, already take or shouldn't have.
+      const kept = answers.consultExcluded?.length ? { consultId: '', excluded: answers.consultExcluded, pharmacistNote: false } : null
+      return withoutExcluded(inStockOnly(products), kept).filter((p) => !ruledOut(p, answers))
+    },
+    [products, consultExclusions, answers],
   )
 
   // Booster candidates: isBoosterEligible, not already in stack, ordered by
@@ -1255,36 +1248,57 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
           : explainProductSafe({ product, slotType: slot.slotType as SlotType, answers })?.sentence ?? null
         // The core offer's own line (the hero's approved reason, or the top pick's) where there's no other.
         const coreLine = core && product.id === core.product.id ? core.reason : null
-        const reason = sentence ?? coreLine ?? (slot.addedByUser ? BOX_COPY.added : BOX_COPY.picked)
-        const price = product.variants.find((v) => v.id === slot.selectedVariantId)?.price ?? product.basePrice
-        return [{ id: slot.slotId, product, reason, on: boxSelected.has(slot.slotId), price }]
+        const reason = sentence ?? coreLine ?? (slot.addedByUser ? BOX_COPY.added : consult ? BOX_COPY.picked : notTakenYet(product, answers) ?? BOX_COPY.picked)
+        // How long it lasts, on the same figure as its details.
+        const facts = cardFacts({ product, selectedVariantId: slot.selectedVariantId, answers, usage: usageFor(subscriptionUsage, product, getSubscriptionProduct(product, products)) })
+        return [{
+          id: slot.slotId,
+          product,
+          reason,
+          on: boxSelected.has(slot.slotId),
+          price: facts.price,
+          lasts: facts.packMonths != null ? capitalise(packLengthLabel(facts.packMonths)) : null,
+          flavours: flavourChoices(interchangeableVariants(product, facts.variant)),
+          flavourId: facts.variant?.id ?? null,
+        }]
       }),
-    [boxList, products, consultRead, answers, boxSelected, core],
+    [boxList, products, consultRead, answers, boxSelected, core, subscriptionUsage],
   )
   const toggleBox = useCallback(
     (slotId: string) => {
       const on = !boxSelected.has(slotId)
       freezeStart()
-      // Back to the box: the bar follows it again after "Just want one?".
-      setOption('stack')
       setBoxOn(slotId, on)
       if (on) funnel.stackAdd({ productId: boxList.find((s) => s.slotId === slotId)?.selectedProductId ?? slotId })
       else funnel.stackRemove({ slotId })
     },
     [boxSelected, setBoxOn, boxList, freezeStart],
   )
-  // Products to add to reach the next line: the ones switched off first, then new ones.
-  const boxAddOns = useMemo(
-    () => [...boxRows.filter((r) => !r.on).map((r) => r.product), ...boosters].filter((p, i, all) => all.findIndex((x) => x.id === p.id) === i),
-    [boxRows, boosters],
-  )
+  /*
+    Listed: what's on, and anything that was on and has just been switched off,
+    so it can be put straight back. The rest are behind "Add something else":
+    picks that started off, then products they could add.
+  */
+  const touched = new Set([...boxStart, ...boxChoice.on, ...boxChoice.off])
+  const listedRows = boxRows.filter((row) => row.on || touched.has(row.id))
+  const extraRows: BoxRow[] = [
+    ...boxRows.filter((row) => !listedRows.includes(row)),
+    ...(founderKind ? [] : boosters)
+      .filter((p) => !boxRows.some((row) => row.product.id === p.id))
+      .map((p) => ({
+        id: `extra-${p.id}`,
+        product: p,
+        reason: consultExclusions ? null : explainProductSafe({ product: p, slotType: (p.stackSlots[0] ?? 'health') as SlotType, answers })?.sentence ?? null,
+        on: false,
+        price: (p.variants.find((v) => v.available) ?? p.variants[0])?.price ?? p.basePrice,
+      })),
+  ]
   const addToBox = useCallback(
     (product: CatalogueProduct) => {
       const row = boxRows.find((r) => r.product.id === product.id)
       if (row) toggleBox(row.id)
       else {
         freezeStart()
-        setOption('stack')
         handleAddBooster(product)
       }
     },
@@ -1300,48 +1314,190 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
   const detailSlot = detailSlotId ? blueprint.slots.find((s) => s.slotId === detailSlotId) ?? null : null
   const detailProduct = detailSlot ? products.find((p) => p.id === detailSlot.selectedProductId) : undefined
 
+  const isSubNow = canSubscribeStack && planType === 'subscription'
+  const canPromo = showPromo && promo && promoPrices
+  /* The scratch card, the advertised code and the code box: the money a code moves, beside the button it moves. */
+  const codeArea = (
+    <div className="mt-4 flex flex-col" style={claiming ? undefined : LIGHT_TOKENS}>
+      {canPromo && (
+        <CheckoutPromo
+          key={promo.code}
+          promo={promo}
+          before={promoPrices.before}
+          after={promoPrices.after}
+          scope={promoPrices.scope}
+          applied={promoApplied}
+          onApply={applyPromo}
+          onRemove={removePromo}
+          onEnded={promoEnded}
+        />
+      )}
+      {/* The advertised code carries its own applied state and Remove, so the
+          box steps aside while the card is showing it rather than saying it
+          twice. Only then: during a claim there is no card, and the box is
+          the one place a typed code can be seen and taken off. */}
+      {!(showPromo && promoApplied) && (
+        <div className="mb-3 flex flex-col [&>button]:min-h-[44px] [&>button]:self-center">
+          <PartnerCodeBox
+            subtotal={planType === 'subscription' ? pricing.subscriptionTotal : pricing.oneOffSubtotal}
+            applied={partnerCode}
+            onChange={setPartnerCode}
+            prompt={showPromo ? 'Got a different code?' : undefined}
+          />
+          {(codeRefusal || codeBeatsBonus) && (
+            <p role="status" className="text-[12px] leading-snug mt-1.5" style={{ color: 'var(--color-text-2)' }}>
+              {codeRefusal ?? codeBeatsBonus}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+  /* The one form in the journey: a claim, or a free founder code. */
+  const addressForm = (claiming || freeCode) && addressOpen && (
+    <StarterDeliveryForm
+      busy={checkoutState.status === 'loading'}
+      error={checkoutState.status === 'error' ? checkoutState.messages[0] : null}
+      onCancel={() => {
+        setAddressOpen(false)
+        resetCheckout()
+      }}
+      onSubmit={(address) => void placeOrder(address)}
+    />
+  )
+  const deck = (
+    <StackDeck
+      slots={activeSlots}
+      products={products}
+      planType={planType}
+      answers={answers}
+      usage={subscriptionUsage}
+      onChangeProduct={handleOpenSwap}
+      onChangeVariant={handleChangeVariant}
+      onRemove={claiming ? handleRemove : (slotId: string) => boxSelected.has(slotId) && toggleBox(slotId)}
+      // Only when there is something to add: its empty state would be a blank last card.
+      trailing={boosters.length > 0 ? <UpgradesCard boosters={boosters} onAdd={claiming ? handleAddBooster : addToBox} /> : undefined}
+    />
+  )
+  const folds = (
+    <FoldRows>
+      {consultRead && hasAmpFound(consultRead, checkLines) && (
+        <FoldRow id="amp-found" title={BOX_COPY.rows.ampFound}>
+          <AmpFound read={consultRead} checks={checkLines} />
+        </FoldRow>
+      )}
+      {activeSlots.length > 0 && (
+        <FoldRow id="contents" title={BOX_COPY.rows.contents}>
+          <DarkInset padded={false}>{deck}</DarkInset>
+        </FoldRow>
+      )}
+      {routine && activeSlots.length > 0 && (
+        <FoldRow id="when" title={BOX_COPY.rows.when}>
+          <YourDay routine={routine} />
+        </FoldRow>
+      )}
+      {canSubscribeStack && subscriptionPlan.length > 0 && (
+        <FoldRow id="monthly" title={BOX_COPY.rows.monthly}>
+          <DarkInset>
+            <p className="mb-3 text-[13px] font-bold" style={{ fontFamily: 'var(--font-display)' }}>
+              {BOX_COPY.lands}
+            </p>
+            <SubscriptionProtocol
+              plan={subscriptionPlan}
+              answers={answers}
+              slotTitleById={slotTitleById}
+              minMonths={pricing.subscriptionMinMonths}
+              monthlyTotal={pricing.subscriptionTotal}
+              firstMonth={pricing.subscriptionFirstMonth}
+              introPct={pricing.subscriptionIntroDiscountPct}
+            />
+            <button
+              type="button"
+              onClick={() => setJourneyOpen(true)}
+              className="mt-3 flex min-h-[44px] w-full items-center justify-between text-left text-[13px] font-semibold"
+              style={{ color: 'var(--color-text-2)', fontFamily: 'var(--font-display)' }}
+            >
+              {BOX_COPY.quantities}
+              <Icon name="chevron-right" size={15} />
+            </button>
+          </DarkInset>
+        </FoldRow>
+      )}
+      {core && !coreWithdrawn && !founderKind && (
+        <FoldRow id="one" title={BOX_COPY.rows.one}>
+          <p className="text-[14px] leading-snug" style={{ color: P.ink2 }}>
+            {BOX_COPY.justOneLine(titleOf(core.product), coreTotal)}
+          </p>
+          <button
+            type="button"
+            onClick={startWithCore}
+            disabled={coreBusy || checkoutState.status === 'loading' || leavingForStripe}
+            className="mt-3 min-h-[48px] w-full rounded-2xl text-[15px] font-bold disabled:opacity-60"
+            style={{ background: P.ink, color: P.card, fontFamily: 'var(--font-display)' }}
+            data-just-one
+          >
+            {coreBusy ? BOX_COPY.going : BOX_COPY.justOneCta(titleOf(core.product))}
+          </button>
+          {(coreState.status === 'error' || coreState.status === 'changed') && coreState.message && (
+            <p role="status" className="mt-2 text-[13px] leading-snug" style={{ color: P.ink2 }}>
+              {coreState.message}
+            </p>
+          )}
+        </FoldRow>
+      )}
+      <FoldRow id="email" title={BOX_COPY.rows.email}>
+        <EmailBox
+          productIds={activeSlots.flatMap((sl) => sl.selectedProductId ?? [])}
+          quiz={consultExclusions ? 'consult' : quizArm === 'v2' ? 'v2' : 'quiz'}
+        />
+      </FoldRow>
+    </FoldRows>
+  )
+
   const box =
-    claiming || checkoutState.status === 'mock-complete' || boxRows.length === 0 ? null : (
+    claiming || boxRows.length === 0 ? null : (
       <BoxBuilder
-        rows={boxRows}
+        rows={listedRows}
+        extras={extraRows}
         onToggle={toggleBox}
+        onAdd={addToBox}
         onOpen={setDetailSlotId}
-        isSub={canSubscribeStack && planType === 'subscription'}
+        onFlavour={(slotId, variantId) => {
+          freezeStart()
+          handleChangeVariant(slotId, variantId)
+        }}
+        isSub={isSubNow}
         canSubscribe={canSubscribeStack}
         onPlanChange={setPlanType}
         monthlyPct={pricing.subscriptionDiscountPct}
-        comparison={planCompare}
+        sameMonth={planCompare && planCompare.perMonthSaving > 0.5 ? planCompare.oneOffPerMonth : null}
+        noMonthly={
+          onceOnlyCode
+            ? BOX_COPY.monthlyCode
+            : pricing.subscriptionItemCount === 0
+              ? BOX_COPY.monthlyNone
+              : BOX_COPY.monthlyMin(getPricingConfig().minSubscriptionMonthly, pricing.subscriptionTotal)
+        }
         oneOff={starterStack ? 0 : pricing.oneOffTotal}
         monthly={pricing.subscriptionTotal}
+        free={starterStack !== null}
         ladder={ladder}
-        charge={chargeView({
-          count: activeSlots.length,
-          plan: canSubscribeStack && planType === 'subscription' ? 'subscription' : 'oneoff',
-          services: { ...offerSettings.services, trainer: trainerLive(offerSettings) },
-          ratePct: (l) => Math.round(levelSubscriptionRate(l) * 100),
-        })}
-        addOns={founderKind ? [] : boxAddOns}
-        onAdd={addToBox}
-        giftConditions={bonusLine ? giftConditions : null}
-        core={
-          core && !coreWithdrawn && !founderKind
+        gift={
+          bonusLine
             ? {
-                title: titleOf(core.product),
-                total: coreTotal,
-                onStart: startWithCore,
-                disabled: coreBusy || checkoutState.status === 'loading' || leavingForStripe,
-                message: coreState.status === 'error' || coreState.status === 'changed' ? coreState.message ?? null : null,
+                title: bonusLine.kind === 'comes-with' ? titleOf(bonusLine.choice.product) : bonusLine.title,
+                has: bonusLine.kind === 'comes-with',
+                conditions: giftConditions,
               }
             : null
         }
         onCheckout={handleCheckout}
         busy={checkoutState.status === 'loading' || leavingForStripe}
         messages={checkoutState.status === 'error' ? checkoutState.messages : []}
-        onCtaRef={setOfferCtaEl}
-        routine={routine}
+        onCtaRef={setCtaEl}
         hub={{
           productIds: activeSlots.map((sl) => sl.selectedProductId).filter((id): id is string => Boolean(id)),
-          plan: canSubscribeStack && planType === 'subscription' ? 'subscription' : 'oneoff',
+          plan: isSubNow ? 'subscription' : 'oneoff',
           guide: guideSeed,
           training: offerSettings.services.training,
           deals: offerSettings.services.deals,
@@ -1349,50 +1505,89 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
           trainer: trainerLive(offerSettings) ? publicTrainer(offerSettings.trainer, offerSettings.services.training) : null,
           hubMonthly: hubValue(offerSettings) != null ? offerSettings.hubPrice.monthly : null,
         }}
-        monthlyMin={
-          !canSubscribeStack && !onceOnlyCode && pricing.subscriptionItemCount > 0 && !pricing.subscriptionMinOrderMet
-            ? { min: getPricingConfig().minSubscriptionMonthly, now: pricing.subscriptionTotal }
-            : null
-        }
         delivery={
           starterStack
             ? null
             : costPrice
             ? costDeliveryFor(
-                canSubscribeStack && planType === 'subscription'
+                isSubNow
                   ? subscriptionPlan.map((l) => ({ productId: l.product.id, variantId: l.variantId, quantity: l.unitsPerShipment }))
                   : activeSlots.map((s) => ({ productId: s.selectedProductId ?? '', variantId: s.selectedVariantId, quantity: 1 })),
                 products,
               )
-            : customerDeliveryCharge(canSubscribeStack && planType === 'subscription' ? pricing.subscriptionTotal : pricing.oneOffSubtotal, 'uk-1', getPricingConfig())
+            : customerDeliveryCharge(isSubNow ? pricing.subscriptionTotal : pricing.oneOffSubtotal, 'uk-1', getPricingConfig())
         }
+        code={
+          <>
+            {isSubNow && !costPrice && scratchRevealAvailable() && subscriptionPlan.length > 0 && (
+              <div className="mt-4">
+                <DarkInset>
+                  <ScratchToReveal monthlyTotal={pricing.subscriptionTotal} revealed={revealedIntroDiscount} onReveal={setRevealedIntroDiscount} />
+                </DarkInset>
+              </div>
+            )}
+            {codeArea}
+            {addressForm && <DarkInset>{addressForm}</DarkInset>}
+          </>
+        }
+        folds={folds}
       />
     )
 
-  const youScene = (withProducts: boolean) => (
+  const closest = consultRead?.closest ?? consultRead?.patterns[0]?.name
+  const picked = closest
+    ? READ_COPY.mostLikeYou(closest)
+    : goalLabels([answers.primaryGoal, ...(answers.goals ?? [])]).length > 0
+      ? BOX_COPY.youPicked(goalLabels(answers.goals?.length ? answers.goals : [answers.primaryGoal]))
+      : null
+
+  const youScene = (withProducts: boolean, children?: ReactNode) => (
     <YouScene
       name={answers.name}
       source={stackBlueprint ? (consultExclusions ? 'consult' : 'quiz') : null}
       stackName={stackBlueprint || (!catalogueLoading && !isLive) ? activeBlueprint.stackName : null}
+      picked={picked}
       // With the box, the box lists the products (and why); without it, the scene does.
       items={withProducts && !box ? youItems : []}
       checks={withProducts ? checkLines : []}
       read={consultRead}
       reducedMotion={reducedMotion}
-      offer={withProducts ? box : null}
-      foldLabels={{ open: BOX_COPY.more, close: BOX_COPY.less }}
+      offer={
+        children ??
+        (withProducts && box ? (
+          <>
+            {/* What the safety check ruled out, before anything is offered. */}
+            {consultExclusions?.pharmacistNote && (
+              <div className="relative mt-4" style={LIGHT_TOKENS}>
+                <ConsultNote exclusions={consultExclusions} />
+              </div>
+            )}
+            {box}
+          </>
+        ) : null)
+      }
+      footer={
+        withProducts && box ? (
+          <p className="relative mt-6 text-center text-[12px] leading-relaxed" style={{ color: P.ink3 }}>
+            {BOX_COPY.gp}{' '}
+            <a href={MEMBER_HUB_TERMS_PATH} className="whitespace-nowrap underline underline-offset-2">
+              {BOX_COPY.hubTerms}
+            </a>
+          </p>
+        ) : null
+      }
     />
   )
 
   if (!blueprint || catalogueLoading || !offerReady) {
     return (
       <>
-        {youScene(false)}
-        <StackPanel>
-          <div className="flex items-center justify-center min-h-[60vh]">
-            <p className="text-[var(--color-muted)] text-sm">Building your stack…</p>
-          </div>
-        </StackPanel>
+        {youScene(
+          false,
+          <p className="flex min-h-[40vh] items-center justify-center text-sm" style={{ color: P.ink2 }} role="status">
+            Building your box…
+          </p>,
+        )}
       </>
     )
   }
@@ -1421,7 +1616,7 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
       <StackPanel>
         <div className="flex flex-col items-center justify-center gap-2 min-h-[60vh] px-8 text-center">
           <p className="text-sm font-bold" style={{ color: 'var(--color-text)', fontFamily: 'var(--font-display)' }}>
-            Your stack isn’t here yet
+            Your box isn’t here yet
           </p>
           <p className="text-xs leading-relaxed" style={{ color: 'var(--color-muted)' }}>
             Take the quick quiz and we’ll build one from the products we actually stock.
@@ -1437,7 +1632,6 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
   if (checkoutState.status === 'mock-complete') {
     return (
       <>
-        {youScene(true)}
         <StackPanel>
           <CheckoutSuccess
             plan={checkoutState.plan}
@@ -1452,6 +1646,9 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
             onBack={resetCheckout}
             guideToken={checkoutState.guide ?? null}
           />
+          <div className="mx-auto max-w-lg px-5">
+            <ShareAfterOrder />
+          </div>
         </StackPanel>
       </>
     )
@@ -1460,261 +1657,82 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
   return (
     <>
       {youScene(true)}
-      <StackPanel>
-        <div className="pb-28">
-          {/* What the circuit check ruled out, before anything is offered. */}
-          {consultExclusions && <ConsultNote exclusions={consultExclusions} />}
-
-          {/* A partner's free starter keeps its sizes (the goods cap); everybody
-              else's box, plan and rewards are in the You scene above. */}
-          {claiming && (
-            <>
-              <StackHero
-                blueprint={activeBlueprint}
-                productCount={activeSlots.length}
-                totalPrice={pricing.oneOffTotal}
-                monthlyPrice={pricing.subscriptionTotal}
-                canSubscribe={false}
-              />
-              <div className="h-px bg-[var(--color-border)] mx-5" />
-            </>
-          )}
-
-          {showTiers && (
-            <div className="pt-6">
-              <StackTierSelector
-                tiers={tierPlans}
-                current={activeLevel}
-                chosen={chosen === 'stack'}
-                minMonthly={getPricingConfig().minSubscriptionMonthly}
-                oneOffOnly
-                onChange={chooseDepth}
-              />
-            </div>
-          )}
-
-          {/* What's in the box, one card each: flavours, swaps and the numbers. */}
-          {activeSlots.length > 0 && (
-          <div ref={stackRef} className="pt-7" style={{ scrollMarginTop: 16 }}>
-            <p
-              className="px-5 max-w-lg mx-auto text-[10px] font-bold tracking-widest uppercase text-[var(--color-muted)] mb-4"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
-              {deckHeading(activeSlots.length)}
-            </p>
-            <StackDeck
-              slots={activeSlots}
-              products={products}
-              planType={planType}
-              answers={answers}
-              usage={subscriptionUsage}
-              onChangeProduct={handleOpenSwap}
-              onChangeVariant={handleChangeVariant}
-              onRemove={claiming ? handleRemove : (slotId: string) => boxSelected.has(slotId) && toggleBox(slotId)}
-              /*
-               * Only when there is something to add.
-               *
-               * `UpgradesCard` has an empty state — a tick and "You're all set" —
-               * which is the right thing for a panel somebody opened on purpose
-               * and the wrong thing for the last card of a swipe deck. It read as
-               * a full card of dead space at the end of the stack, and the swipe
-               * that reached it was wasted.
-               */
-              trailing={
-                boosters.length > 0
-                  ? <UpgradesCard boosters={boosters} onAdd={claiming ? handleAddBooster : addToBox} />
-                  : undefined
-              }
+      {/* A partner's free starter keeps its sizes (the goods cap) and its receipt;
+          everybody else's box is the whole page above. */}
+      {claiming && (
+        <StackPanel>
+          <div className="pb-28">
+            {consultExclusions?.pharmacistNote && (
+              <div className="mx-auto mt-5 max-w-lg px-5">
+                <ConsultNote exclusions={consultExclusions} />
+              </div>
+            )}
+            <StackHero
+              blueprint={activeBlueprint}
+              productCount={activeSlots.length}
+              totalPrice={pricing.oneOffTotal}
+              monthlyPrice={pricing.subscriptionTotal}
+              canSubscribe={false}
             />
-          </div>
-          )}
+            <div className="h-px bg-[var(--color-border)] mx-5" />
 
-          {/* Divider before pricing */}
-          <div className="h-px bg-[var(--color-border)] mx-5 mt-8" />
+            {showTiers && (
+              <div className="pt-6">
+                <StackTierSelector tiers={tierPlans} current={activeLevel} minMonthly={getPricingConfig().minSubscriptionMonthly} oneOffOnly onChange={chooseDepth} />
+              </div>
+            )}
 
-          {/* Price summary + checkout */}
-          <div id="scene-plan" className="px-5 pt-6 max-w-lg mx-auto scroll-mt-[calc(env(safe-area-inset-top)+4.5rem)]">
-            {checkoutState.status === 'error' && (
-              <div className="mb-4 rounded-xl border border-[var(--color-red)]/30 bg-[var(--color-red)]/8 px-4 py-3 space-y-1">
-                {checkoutState.messages.map((msg, i) => (
-                  <p key={i} className="text-xs text-[var(--color-red)] leading-relaxed">{msg}</p>
-                ))}
-                <button
-                  onClick={resetCheckout}
-                  className="text-[10px] font-semibold text-[var(--color-red)]/70 underline mt-1"
+            {activeSlots.length > 0 && (
+              <div ref={stackRef} className="pt-7" style={{ scrollMarginTop: 16 }}>
+                <p
+                  className="px-5 max-w-lg mx-auto text-[10px] font-bold tracking-widest uppercase text-[var(--color-muted)] mb-4"
+                  style={{ fontFamily: 'var(--font-display)' }}
                 >
-                  Dismiss
-                </button>
-              </div>
-            )}
-            {planType === 'subscription' && !costPrice && scratchRevealAvailable() && subscriptionPlan.length > 0 && (
-              <ScratchToReveal
-                monthlyTotal={pricing.subscriptionTotal}
-                revealed={revealedIntroDiscount}
-                onReveal={setRevealedIntroDiscount}
-              />
-            )}
-
-            {/* Above the receipt, so the totals below already include it. */}
-            {showPromo && promo && promoPrices && (
-              <CheckoutPromo
-                key={promo.code}
-                promo={promo}
-                before={promoPrices.before}
-                after={promoPrices.after}
-                scope={promoPrices.scope}
-                applied={promoApplied}
-                onApply={applyPromo}
-                onRemove={removePromo}
-                onEnded={promoEnded}
-              />
-            )}
-            {/* The advertised code carries its own applied state and Remove, so the
-                box steps aside while the card is showing it rather than saying it
-                twice. Only then: during a claim there is no card, and the box is
-                the one place a typed code can be seen and taken off. */}
-            {!(showPromo && promoApplied) && (
-              <div className="mb-3 flex flex-col">
-                <PartnerCodeBox
-                  subtotal={planType === 'subscription' ? pricing.subscriptionTotal : pricing.oneOffSubtotal}
-                  applied={partnerCode}
-                  onChange={setPartnerCode}
-                  prompt={showPromo ? 'Got a different code?' : undefined}
-                />
-                {codeRefusal && (
-                  <p role="status" className="text-[11px] leading-snug mt-1.5" style={{ color: 'var(--color-text-2)' }}>
-                    {codeRefusal}
-                  </p>
-                )}
+                  {deckHeading(activeSlots.length)}
+                </p>
+                {deck}
               </div>
             )}
 
-            {/* The high-level receipt — what you're buying, discounts, total */}
-            <PlanReceipt
-              slots={activeSlots}
-              products={products}
-              subscriptionPlan={subscriptionPlan}
-              pricing={pricing}
-              planType={planType}
-              onPlanChange={setPlanType}
-              onCheckout={handleCheckout}
-            partnerCode={partnerCode?.code ?? null}
-              codeKind={partnerCode?.kind ?? null}
-              starterStack={starterStack}
-              costPrice={costPrice}
-              oneOffOnly={onceOnlyCode ? 'Your code is for a one-off order, so subscribing isn’t available with it.' : null}
-              onCustomise={() => stackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              isLoading={checkoutState.status === 'loading'}
-              onCtaRef={setCtaEl}
-              bonus={bonus ? { title: bonus.product.title, worth: bonusWorth(bonus), firstBoxOnly: planType === 'subscription' } : null}
-              bonusNote={codeBeatsBonus}
-              saveLabel={claiming ? undefined : BOX_COPY.receiptSave(activeSlots.length)}
-              hubMonthly={hubValue(offerSettings) != null && !claiming ? offerSettings.hubPrice.monthly : null}
-            />
+            <div className="h-px bg-[var(--color-border)] mx-5 mt-8" />
 
-            {/* The one form in the journey: a claim, or a free founder code. */}
-            {(claiming || freeCode) && addressOpen && (
-              <StarterDeliveryForm
-                busy={checkoutState.status === 'loading'}
-                error={checkoutState.status === 'error' ? checkoutState.messages[0] : null}
-                onCancel={() => {
-                  setAddressOpen(false)
-                  resetCheckout()
-                }}
-                onSubmit={(address) => void placeOrder(address)}
+            <div id={PLAN_ANCHOR} className="px-5 pt-6 max-w-lg mx-auto scroll-mt-6">
+              {checkoutState.status === 'error' && (
+                <div className="mb-4 rounded-xl border border-[var(--color-red)]/30 bg-[var(--color-red)]/8 px-4 py-3 space-y-1">
+                  {checkoutState.messages.map((msg, i) => (
+                    <p key={i} className="text-xs text-[var(--color-red)] leading-relaxed">{msg}</p>
+                  ))}
+                  <button onClick={resetCheckout} className="text-[10px] font-semibold text-[var(--color-red)]/70 underline mt-1">
+                    Dismiss
+                  </button>
+                </div>
+              )}
+              {codeArea}
+              <PlanReceipt
+                slots={activeSlots}
+                products={products}
+                subscriptionPlan={subscriptionPlan}
+                pricing={pricing}
+                planType={planType}
+                onPlanChange={setPlanType}
+                onCheckout={handleCheckout}
+                partnerCode={partnerCode?.code ?? null}
+                codeKind={partnerCode?.kind ?? null}
+                starterStack={starterStack}
+                costPrice={costPrice}
+                oneOffOnly={onceOnlyCode ? 'Your code is for a one-off order, so subscribing isn’t available with it.' : null}
+                onCustomise={() => stackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                isLoading={checkoutState.status === 'loading'}
+                onCtaRef={setCtaEl}
               />
-            )}
-
-            {/*
-              Delivery detail and quantities.
-
-              ── Why these two are one block, and a quiet one ──────────────────
-              They used to be two more cards below the receipt: a bordered
-              disclosure on its own surface, then an accent-tinted button. Stacked
-              under a card that already contained five boxes, that made four
-              near-equal actions after the primary one — and nothing on the page
-              said which of them mattered.
-
-              They are both about the SAME thing (what arrives, and how much of
-              it), and both are secondary to buying. So they are one group,
-              attached to the receipt by a hairline rather than floating as peers,
-              with no border, no second surface and no accent. The accent is spent
-              once on this screen, on "Start subscription".
-            */}
-            {planType === 'subscription' && subscriptionPlan.length > 0 && (
-              <div className="mt-4 pt-4 border-t border-[var(--color-border)]">
-                <details className="group">
-                  <summary
-                    className="flex items-center justify-between py-2 cursor-pointer list-none text-xs font-semibold"
-                    style={{ color: 'var(--color-text-2)', fontFamily: 'var(--font-display)' }}
-                  >
-                    What lands each month
-                    <Icon name="chevron-down" size={15} className="text-[var(--color-muted)] transition-transform group-open:rotate-180" />
-                  </summary>
-                  <div className="pt-1 pb-2">
-                    <SubscriptionProtocol
-                      plan={subscriptionPlan}
-                      answers={answers}
-                      slotTitleById={slotTitleById}
-                      minMonths={pricing.subscriptionMinMonths}
-                      monthlyTotal={pricing.subscriptionTotal}
-                      firstMonth={pricing.subscriptionFirstMonth}
-                      introPct={pricing.subscriptionIntroDiscountPct}
-                    />
-                  </div>
-                </details>
-
-                {/* The other half of the same question, so it reads as a sibling
-                    of the disclosure rather than as another call to action. */}
-                <button
-                  onClick={() => setJourneyOpen(true)}
-                  className="flex items-center justify-between w-full py-2 text-xs font-semibold text-left transition-colors"
-                  style={{ color: 'var(--color-text-2)', fontFamily: 'var(--font-display)' }}
-                >
-                  Change quantities
-                  <Icon name="chevron-right" size={15} className="text-[var(--color-muted)]" />
-                </button>
-              </div>
-            )}
-
-            {/* Safety fine print. One size, matching every other piece of small
-                print on the page — it was the fourth in this stretch alone. */}
-            <p className="text-[11px] leading-relaxed mt-5 text-center" style={{ color: 'var(--color-muted)' }}>
-              Food supplements are not a substitute for a varied diet or medical care.
-              Consult your GP before use if you are pregnant, breastfeeding, or taking
-              prescribed medication (including HRT).
-            </p>
-
-            {/*
-              The share prompt, after the plan rather than before the stack.
-              ─────────────────────────────────────────────────────────────────
-              It used to sit between the hero and the product deck — the highest
-              intent position on the page — where it competed with the buying
-              decision it interrupts. A poster of a stack is a lovely thing to
-              offer somebody and a strange thing to offer them mid-purchase.
-
-              Here it reads as the thing to do once the deciding is done, and the
-              sticky bar keeps the checkout permanently reachable, so nothing is
-              buried by the move.
-            */}
-            {/* `[&>div]:mt-0` cancels the button's own `-mt-2`, which it carries
-                for the position it used to sit in. Without it the gap below the
-                fine print is zero while the gap above is 20px, and the paragraph
-                reads as belonging to the share card rather than to the plan. */}
-            <div className="mt-5 -mx-5 [&>div]:mt-0">
-              <ShareStackButton payload={sharePayload} onOpen={() => setShareOpen(true)} giveawayElsewhere />
+              {addressForm}
+              <p className="text-[11px] leading-relaxed mt-5 text-center" style={{ color: 'var(--color-muted)' }}>
+                {BOX_COPY.gp}
+              </p>
             </div>
-
-            {/* The giveaway: an email at the end of the quiz is the entry, and
-                sharing the card above is the bonus. Renders nothing unless a
-                competition is open. */}
-            {giveawayOver()
-              ? !hadEmail && <StackEmailGate inline save onDone={() => {}} />
-              : <GiveawayEntry payload={sharePayload} onShare={() => setShareOpen(true)} />}
-
           </div>
-        </div>
-      </StackPanel>
+        </StackPanel>
+      )}
 
       {mounted && showStickyBar && createPortal(
         <div
@@ -1731,46 +1749,30 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
           >
             <div className="min-w-0">
               <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: 'var(--color-muted)', fontFamily: 'var(--font-display)' }}>
-                {barOnCore ? OFFER_COPY.stickyCore(titleOf(core.product)) : starterStack ? 'To pay' : stickyIsSub ? BOX_COPY.stickyMonthly : BOX_COPY.stickyOnce}
+                {starterStack ? 'To pay' : stickyIsSub ? BOX_COPY.stickyMonthly : BOX_COPY.stickyOnce}
               </p>
               <p className="text-xl font-black leading-none" style={{ color: 'var(--color-text)', fontFamily: 'var(--font-display)' }}>
-                {formatGBP(barOnCore ? coreTotal : stickyTotal)}
-                {!barOnCore && stickyIsSub && <span className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>/mo</span>}
+                {formatGBP(stickyTotal)}
+                {stickyIsSub && <span className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>/mo</span>}
               </p>
-              {/* The next reward, while they scroll: delivery and discount lines only (a gift is said with its conditions, in the box). */}
-              {!barOnCore && !starterStack && ladder.next && ladder.next.kind !== 'gift' && (
-                <p className="mt-1 truncate text-[10.5px] font-semibold" style={{ color: 'var(--color-accent)' }} data-sticky-next>
-                  {OFFER_COPY.stickyNext(ladder.next.toGo, ladder.next.label)}
-                </p>
-              )}
+              <p className="mt-1 truncate text-[11px] font-semibold" style={{ color: 'var(--color-text-2)' }}>
+                {BOX_COPY.products(activeSlots.length)}
+              </p>
             </div>
+            {/* Everybody else goes to the choice of one-off or monthly: the bar never pays,
+                so nobody buys before seeing their flavour and both prices. */}
             <button
-              onClick={barOnCore ? startWithCore : handleCheckout}
-              disabled={checkoutState.status === 'loading' || leavingForStripe || (barOnCore && (coreBusy || coreWithdrawn))}
+              onClick={claiming ? handleCheckout : continueToPlan}
+              disabled={checkoutState.status === 'loading' || leavingForStripe}
               className="flex-1 py-3.5 rounded-xl text-sm font-bold tracking-wide active:scale-95 transition-all disabled:opacity-60 disabled:cursor-wait"
               style={{ background: 'var(--color-accent)', color: 'var(--color-bg)', fontFamily: 'var(--font-display)' }}
+              data-bar-button
             >
-              {checkoutState.status === 'loading' || leavingForStripe || (barOnCore && coreBusy)
-                ? 'Taking you to secure checkout…'
-                : barOnCore
-                  ? OFFER_COPY.stickyHeroCta
-                  : starterStack
-                  // Not "Checkout": there is no checkout to go to and no card
-                  // to enter. The button raises the order and lands on the
-                  // confirmation, and saying so is the difference between a
-                  // partner pressing it and a partner hunting for the catch.
-                  ? 'Place my free order →'
-                  : stickyIsSub
-                    ? 'Start subscription →'
-                    : 'Checkout →'}
+              {checkoutState.status === 'loading' || leavingForStripe ? BOX_COPY.going : claiming ? `${BOX_COPY.ctaFree} →` : `${BOX_COPY.continue} →`}
             </button>
           </div>
         </div>,
         document.body,
-      )}
-
-      {shareOpen && (
-        <ShareSheet payload={sharePayload} onClose={() => setShareOpen(false)} />
       )}
 
       {detailSlot && (
@@ -1786,6 +1788,16 @@ export function StackReviewPage({ reducedMotion }: { reducedMotion?: boolean } =
             setDetailSlotId(null)
             handleOpenSwap(detailSlot.slotId)
           }}
+          separately={
+            detailProduct && !claiming
+              ? {
+                  price: detailProduct.variants.find((v) => v.id === detailSlot.selectedVariantId)?.price ?? detailProduct.basePrice,
+                  code: partnerCode?.code ?? null,
+                  codeKind: partnerCode?.kind ?? null,
+                  partnerDiscountPct: pricing.partnerDiscountPct,
+                }
+              : undefined
+          }
           onRemove={
             boxSelected.has(detailSlot.slotId)
               ? () => {

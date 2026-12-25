@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Button, Card, ChargeScale, Note, Segmented, buttonSurface } from '@/components/system'
+import { body, display, eyebrow, title } from '@/components/training/styles'
 import { CHECKIN_COPY } from '@/lib/checkin/copy'
 import type { CheckInAnswer, Training, Using } from '@/lib/checkin/model'
 import type { CheckInView } from '@/lib/checkin/view'
@@ -13,16 +14,6 @@ import type { CheckInView } from '@/lib/checkin/view'
  */
 const C = CHECKIN_COPY
 
-const eyebrow = {
-  fontFamily: 'var(--font-display)',
-  fontSize: 'var(--text-micro)',
-  fontWeight: 'var(--weight-strong)',
-  letterSpacing: 'var(--tracking-eyebrow)',
-  textTransform: 'uppercase' as const,
-  color: 'var(--accent)',
-}
-const title = { fontFamily: 'var(--font-display)', fontSize: 'var(--text-title)', fontWeight: 'var(--weight-strong)', color: 'var(--ink-1)', lineHeight: 'var(--leading-tight)' }
-const body = { color: 'var(--ink-2)', fontSize: 'var(--text-body-sm)', lineHeight: 'var(--leading-body)' }
 
 export function CheckInForm({ initial, stopAsked = false }: { initial: CheckInView; stopAsked?: boolean }) {
   const [view, setView] = useState(initial)
@@ -73,7 +64,7 @@ export function CheckInForm({ initial, stopAsked = false }: { initial: CheckInVi
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--stack)' }} data-checkin>
       <header>
         <p style={eyebrow}>Amp</p>
-        <h1 style={{ ...title, fontSize: 'var(--text-display)', marginTop: 'var(--space-2)' }}>{C.heading}</h1>
+        <h1 style={{ ...display, marginTop: 'var(--space-2)' }}>{C.heading}</h1>
         <p style={{ ...body, marginTop: 'var(--space-2)' }}>{C.sub}</p>
       </header>
 

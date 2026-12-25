@@ -156,11 +156,11 @@ describe('C13 speed run or deep charge', () => {
     render(<AmpConsult loadProducts={async () => MOCK_CATALOGUE} />)
     chooseRoute('Speed run')
     const total = visibleScenes({ ...EMPTY_ANSWERS, route: 'speed' }).length
-    expect(screen.getByText(`1/${total} · Goals`)).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`scene 1 of ${total},`))).toBeInTheDocument()
     // The driver answers as a young builder: their speed run adds the body map
     // (niggles from training) and the aim, which the driver answers with training.
     const builder = visibleScenes({ ...EMPTY_ANSWERS, route: 'speed', goals: ['performance'], age: '18-24' })
     for (let i = 0; i < builder.length - 1; i++) pickFirstOptionAndNext()
-    expect(heading()).toHaveTextContent('Your charge profile')
+    expect(heading()).toHaveTextContent('Putting your box together')
   })
 })

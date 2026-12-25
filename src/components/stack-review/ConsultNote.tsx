@@ -1,10 +1,7 @@
 'use client'
 
-import Link from 'next/link'
 import { pharmacistNoteFor, type ConsultExclusions } from '@/lib/consult/exclusions'
 import { PHARMACIST_NOTE_TITLE, WEIGHT_MEDS_NOTES, hasWeightMedsLines, pharmacistNoteText } from '@/lib/consult/pharmacist-note'
-import { CHANGE_ANSWERS_HASH } from '@/lib/consult/results-tab'
-import { useQuizArmState } from '@/lib/experiments/client'
 
 /**
  * What a stack from the Amp Consult brings onto this page (builds H9, H10).
@@ -12,16 +9,13 @@ import { useQuizArmState } from '@/lib/experiments/client'
  *   - The pharmacist note, when the circuit check involved a medicine. It
  *     travels with the stack rather than staying behind on the consult. With
  *     weight-loss medication, its two lines (`WEIGHT_MEDS_NOTES`) go with it.
- *   - "Change my answers", which reopens the consult's review with everything
- *     filled in and hands back an updated stack.
  *
  * Styled in this page's own palette: it is part of the results page, not the
  * consult.
  */
 export function ConsultNote({ exclusions }: { exclusions: ConsultExclusions }) {
-  const { heroOffer } = useQuizArmState()
   return (
-    <div className="mx-5 max-w-lg lg:mx-auto mt-5 flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
       {exclusions.pharmacistNote && (
         <div
           role="note"
@@ -42,21 +36,6 @@ export function ConsultNote({ exclusions }: { exclusions: ConsultExclusions }) {
               </p>
             ))}
         </div>
-      )}
-      {/*
-        Where the consult lives for this visitor. A customer reached these
-        results from the consult on the home page, so it reopens there. While
-        the rollout is off the home page never offers it, and the only people
-        with a consult's results are founders, from the gated /quizv2.
-      */}
-      {heroOffer === 'quiz-only' ? (
-        <Link href="/quizv2?review=1" className="self-start text-xs underline underline-offset-4" style={{ color: 'var(--color-muted)' }}>
-          Change my answers
-        </Link>
-      ) : (
-        <a href={CHANGE_ANSWERS_HASH} className="self-start text-xs underline underline-offset-4" style={{ color: 'var(--color-muted)' }}>
-          Change my answers
-        </a>
       )}
     </div>
   )

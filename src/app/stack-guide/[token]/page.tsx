@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
-import { Card, Ground } from '@/components/system'
+import { PlainPage } from '@/components/hub/PlainPage'
+import { Card } from '@/components/system'
+import { display, eyebrow } from '@/components/training/styles'
 import { GuideActions, GuideTrainingLink } from '@/components/guide/GuideActions'
 import { getOfferSettings } from '@/lib/offer/store'
-import { CHRGDLogo } from '@/components/brand/CHRGDLogo'
 import { getGuide } from '@/lib/guide/store'
 import { longDate } from '@/lib/guide/build'
 import { GUIDE_COPY } from '@/lib/guide/copy'
@@ -26,14 +27,6 @@ export const metadata: Metadata = {
 
 type Props = { params: Promise<{ token: string }> }
 
-const eyebrow = {
-  fontFamily: 'var(--font-display)',
-  fontSize: 'var(--text-micro)',
-  fontWeight: 'var(--weight-strong)',
-  letterSpacing: 'var(--tracking-eyebrow)',
-  textTransform: 'uppercase' as const,
-  color: 'var(--accent)',
-}
 
 export default async function GuidePage({ params }: Props) {
   const { token } = await params
@@ -41,22 +34,15 @@ export default async function GuidePage({ params }: Props) {
   const training = guide ? (await getOfferSettings()).services.training : false
 
   return (
-    <Ground className="my-hub">
-      <header style={{ borderBottom: '1px solid var(--edge)' }}>
-        <div className="max-w-lg mx-auto flex items-center" style={{ padding: 'var(--space-3) var(--gutter)' }}>
-          <CHRGDLogo markSize={20} wordClassName="text-base" />
-        </div>
-      </header>
-      <main className="max-w-lg mx-auto" style={{ padding: 'var(--space-6) var(--gutter) var(--space-8)' }}>
-        {!guide ? (
-          <Card padding="roomy">
-            <p style={{ color: 'var(--ink-2)', fontSize: 'var(--text-body)' }}>{GUIDE_COPY.notFound}</p>
-          </Card>
-        ) : (
-          <GuideBody guide={guide} training={training} />
-        )}
-      </main>
-    </Ground>
+    <PlainPage>
+      {!guide ? (
+        <Card padding="roomy">
+          <p style={{ color: 'var(--ink-2)', fontSize: 'var(--text-body)' }}>{GUIDE_COPY.notFound}</p>
+        </Card>
+      ) : (
+        <GuideBody guide={guide} training={training} />
+      )}
+    </PlainPage>
   )
 }
 
@@ -67,7 +53,7 @@ function GuideBody({ guide, training }: { guide: NonNullable<Awaited<ReturnType<
       <header>
         <p style={eyebrow}>{GUIDE_COPY.eyebrow}</p>
         <h1
-          style={{ marginTop: 'var(--space-2)', fontFamily: 'var(--font-display)', fontSize: 'var(--text-hero)', fontWeight: 'var(--weight-strong)', letterSpacing: 'var(--tracking-display)', lineHeight: 'var(--leading-tight)', color: 'var(--ink-1)' }}
+          style={{ ...display, marginTop: 'var(--space-2)' }}
         >
           {GUIDE_COPY.title(guide.firstName)}
         </h1>

@@ -139,6 +139,18 @@ export const CHECKOUT_DISCLAIMER_POINTS: string[] = [
 ]
 
 /**
+ * The same points in a few plain lines, above the full ones at checkout. A
+ * summary, never instead of them: the tick is for the full terms, which stay
+ * on the page underneath.
+ */
+export const CHECKOUT_IN_SHORT: string[] = [
+  'One flat payment every month.',
+  'Cancel any time. No minimum term and no cancellation fee.',
+  'If you cancel early you may owe for things already sent. You see the figure before you confirm.',
+  'Under 18, pregnant, breastfeeding, taking medication or have a medical condition? Speak to a doctor first.',
+]
+
+/**
  * The billing points shown at checkout, above the consent box.
  *
  * The settlement is disclosed HERE, before anyone pays — not only in the terms.
@@ -424,7 +436,7 @@ export function getPrivacyDocument(entity = LEGAL_ENTITY): LegalDocument {
         body: [
           'From the quiz: your goals, your training and diet, your daily routine, your age band, sex and weight band, your first name if you give it, and what supplements you already take. Answering is how the plan gets built.',
           'From the safety screen: whether you are pregnant or breastfeeding, whether you take prescription medication, and whether you have a shellfish allergy. This is health information and we treat it differently from everything else — see the next section.',
-          `If we ask for your email to show you your stack: your email address, which quiz you took, and whether you ticked the box for news and offers. We use it to see whether people who give it go on to order, and we only email you news and offers if you ticked the box. We keep it for ${RETENTION.stackEmailDays / 365 === 1 ? 'a year' : `${RETENTION.stackEmailDays} days`}, and it goes if you delete your account.`,
+          `If you give us your email on your results: your email address, which quiz you took, and whether you ticked the box for news and offers. If you ask us to email you your box, we send you that one email. We use it to see whether people who give it go on to order, and we only email you news and offers if you ticked the box. We keep it for ${RETENTION.stackEmailDays / 365 === 1 ? 'a year' : `${RETENTION.stackEmailDays} days`}, and it goes if you delete your account.`,
           'When you subscribe: your email address, your delivery address and phone number, and your payment details. Payment card details go straight to Stripe and never reach our systems.',
           'With each order or plan we note the campaign link that brought you to us, if there was one (which ad or post it was), whether you started with the quiz, the Amp Consult, the shop, a Session Stack or the member hub, and which goal you came for. We use it to see which of our ads lead to orders. It is not noted if you have switched usage analytics off or your browser sends Do Not Track or Global Privacy Control.',
           'While you are a member: your plan and how you change it, your order history, the emails we have sent you, and any check-ins you write.',

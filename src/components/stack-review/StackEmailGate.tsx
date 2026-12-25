@@ -23,7 +23,7 @@ const DISPLAY = 'var(--font-display)'
  */
 /** `preview`: a founders' test view. It checks the address as usual, then shows the stack without saving or counting anything. */
 /**
- * From 1 January it is "Save your stack" (`SAVE_STACK_COPY`) and never blocks:
+ * From 1 January it is "Save your box" (`SAVE_STACK_COPY`) and never blocks:
  * "Not now" shows the stack without an email. `inline` draws it as a panel on
  * the results page (in the giveaway's old place) rather than a screen of its own.
  */

@@ -33,7 +33,7 @@ import { checksForSlots, getArchetype, scoreProductDetailed, type SlotType } fro
 import type { Contribution, StackCheck, StackCheckKind } from '@/lib/stack-blueprint/explain-types'
 import type { StackBlueprint, StackSlotEntry } from '@/lib/stack-blueprint/types'
 import { goalClaimFor, productClaim } from './goal-claims'
-import { ANSWER_LINES, CHECK_LINES, GOAL_LINES, activeDisplayName, type AnswerField } from './phrases'
+import { ANSWER_LINES, CHECK_LINES, GOAL_LINES, NOT_TAKEN_YET, activeDisplayName, type AnswerField } from './phrases'
 
 export type ProductExplanation =
   | { kind: 'goal'; goal: Goal; sentence: string; claim: Claim }
@@ -144,7 +144,7 @@ export const MAX_CHECK_LINES = 5
 
 /** Things they told us first, then the stack-wide rules. */
 const CHECK_ORDER: readonly StackCheckKind[] = [
-  'already-taking', 'collagen-veggie', 'vegan', 'gluten-free', 'stimulant', 'dedup-active', 'dose-cap',
+  'already-taking', 'not-training', 'collagen-veggie', 'vegan', 'vegetarian', 'dairy-free', 'gluten-free', 'stimulant', 'dedup-active', 'dose-cap',
 ]
 
 function checkLine(check: StackCheck): string | null {
@@ -157,6 +157,12 @@ function checkLine(check: StackCheck): string | null {
       return CHECK_LINES.vegan
     case 'gluten-free':
       return CHECK_LINES.glutenFree
+    case 'dairy-free':
+      return CHECK_LINES.dairyFree
+    case 'not-training':
+      return CHECK_LINES.notTraining
+    case 'vegetarian':
+      return CHECK_LINES.vegetarian
     case 'collagen-veggie':
       return CHECK_LINES.collagenVeggie
     case 'dose-cap': {
@@ -244,4 +250,37 @@ export function whatWeChecked(input: {
     .sort((a, b) => a.order - b.order || a.seq - b.seq)
     .slice(0, MAX_CHECK_LINES)
     .map((l) => l.text)
+}
+
+/** Whether the engine would refuse this product for these answers: their diet, what they avoid, what they already take. */
+export function ruledOut(product: CatalogueProduct, answers: QuizAnswers): boolean {
+  try {
+    const folded = withDeepDiveSignals(answers)
+    return scoreProductDetailed(product, product.stackSlots[0] as SlotType, folded, getArchetype(folded.goals)).excludedBy != null
+  } catch {
+    return false
+  }
+}
+
+/** The kinds "What do you already take?" asks about, by the product kinds each one covers. */
+const ASKED_KINDS: Record<string, readonly string[]> = {
+  protein: ['protein-whey', 'protein-plant', 'protein-mass', 'protein-clear'],
+  creatine: ['creatine'],
+  'pre-workout': ['pre-workout-stim', 'pre-workout-stim-free'],
+  multivitamin: ['multivitamin'],
+  'vitamin-d': ['vitamin-d'],
+  'omega-3': ['omega-3'],
+  magnesium: ['magnesium'],
+  'vitamin-c': ['vitamin-c'],
+}
+
+/**
+ * "You don't take one yet.", said only when they were asked: the Quick quiz's
+ * "What do you already take?", for a kind on that list they left unticked.
+ */
+export function notTakenYet(product: Pick<CatalogueProduct, 'swapGroup'>, answers: Pick<QuizAnswers, 'quick'> | null | undefined): string | null {
+  const takes = answers?.quick?.takes
+  if (!takes) return null
+  const kind = Object.keys(ASKED_KINDS).find((k) => ASKED_KINDS[k].includes(product.swapGroup))
+  return kind && !takes.includes(kind) ? NOT_TAKEN_YET : null
 }

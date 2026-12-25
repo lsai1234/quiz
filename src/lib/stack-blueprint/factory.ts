@@ -5,6 +5,9 @@ import type { QuizAnswers, Goal } from '@/lib/types'
 import { PERFORMANCE_GOALS } from '@/lib/types'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
 import { inStockOnly } from '@/lib/catalogue/filters'
+import { suitsDiet } from '@/lib/catalogue/dietary'
+import { boxName } from '@/lib/box-name'
+import { isExcluded } from '@/lib/consult/exclusions'
 import type { StackBlueprint, StackSlotEntry } from './types'
 import type {
   Contribution, ContributionField, Exclusion, ExclusionReason, ScoreDetail, StackCheck,
@@ -111,26 +114,12 @@ export function getArchetype(goals: Goal[]): Archetype {
   return 'health'
 }
 
-/**
- * The stack's one name, by rules: the archetype and how often they train.
- * It is said everywhere the stack is named (the reveal, the share card, the
- * receipt, Stripe metadata).
- */
-function getStackName(archetype: Archetype, trainingFrequency: string | null): string {
-  const highFreq = trainingFrequency === '5-6x' || trainingFrequency === 'daily'
-  const names: Record<Archetype, [string, string]> = {
-    'muscle':      ['Performance Core Stack', 'Strength Engine Stack'],
-    'fat-loss':    ['Lean Power Stack', 'Fat Loss Protocol'],
-    'performance': ['Endurance Edge Stack', 'Athletic Performance Stack'],
-    'health':      ['Daily Charge Stack', 'Foundation Health Stack'],
-    'wellbeing':   ['Daily Reset Stack', 'Everyday Wellbeing Stack'],
-  }
-  return highFreq ? names[archetype][0] : names[archetype][1]
-}
+/** Taken for a session and nothing else. */
+const TRAINING_ONLY: ReadonlySet<string> = new Set(['pre-workout-stim', 'pre-workout-stim-free', 'energy-gel'])
 
-/** The rule-based stack name for these answers: the name `buildStackBlueprint` gives. */
-export function stackNameFor(answers: Pick<QuizAnswers, 'goals' | 'trainingFrequency'>): string {
-  return getStackName(getArchetype(answers.goals), answers.trainingFrequency)
+/** The stack's one name, everywhere: whose box it is (`lib/box-name.ts`). */
+export function stackNameFor(answers: Pick<QuizAnswers, 'name'>): string {
+  return boxName(answers.name)
 }
 
 const ARCHETYPE_SUMMARIES: Record<Archetype, string> = {
@@ -272,6 +261,8 @@ export function scoreProductDetailed(
   if (safetyFlags.length > 0 && (product.contraindications ?? []).some((c) => safetyFlags.includes(c))) {
     return excluded('safety', 'safetyFlags', null)
   }
+  // The health check's rules (`consult/circuit.ts`), as the ingredients they keep out.
+  if (answers.consultExcluded?.length && isExcluded(product, answers.consultExcluded)) return excluded('safety', 'safetyFlags', null)
   const goalGate = () => excluded('goal-gate', 'product.swapGroup', product.swapGroup)
   if (product.swapGroup === 'fat-burner' && !answers.goals.includes('cutting')) return goalGate()
   // Mass gainers: a 600kcal shake is counterproductive outside a bulk phase
@@ -310,10 +301,12 @@ export function scoreProductDetailed(
     return excluded('vegan', 'lifestyle', 'vegan')
   }
 
-  // Gluten-free filter (answers.dietary is an optional extension not in the base QuizAnswers type)
-  const dietary = (answers as unknown as { dietary?: string[] }).dietary
-  if (dietary?.includes('gluten-free') && !product.dietaryTags.includes('gluten-free')) {
-    return excluded('gluten-free', 'dietary', 'gluten-free')
+  // They don't train: nothing whose only moment is before or during a session.
+  if (answers.trainingFocus === 'none' && TRAINING_ONLY.has(product.swapGroup)) return excluded('not-training', 'trainingFocus', 'none')
+
+  // Anything else they avoid (dairy, gluten, meat): only a product marked free of it.
+  for (const tag of ['gluten-free', 'dairy-free', 'vegetarian'] as const) {
+    if (answers.dietary?.includes(tag) && !suitsDiet(product, tag)) return excluded(tag, 'dietary', tag)
   }
 
   // Already-taking: hard exclude, not just a penalty.
@@ -527,12 +520,14 @@ export function scoreProductDetailed(
     if (slotType === 'performance') focus(SCORING.focus.powerliftingPerformance, 'focus.powerliftingPerformance')  // creatine even more critical for max-strength
     if (product.swapGroup === 'collagen') focus(SCORING.focus.powerliftingCollagen, 'focus.powerliftingCollagen')  // joint/tendon load is extreme in powerlifting
   }
-  if (answers.trainingFocus === 'general') {
+  // Not training at all reads the same way: creatine is no longer an early pick.
+  if (answers.trainingFocus === 'general' || answers.trainingFocus === 'none') {
     if (slotType === 'performance') focus(SCORING.focus.generalPerformance, 'focus.generalPerformance')  // creatine is nice-to-have, not essential
   }
 
   // ── Sport type → endurance vs power profile ───────────────────────────────
-  if (answers.trainingFocus === 'football' || answers.trainingFocus === 'rugby' || answers.trainingFocus === 'basketball') {
+  // Running and classes are the Quick quiz's words for the same kind of week.
+  if (['football', 'rugby', 'basketball', 'running', 'classes'].includes(answers.trainingFocus ?? '')) {
     if (slotType === 'energy') focus(SCORING.focus.sportEnergy, 'focus.sportEnergy')     // sport athletes benefit from pre-workout
     if (slotType === 'hydration') focus(SCORING.focus.sportHydration, 'focus.sportHydration')  // high sweat-rate sports need electrolytes
   }
@@ -771,7 +766,7 @@ export function buildStackBlueprint(
   const secondaryGoals = answers.goals.slice(1)
 
   const archetype = getArchetype(answers.goals)
-  const stackName = getStackName(archetype, answers.trainingFrequency)
+  const stackName = stackNameFor(answers)
   const summary = ARCHETYPE_SUMMARIES[archetype]
 
   // Cap total slots to match the selected budget / stack size.
@@ -1134,7 +1129,7 @@ export function buildStackBlueprint(
 }
 
 const EXCLUSION_KINDS: ReadonlySet<string> = new Set<ExclusionReason>([
-  'safety', 'goal-gate', 'stimulant', 'vegan', 'gluten-free', 'already-taking', 'collagen-veggie',
+  'safety', 'goal-gate', 'not-training', 'stimulant', 'vegan', 'vegetarian', 'dairy-free', 'gluten-free', 'already-taking', 'collagen-veggie',
 ])
 
 function isExclusionKind(kind: StackCheck['kind']): boolean {

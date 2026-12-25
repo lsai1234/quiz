@@ -727,7 +727,7 @@ export function runMilestones(plan: Pick<TrainingPlan, 'runLog'>, run: RunPlan):
  * Kilometres run, week by week, against the plan's: the whole plan to race
  * week; without an event, the last block, this one and the next.
  */
-export function runTotals(plan: Pick<TrainingPlan, 'sessions' | 'weekOf' | 'runLog'> & { run?: RunPlan | null; prefs: Pick<TrainingPrefs, 'minutes' | 'avoid'> }, run: RunPlan): { n: number; weekOf: string; kind: RunWeekKind; planned: number; done: number }[] {
+export function runTotals(plan: Pick<TrainingPlan, 'sessions' | 'weekOf' | 'runLog'> & { run?: RunPlan | null; prefs: Pick<TrainingPrefs, 'minutes' | 'avoid'> }, run: RunPlan): { n: number; weekOf: string; kind: RunWeekKind; planned: number; done: number; runs: PlannedRun[] }[] {
   const gym = gymDays(plan.sessions)
   const now = runWeekOn(run, plan.weekOf) ?? 1
   const first = isOngoing(run) ? Math.max(1, (Math.ceil(now / BLOCK) - 2) * BLOCK + 1) : 1
@@ -736,9 +736,27 @@ export function runTotals(plan: Pick<TrainingPlan, 'sessions' | 'weekOf' | 'runL
     n: w.n,
     weekOf: w.weekOf,
     kind: w.kind,
-    planned: Math.round(runsForWeek({ run, prefs: plan.prefs, gym }, w.weekOf).reduce((t, r) => t + r.workout.km, 0) * 10) / 10,
+    runs: runsForWeek({ run, prefs: plan.prefs, gym }, w.weekOf),
     done: Math.round((plan.runLog ?? []).filter((e) => e.on >= w.weekOf && e.on < addDays(w.weekOf, 7)).reduce((t, e) => t + e.km, 0) * 10) / 10,
-  }))
+  })).map((w) => ({ ...w, planned: Math.round(w.runs.reduce((t, r) => t + r.workout.km, 0) * 10) / 10 }))
+}
+
+const FASTER: RunKind[] = ['steady', 'hills', 'tempo', 'intervals', 'goal-pace']
+
+/**
+ * How many weeks until their first faster run, while every run so far has been
+ * easy: 1 is next week. Null once they've reached it, or when none is coming.
+ */
+export function firstFasterIn(plan: Pick<TrainingPlan, 'sessions' | 'weekOf'> & { prefs: Pick<TrainingPrefs, 'minutes' | 'avoid'> }, run: RunPlan): number | null {
+  const now = runWeekOn(run, plan.weekOf)
+  if (now === null) return null
+  const gym = gymDays(plan.sessions)
+  const weeks = isOngoing(run) ? now + 16 : run.weeks
+  for (let n = 1; n <= weeks; n++) {
+    const runs = runsForWeek({ run, prefs: plan.prefs, gym }, addDays(run.startedOn, (n - 1) * 7))
+    if (runs.some((r) => FASTER.includes(r.workout.kind))) return n > now ? n - now : null
+  }
+  return null
 }
 
 export interface RunStatus {

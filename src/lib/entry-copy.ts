@@ -13,7 +13,7 @@
 export const QUICK_QUIZ = {
   name: 'Quick quiz',
   length: 'About 1 minute',
-  promise: 'Pick your goals. Get your stack in about a minute.',
+  promise: 'Tell us what you want. We’ll put a box together.',
   forWho: 'For people who know their goals',
 } as const
 
@@ -39,52 +39,46 @@ export function withLength(entry: { name: string; length: string }): string {
 // ── The chooser (`/quiz` with no goal) ──────────────────────────────────────
 
 export const CHOOSER = {
-  heading: 'How do you want to build your stack?',
-  knowGoal: 'I know my goals',
-  /** Under the promise: as many as they like, and the first one tapped leads (`primaryGoal`). */
-  pickHint: 'Pick as many as you like. Your first pick leads.',
-  pickOne: 'Pick at least one goal',
-  start: (n: number) => (n === 1 ? 'Continue with 1 goal' : `Continue with ${n} goals`),
-  workItOut: 'Help me work it out',
-  shopLead: 'I know what I want',
+  heading: 'What do you want?',
+  help: 'Up to three. The first one you tap leads.',
+  length: (n: number) => `${n} quick questions, about 1 minute`,
+  start: 'Next',
+  pickOne: 'Pick at least one',
+  /** The Amp Consult, as the longer way round. */
+  deeper: 'Not sure? Go deeper with Amp',
+  deeperStart: 'Start with Amp',
+  consultHeading: 'Let’s work out what you need',
   shop: 'Shop',
+  resume: 'You’ve started already.',
+  resumeButton: 'Carry on',
+  resumeDone: 'Your box is still here.',
+  resumeDoneButton: 'See my box',
+  startAgain: 'Start again',
 } as const
 
 // ── The shop for someone who came in on a goal (`/shop?goal={slug}`) ─────────
 
 export const SHOP_GOAL_BANNER = {
-  heading: (name: string) => `A stack built around your ${name} goal`,
-  lede: 'Answer a few questions, or let Amp work it out.',
-  ledeQuizOnly: 'Answer a few quick questions and we build it around them.',
-  button: 'Build my stack',
+  heading: (label: string) => `${label}? We’ll build your box`,
+  lede: 'Answer a few quick questions and we’ll pick what fits.',
+  button: 'Build my box',
   clear: (label: string) => `Clear the ${label} filter`,
 } as const
 
 // ── A goal's own screen (`/quiz?goal={slug}`) ───────────────────────────────
 
 export const GOAL_LANDING = {
-  heading: (name: string) => `A stack for your ${name} goal`,
-  trackLine: {
-    performance: 'Built around how often you train, how you eat and what you already take.',
-    wellbeing: 'Built around your day, your meals and what you already take.',
-  },
-  often: 'Often in this stack',
-  questions: (n: number) => `${n} quick questions · about a minute`,
-  /**
-   * The member hub line. The price is the founder's hub-on-its-own price, and
-   * the line names it only while the hub is on sale on its own; the training
-   * plan is named only while the training plan is switched on.
-   */
-  hub: (price: string | null, trainingPlan: boolean) =>
-    `Every order comes with your member hub${price ? ` (${price} a month on its own)` : ''}: your products timed to your day${trainingPlan ? ', and a weekly training plan' : ''}.`,
-  choose: 'Choose how to build it',
-  quickCard: (n: number) => `You know what you’re after. ${n} quick questions.`,
-  consultCard: 'Let Amp work out what suits your week.',
-  browse: (name: string) => `Just browse ${name} products`,
-  trainToo: 'I train too',
-  trainTooOn: 'Training goals added',
-  stack: 'A Session Stack for this goal',
-  addGoal: 'Add another goal',
+  heading: (label: string) => `${label}? We’ll build your box`,
+  lede: 'Tell us about your week, what you avoid and what you already take. We’ll pick what fits.',
+  length: (n: number) => `${n} quick questions, about 1 minute`,
+  start: 'Build my box',
+  often: 'Often picked',
+  /** What comes with it. The training plan is named only while it's switched on. */
+  hub: (trainingPlan: boolean) =>
+    trainingPlan ? 'Every order comes with 90 days of your member hub: when to take each one, and a training plan checked by Jack.' : 'Every order comes with 90 days of your member hub: when to take each one, and reminders.',
+  consult: 'Not sure? Go deeper with Amp',
+  browse: 'Just browse the products',
+  stack: 'Or a ready-made stack',
 } as const
 
 // ── The results page ────────────────────────────────────────────────────────

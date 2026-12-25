@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const card = await getShareCard(token)
 
   if (!card) {
-    return { title: 'CHRGD', description: 'Build your personalised supplement stack in 90 seconds.' }
+    return { title: 'CHRGD', description: 'Tell us what you want and we’ll put a box together, in about a minute.' }
   }
 
   // Never the stored archetype: cards made before Phase 2 carry an AI-written
@@ -118,7 +118,7 @@ export default async function SharedCardPage({ params }: Props) {
           className="text-2xl font-black tracking-tight mt-7 text-center"
           style={{ fontFamily: 'var(--font-display)', color: 'var(--color-text)' }}
         >
-          Build your own in 90 seconds
+          Build your own in about a minute
         </h1>
         <p className="text-sm mt-2 text-center leading-relaxed" style={{ color: 'var(--color-text-2)' }}>
           Answer a few questions and we’ll build a stack around your goals, your

@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { Button, Card, Modal, ModalBody, ModalHeader, Note, Segmented } from '@/components/system'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Button, Card, Disclosure, Modal, ModalBody, ModalHeader, Note, Segmented } from '@/components/system'
 import { Icon } from '@/components/ui/Icon'
 import { formatGBP, servingsEachTime, takeSteps } from '@/lib/stack-blueprint/pricing'
 import { takeWords } from '@/lib/catalogue/take-words'
@@ -10,6 +10,7 @@ import { answersFor, routineRhythmFor, rhythmFor, usageWords } from '@/lib/recha
 import { planRateChange, ratePct, withPlanRate } from '@/lib/recharge/plan-rate'
 import { upcomingBoxesForLine } from '@/lib/recharge/schedule'
 import { boxDateLabel, everyLabel, lastsLabel, rhythmLabel, supplyFit, supplyFitSentence } from '@/lib/hub/line-facts'
+import { HUB_COPY } from '@/lib/hub/copy'
 import { usePricingConfig } from '@/hooks/usePricingConfig'
 import { policyForLine } from '@/lib/changes/policy'
 import { constraintsFor, describeConstraints } from '@/lib/changes/safety'
@@ -42,6 +43,11 @@ interface Props {
   onReviewChoice: (choice: LineChoice) => void
   /** Open "Your routine", which every rhythm is worked out from. */
   onOpenRoutine?: () => void
+  /** Swap it for another, or another flavour of the same. */
+  onSwap?: () => void
+  /** How it's going, and when and how to take it, from the page. */
+  progress?: ReactNode
+  info?: ReactNode
   onSkip: () => void
   /** Put one in the next box, on that box's payment. */
   onAddToNextBox: () => Promise<{ ok: boolean; message: string }>
@@ -58,7 +64,7 @@ const heading = { fontSize: 'var(--text-body)', fontWeight: 'var(--weight-strong
 const body = { fontSize: 'var(--text-body-sm)', lineHeight: 'var(--leading-loose)', color: 'var(--ink-2)' } as const
 const meta = { fontSize: 'var(--text-meta)', lineHeight: 'var(--leading-snug)', color: 'var(--ink-3)' } as const
 
-export function LineManageSheet({ subscription, line, product, catalogue = [], onReviewChoice, onOpenRoutine, onSkip, onAddToNextBox, onRemove, onSetChangePolicy, onClose }: Props) {
+export function LineManageSheet({ subscription, line, product, catalogue = [], onReviewChoice, onOpenRoutine, onSwap, progress, info, onSkip, onAddToNextBox, onRemove, onSetChangePolicy, onClose }: Props) {
   const config = usePricingConfig()
   const maxEvery = Math.max(1, config.maxDeliveryMonths)
   // How much they take each time, as a number of servings (`servingsEachTime`): an older plan's level reads as one.
@@ -205,6 +211,18 @@ export function LineManageSheet({ subscription, line, product, catalogue = [], o
             </div>
           )}
         </div>
+
+        {(onSwap || info) && (
+          <div>
+            {onSwap && (
+              <Button variant="secondary" icon="swap" fullWidth onClick={onSwap} data-line-swap>
+                {HUB_COPY.sheetSwap}
+              </Button>
+            )}
+            {info && <Disclosure summary={HUB_COPY.sheetHow}>{info}</Disclosure>}
+          </div>
+        )}
+        {progress}
 
         {/* How often and how many: the two things people change. */}
         <div data-line-rhythm>

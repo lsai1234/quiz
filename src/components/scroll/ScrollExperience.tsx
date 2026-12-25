@@ -5,20 +5,20 @@ import { useQuizStore, hasQuizProgress } from '@/lib/store'
 import { STACK_RETURN_HASH } from '@/lib/shop/stack-handoff'
 import { useQuizArmState } from '@/lib/experiments/client'
 import { Act1Hero } from './Act1Hero'
-import { Act2Quiz } from './Act2Quiz'
+import { QuickQuiz } from '@/components/quiz/quick/QuickQuiz'
 import { QuizV2 } from '@/components/quiz/v2/QuizV2'
 import { Act3Analysis } from './Act3Analysis'
 import { Act5Bundle } from './Act5Bundle'
 import dynamic from 'next/dynamic'
 import { hasActiveConsultSession } from '@/lib/consult/persist'
-import { CHANGE_ANSWERS_HASH, clearResultsOpen, resultsOpenFor } from '@/lib/consult/results-tab'
+import { CHANGE_ANSWERS_HASH, changeConsultAnswersHref, clearResultsOpen, markQuizResultsOpen, quizResultsOpen, resultsOpenFor } from '@/lib/consult/results-tab'
 import { HUB_PLAN_COPY } from '@/lib/hub-plan/copy'
 import { noteEntry } from '@/lib/analytics/events'
-import { START_GOAL_PARAM, START_PARAM, setGoalChips, setPendingStartGoals, trackForGoals, wantsConsult } from '@/lib/quiz-start-goal'
-import { goalSetupFor, type GoalTrack } from '@/lib/goals/setup'
+import { START_GOAL_PARAM, START_PARAM, setPendingStartGoals, trackForGoals, wantsConsult } from '@/lib/quiz-start-goal'
+import { goalSetupFor } from '@/lib/goals/setup'
 import type { GoalLandingData } from '@/lib/goals/landing'
-import { pickWellbeingQuestions } from '@/lib/quiz-followups'
 import type { Goal } from '@/lib/types'
+import type { HeroOffer } from '@/lib/experiments/consult'
 import { GoalLanding } from '@/components/entry/GoalLanding'
 import { EntryHeader } from '@/components/entry/EntryHeader'
 import type { ConsultGoal } from '@/lib/consult/types'
@@ -58,22 +58,20 @@ function dropParam(name: string) {
 }
 
 /**
- * Start the quick quiz with goals already chosen: the ones picked on the
- * chooser, or the one from a goal's screen or the shop's quiz banner. "What's
- * the main goal?" is skipped (unless a goal has follow-ups, which that step
- * then asks alone), and the first question shows the goals as ticked chips.
+ * Start the Quick quiz with goals already chosen (the start page, a goal's own
+ * screen, the shop's banner): its first question is answered, so it opens on
+ * the second.
  */
-function startQuizFromGoals(goals: Goal[], track: GoalTrack) {
+function startQuizFromGoals(goals: Goal[]) {
   const q = useQuizStore.getState()
   q.reset()
   clearResultsOpen()
   q.setConsultExclusions(null)
-  q.setAnswer('track', track)
+  q.setAnswer('track', trackForGoals(goals))
   q.setGoals(goals)
   setPendingStartGoals(goals)
-  setGoalChips(goals)
   noteEntry({ goal: goalSetupFor(goals[0])?.slug })
-  q.setStep(pickWellbeingQuestions(goals).length > 0 ? 0 : 1)
+  q.setStep(1)
   dropParam(START_GOAL_PARAM)
   dropParam(START_PARAM)
 }
@@ -81,7 +79,8 @@ function startQuizFromGoals(goals: Goal[], track: GoalTrack) {
 const TRANSITIONS: Record<Act, string> = {
   0: '',
   1: 'animate-[fade-in_0.6s_ease_both]',
-  2: 'animate-[slide-from-right_0.5s_cubic-bezier(0.22,1,0.36,1)_both]',
+  // The quiz moves its own screens; a transform here would unpin its button.
+  2: '',
   // Act 3 enters with no wrapper fade so the charge rail can morph seamlessly
   // into the machine battery across the Act 2 -> Act 3 boundary.
   3: '',
@@ -100,9 +99,13 @@ interface Props {
    * and the goal from `?goal=` ticked.
    */
   consultEntry?: { goal: ConsultGoal | null }
+  /** `/quiz`: goals too few products in stock are for, left off the start page. */
+  hiddenGoals?: Goal[]
+  /** `/quiz`: what the start page offers until the server has said which this visitor gets. */
+  startOffer?: HeroOffer
 }
 
-export function ScrollExperience({ landing, consultEntry }: Props = {}) {
+export function ScrollExperience({ landing, consultEntry, hiddenGoals, startOffer = 'quiz-only' }: Props = {}) {
   const [act, setAct] = useState<Act>(landing ? 0 : consultEntry ? 2 : 1)
   /**
    * `/?then=hub`: they've just joined the hub on its own (`lib/hub-plan`). The
@@ -118,6 +121,8 @@ export function ScrollExperience({ landing, consultEntry }: Props = {}) {
    */
   const [consult, setConsult] = useState(Boolean(consultEntry))
   const [animKey, setAnimKey] = useState(0)
+  /** The screen the quiz was started from here, for Back; null when a link opened it. */
+  const [cameFrom, setCameFrom] = useState<0 | 1 | null>(null)
   const [reducedMotion, setReducedMotion] = useState(false)
   // Resume-prompt state. `hydrated` flips once the persisted store has been
   // rehydrated post-mount (store uses skipHydration to avoid an SSR mismatch),
@@ -185,6 +190,13 @@ export function ScrollExperience({ landing, consultEntry }: Props = {}) {
       return
     }
 
+    // A reload on the Quick quiz's results: the box is still here, so show it again.
+    if (test.get('then') !== 'hub' && !test.has(START_PARAM) && quizResultsOpen() && useQuizStore.getState().stackBlueprint) {
+      setAct(4)
+      setAnimKey((k) => k + 1)
+      return
+    }
+
     /*
       `/quiz?goal=muscle&start=quiz`: a goal tapped on the shop's quiz banner.
       That tap was the quiz's first answer, so the quiz starts straight away
@@ -194,7 +206,7 @@ export function ScrollExperience({ landing, consultEntry }: Props = {}) {
     const linked = new URLSearchParams(window.location.search)
     const linkedGoal = goalSetupFor(linked.get(START_GOAL_PARAM))
     if (linkedGoal && linked.get(START_PARAM) === 'quiz') {
-      startQuizFromGoals([linkedGoal.goal], linkedGoal.track)
+      startQuizFromGoals([linkedGoal.goal])
       setResumeDismissed(true)
       setAct(2)
       setAnimKey((k) => k + 1)
@@ -346,7 +358,30 @@ export function ScrollExperience({ landing, consultEntry }: Props = {}) {
   }, [resolved, heroOffer])
 
   function goTo(next: Act) {
+    if (next === 2 && (act === 0 || act === 1)) setCameFrom(act)
     setAct(next)
+    setAnimKey((k) => k + 1)
+    window.scrollTo(0, 0)
+  }
+
+  /*
+    "Change my answers", at the top of the results. A consult reopens on its
+    review: here where the home page offers it, on the founders' /quizv2 where
+    it doesn't. The Quick quiz reopens after its goals, with every answer still
+    in; Back from there is the goals.
+  */
+  function changeAnswers() {
+    if (useQuizStore.getState().consultExclusions) {
+      window.location.assign(changeConsultAnswersHref(heroOffer))
+      return
+    }
+    clearResultsOpen()
+    setResumeDismissed(true)
+    setConsult(false)
+    if (arm === 'v2') return goTo(1)
+    useQuizStore.getState().setStep(1)
+    setCameFrom(1)
+    setAct(2)
     setAnimKey((k) => k + 1)
     window.scrollTo(0, 0)
   }
@@ -361,37 +396,13 @@ export function ScrollExperience({ landing, consultEntry }: Props = {}) {
        clipping without making this a scroll container, which would stop every
        `position: sticky` inside it (the box's checkout column on a wide screen). */
     <div className="overflow-x-hidden supports-[overflow:clip]:overflow-x-clip" style={{ minHeight: 'var(--app-height, 100dvh)' }}>
-      {canResume && (
-        <div className="fixed inset-x-0 top-0 z-50 flex justify-center px-4 pt-3">
-          <div
-            className="flex items-center gap-3 max-w-md w-full rounded-2xl border px-4 py-3 backdrop-blur-md"
-            style={{ background: 'rgba(10,10,10,0.85)', borderColor: 'rgba(0,212,255,0.3)', boxShadow: '0 10px 40px -12px rgba(0,212,255,0.45)' }}
-          >
-            <p className="flex-1 text-[13px] text-white/85 leading-snug">
-              Pick up where you left off?
-            </p>
-            <button
-              onClick={() => { setResumeDismissed(true); setConsult(false); clearResultsOpen(); goTo(2) }}
-              className="px-3 py-1.5 rounded-lg text-[12px] font-bold text-[#0A0A0A] bg-[#00D4FF] active:scale-95"
-            >
-              Resume
-            </button>
-            <button
-              onClick={() => { useQuizStore.getState().reset(); clearResultsOpen(); setResumeDismissed(true) }}
-              className="px-3 py-1.5 rounded-lg text-[12px] font-semibold text-white/60 hover:text-white/90"
-            >
-              Start fresh
-            </button>
-          </div>
-        </div>
-      )}
       {/* No entrance on arrival: a direct link shows its screen at once. */}
       {!restoring && <div key={animKey} className={animKey === 0 ? '' : TRANSITIONS[act]}>
         {act === 0 && landing && (
           <GoalLanding
             data={landing}
-            onStart={(track) => {
-              startQuizFromGoals([landing.goal], track)
+            onStart={() => {
+              startQuizFromGoals([landing.goal])
               setResumeDismissed(true)
               setConsult(false)
               goTo(2)
@@ -401,14 +412,33 @@ export function ScrollExperience({ landing, consultEntry }: Props = {}) {
         {act === 1 && (
           <Act1Hero
             onStart={(goals) => {
-              startQuizFromGoals(goals, trackForGoals(goals))
+              startQuizFromGoals(goals)
               setResumeDismissed(true)
               setConsult(false)
               goTo(2)
             }}
             onEnterConsult={() => { setConsult(true); goTo(2) }}
-            offer={heroOffer}
-            reducedMotion={reducedMotion}
+            // Until the server has said, what the page was made with: nothing moves after.
+            offer={resolved ? heroOffer : startOffer}
+            hidden={hiddenGoals}
+            resume={
+              canResume
+                ? {
+                    // Finished: straight back to the box. Half-way: the question they were on.
+                    done: useQuizStore.getState().stackBlueprint !== null,
+                    onResume: () => {
+                      setResumeDismissed(true)
+                      setConsult(false)
+                      clearResultsOpen()
+                      if (useQuizStore.getState().stackBlueprint) {
+                        markQuizResultsOpen()
+                        goTo(4)
+                      } else goTo(2)
+                    },
+                    onFresh: () => { useQuizStore.getState().reset(); clearResultsOpen(); setResumeDismissed(true) },
+                  }
+                : null
+            }
           />
         )}
         {act === 2 && consult && consultEntry && <div className="bg-[#0A0A0A]"><EntryHeader /></div>}
@@ -432,9 +462,9 @@ export function ScrollExperience({ landing, consultEntry }: Props = {}) {
         {act === 2 && !consult && hubFinishing && <HubSetupFinish />}
         {act === 2 && !consult && !hubFinishing && (useV2
           ? <QuizV2 onComplete={() => (hubSetup ? setHubFinishing(true) : goTo(3))} reducedMotion={reducedMotion} />
-          : <Act2Quiz onComplete={() => (hubSetup ? setHubFinishing(true) : goTo(3))} reducedMotion={reducedMotion} />)}
-        {act === 3 && <Act3Analysis onComplete={() => goTo(4)} reducedMotion={reducedMotion} />}
-        {act === 4 && <Act4Reveal reducedMotion={reducedMotion} />}
+          : <QuickQuiz onComplete={() => (hubSetup ? setHubFinishing(true) : goTo(3))} onLeave={cameFrom === null ? undefined : () => goTo(cameFrom)} />)}
+        {act === 3 && <Act3Analysis onComplete={() => { markQuizResultsOpen(); goTo(4) }} reducedMotion={reducedMotion} />}
+        {act === 4 && <Act4Reveal reducedMotion={reducedMotion} onChangeAnswers={changeAnswers} />}
         {act === 5 && <Act5Bundle reducedMotion={reducedMotion} />}
       </div>}
     </div>

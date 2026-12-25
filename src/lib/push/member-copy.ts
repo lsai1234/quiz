@@ -5,6 +5,8 @@ import { copyRows } from '@/lib/consult/copy-rows'
 export const REMINDER_COPY = {
   title: 'Reminders',
   intro: 'On this phone, only for what you turn on. All off to start with.',
+  take: 'What to take',
+  takeLine: 'In the morning, today’s products and when to take each',
   training: 'Training days',
   trainingLine: 'In the morning, on days with a session',
   replies: (trainer: string) => `When ${trainer} replies`,
@@ -20,6 +22,8 @@ export const REMINDER_COPY = {
   failed: 'That didn’t work. Try again.',
   loading: 'Checking this phone…',
 
+  takeTitle: (n: number) => (n === 1 ? 'Today: 1 product to take' : `Today: ${n} products to take`),
+  takeBody: (items: { name: string; when: string }[]) => items.map((i) => `${i.name}, ${i.when}`).join('. ') + '.',
   trainingTitle: (session: string) => `Today: ${session}`,
   trainingBody: (time: string | null, minutes: number) => (time ? `${time}, about ${minutes} minutes.` : `About ${minutes} minutes, whenever suits.`),
   trainingAlso: (others: string) => `Also today: ${others}.`,
@@ -32,6 +36,8 @@ export const REMINDER_COPY = {
 export function reminderCopyRows(): ReviewRow[] {
   return copyRows('Reminders wording', 'My Hub → You → Reminders, and the notifications on their phone. "[Name]" stands for the trainer’s name set in Settings', REMINDER_COPY, {
     replies: ['[Name]'],
+    takeTitle: [2],
+    takeBody: [[{ name: 'Creatine', when: '7:30am' }, { name: 'Whey', when: 'after training' }]],
     trainingTitle: ['Upper body'],
     trainingBody: ['6pm', 45],
     trainingAlso: ['Easy run'],

@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { founderSessionViaApi } from '../support/accounts'
+import { REVEAL_HEADING } from '../support/quiz'
 
 /**
  * Test views (Founders Hub → Settings → Test views): a founder opens screens
@@ -41,7 +42,7 @@ test('a founder opens test views and leaves', async ({ page }) => {
 
   // A sample person's results page, built in the tab.
   await page.goto('/api/portal/test-views/open?view=results-gym')
-  await expect(page.getByRole('heading', { name: /here[’']s your stack/i })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: REVEAL_HEADING })).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('[data-test-view-banner]')).toBeVisible()
   await shot(page, 'results-gym')
 
@@ -160,6 +161,7 @@ test('video phase: a video note, the About page, the inbox and the results page�
 
   // The results page: workout mode drawn (and the trainer's intro, when one is uploaded).
   await page.goto('/api/portal/test-views/open?view=results-gym')
+  await page.locator('[data-hub-card-more]').click({ timeout: 60_000 })
   await expect(page.locator('[data-hub-preview-trainer]')).toBeVisible({ timeout: 60_000 })
   await expect(page.locator('[data-hub-proof-workout]')).toBeVisible({ timeout: 30_000 })
   await page.locator('[data-hub-preview]').scrollIntoViewIfNeeded()
@@ -215,20 +217,21 @@ test('the hero and the gift in a test view, and the sample inbox’s exchange ke
   await gift.click()
   await expect(gift).toBeChecked()
 
-  // A sample results page: sample heroes and a gift pool reach the page, and the gift is on the rewards ladder.
+  // A sample results page: sample heroes and a gift pool reach the page, and the gift is under the products.
   await page.goto('/api/portal/test-views/open?view=results-gym')
   const offer = ((await (await page.request.get('/api/offer')).json()) as { offer: { heroEnabled: boolean; heroes: object; bonus: { enabled: boolean } } }).offer
   expect(offer.heroEnabled).toBe(true)
   expect(Object.keys(offer.heroes).length).toBeGreaterThan(0)
   expect(offer.bonus.enabled).toBe(true)
-  await expect(page.locator('[data-just-one]')).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('[data-fold="one"]')).toBeVisible({ timeout: 60_000 })
+  await page.locator('[data-add-more]').click()
   // The gift comes once the box can keep the margin floor with it in: turn on what's off until it does.
   const offs = page.locator('[data-box-row] [role="switch"][aria-checked="false"]')
-  for (let i = 0; i < 4 && (await page.locator('[data-rung="gift"]').count()) === 0 && (await offs.count()) > 0; i++) {
+  for (let i = 0; i < 4 && (await page.locator('[data-gift]').count()) === 0 && (await offs.count()) > 0; i++) {
     await offs.first().click()
     await page.waitForTimeout(300)
   }
-  await expect(page.locator('[data-rung="gift"]').first()).toBeAttached({ timeout: 30_000 })
+  await expect(page.locator('[data-gift]').first()).toBeAttached({ timeout: 30_000 })
   await shot(page, 'results-hero-gift')
 
   // The sample inbox: show the shared answer on the results page, in test views only.
@@ -244,6 +247,7 @@ test('the hero and the gift in a test view, and the sample inbox’s exchange ke
   const live = (await (await page.request.get('/api/portal/trainer/content')).json()) as { featured: unknown }
   expect(live.featured).toBeNull()
   await page.goto('/api/portal/test-views/open?view=results-gym')
+  await page.locator('[data-hub-card-more]').click({ timeout: 60_000 })
   await expect(page.locator('[data-hub-proof-exchange]')).toBeVisible({ timeout: 60_000 })
 
   // Reset sample data takes it away.
@@ -288,7 +292,7 @@ test('the newer views: setting up the hub, weekends that differ, approved plan f
   await shot(page, 'results-email-asked')
   await gate.getByRole('textbox').fill('founder-preview@e2e.test')
   await gate.locator('[data-stack-email-submit]').click()
-  await expect(page.getByRole('heading', { name: /here[’']s your stack/i })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: REVEAL_HEADING })).toBeVisible({ timeout: 30_000 })
 
   // Every email still drawn, the switched-off ones marked.
   await page.goto('/founderhub/settings/test-views/emails')

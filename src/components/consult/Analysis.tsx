@@ -4,12 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadCatalogue } from '@/lib/catalogue/load'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
 import { DURATION, chargeTransition, haptic, stateTransition } from '@/lib/consult/motion'
-import { chargeProfile, profileInWords } from '@/lib/consult/profile'
 import type { ResultsBundle } from '@/lib/consult/results'
-import { visibleScenes, type FlowState } from '@/lib/consult/flow'
+import type { FlowState } from '@/lib/consult/flow'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { Amp } from './Amp'
-import { ChargeProfileChart } from './ChargeProfileChart'
 import { Glyph } from './Glyph'
 import { NextButton, QuietLink } from './controls'
 import { pinpointed } from '@/lib/consult/pinpoint/effects'
@@ -24,8 +22,8 @@ import { READ_COPY } from '@/lib/consult/read-copy'
  * The one full-screen animation in the consult, so it has to feel earned and
  * never feel slow:
  *
- *   0.0s  the charge profile starts growing from the answers; the stack is
- *         worked out and the results page's data loads in the background
+ *   0.0s  the battery starts filling; the box is worked out and the results
+ *         page's data loads in the background
  *   …     four steps tick off, one after another
  *   2.6s  the battery reaches 100%: FULLY CHARGED, Amp bursts, a haptic buzz
  *
@@ -65,16 +63,15 @@ export function Analysis({ state, onDone, onBack, loadProducts = defaultLoad }: 
   const [clock, setClock] = useState(0)
   const [fill, setFill] = useState(0)
 
-  const answered = visibleScenes(state.answers).filter((s) => s !== 'review').length
   // Pinpoint adds a step, in the same charge-up time: lines drawn between
   // the areas each pattern it found connects (plan v5 §6).
   const found = pinpointed(state.answers)
   const steps = [
-    `Reading ${answered} answers`,
+    'Reading your answers',
     ...(found.length ? ['Joining the dots'] : []),
     'Applying your circuit check',
     'Matching against the catalogue',
-    'Building three stacks',
+    'Building your box',
   ]
 
   // The data: engine, payload, adapter, preload.
@@ -124,7 +121,7 @@ export function Analysis({ state, onDone, onBack, loadProducts = defaultLoad }: 
   }, [reduced, steps.length])
 
   // The last step only ticks once the stack is actually built: a slow network
-  // shows "Building three stacks" still working, never a blank screen.
+  // shows "Building your box" still working, never a blank screen.
   const ticked = Math.min(clock, bundle ? steps.length : steps.length - 1)
   const full = Boolean(bundle) && clock >= steps.length
 
@@ -184,14 +181,14 @@ export function Analysis({ state, onDone, onBack, loadProducts = defaultLoad }: 
         {full ? 'Fully charged' : 'Analysing'}
       </p>
       <h1 className="text-center" style={titleStyle} aria-live="polite">
-        {full ? READ_COPY.heading : 'Your charge profile'}
+        {full ? READ_COPY.heading : 'Putting your box together'}
       </h1>
 
       {!full &&
-        (found.length ? (
+        found.length > 0 && (
           <div className="flex flex-col items-center" style={{ gap: 'var(--amp-space-2)' }}>
             {/* The dots join once "Joining the dots" is under way: the step after reading the answers. */}
-            <PatternMap answers={state.answers} leads={found} draw={clock >= 1} title={`Your charge profile, joined up: ${found.map((l) => l.pattern.name).join(', ')}`} />
+            <PatternMap answers={state.answers} leads={found} draw={clock >= 1} title={`Joined up: ${found.map((l) => l.pattern.name).join(', ')}`} />
             <p className="flex flex-wrap justify-center" style={{ gap: 'var(--amp-space-1) var(--amp-space-3)', minHeight: 'var(--amp-space-6)' }}>
               {clock >= 1 &&
                 found.map((l) => (
@@ -201,15 +198,7 @@ export function Analysis({ state, onDone, onBack, loadProducts = defaultLoad }: 
                 ))}
             </p>
           </div>
-        ) : (
-          <ChargeProfileChart profile={chargeProfile(state.answers)} />
-        ))}
-      {/* With patterns found, their names are the words: one line, not two. */}
-      {!full && !found.length && profileInWords(state.answers) && (
-        <p className="text-center" style={{ color: 'var(--amp-ink-2)', fontSize: 'var(--amp-text-lead)' }}>
-          {profileInWords(state.answers)}
-        </p>
-      )}
+        )}
 
       {!full && (
         <ol className="flex flex-col" style={{ gap: 'var(--amp-space-2)' }} aria-label="Analysis steps">

@@ -1,40 +1,56 @@
 import { test, expect } from '@playwright/test'
-import { completeQuiz, startQuiz, answerAllQuestions, QUIZ_NAME, REVEAL_HEADING } from '../support/quiz'
+import { answerAllQuestions, answerScreen, completeQuiz, currentStep, startQuiz, QUIZ_NAME, REVEAL_HEADING } from '../support/quiz'
 
-test('performance track: quiz runs start to finish and produces a stack', async ({ page }) => {
+test('performance: the quiz runs start to finish and builds a box with their name on it', async ({ page }) => {
   await completeQuiz(page, 'performance')
-  await expect(page.getByRole('heading', { name: REVEAL_HEADING })).toBeVisible()
+  await expect(page.getByRole('heading', { name: REVEAL_HEADING })).toContainText(`${QUIZ_NAME}’s box`)
+  await expect(page.locator('[data-you-picked]')).toContainText('build muscle')
+  await expect(page.locator('[data-box-row][data-on="true"]').first()).toBeVisible()
 })
 
-test('the review step shows the answers back as labels, not ids', async ({ page }) => {
-  await startQuiz(page, 'performance')
-  await answerAllQuestions(page)
-  const review = await page.locator('body').innerText()
-  expect(review).toContain(QUIZ_NAME)
-  expect(review).toContain('Under 25')
-  expect(review).not.toContain('16-24')
+test('sleep: one more question, and the count says so', async ({ page }) => {
+  await startQuiz(page, 'wellbeing')
+  await expect(page.locator('[data-quick-step="follow-up"]')).toBeVisible()
+  await expect(page.locator('[data-quick-progress]')).toHaveText(/^2 of 7$/)
+  await completeQuiz(page, 'wellbeing')
 })
 
-test('an edit from the review screen comes back to the review screen', async ({ page }) => {
-  // Editing one answer used to drop the reader back into the flow and make
-  // them walk forward through every remaining question to reach a screen they
-  // had already been on. Changing one answer should cost one answer.
-  await startQuiz(page, 'performance')
+test('Back keeps the answer, on the screen and with the phone’s own Back', async ({ page }) => {
+  await startQuiz(page)
+  await answerScreen(page)
+  await page.locator('[data-quick-next]').click()
+  await expect(page.locator('[data-quick-step="avoid"]')).toBeVisible()
+  await page.locator('[data-quick-back]').click()
+  await expect(page.locator('[data-quick-step="week"]')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Gym', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('[data-quick-next]').click()
+  await expect(page.locator('[data-quick-step="avoid"]')).toBeVisible()
+  await page.goBack()
+  await expect(page.locator('[data-quick-step="week"]')).toBeVisible()
+})
+
+test('"Change my answers" on the results goes back in with everything still answered', async ({ page }) => {
+  await completeQuiz(page)
+  await page.locator('[data-change-answers]').click()
+  await expect(page.locator('[data-quick-step="week"]')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Gym', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await answerAllQuestions(page)
-  await expect(page.getByRole('heading', { name: /Quick check before we build/ })).toBeVisible()
+  await page.getByRole('button', { name: 'See my box' }).click()
+  await expect(page.getByRole('heading', { name: REVEAL_HEADING })).toBeVisible({ timeout: 45_000 })
+})
 
-  const rows = page.locator('.overflow-y-auto button').filter({ hasText: 'Edit' })
-  await rows.nth(1).click()
-
-  // Whichever step it is, answering returns to the review rather than
-  // continuing forward through the rest of the quiz.
-  const cta = page.getByRole('button', { name: /^(Continue|Save and go back)/ })
-  const options = page.locator('.overflow-y-auto button[aria-pressed]')
-  if (await cta.count()) {
-    if (await options.count()) await options.first().click()
-    await page.getByRole('button', { name: /^(Continue|Save and go back)/ }).click()
-  } else {
-    await options.first().click()
+test('under 18: it stops there, keeps nothing, and can be put right', async ({ page }) => {
+  await startQuiz(page)
+  for (let i = 0; i < 5 && (await currentStep(page)) !== 'personal'; i++) {
+    const at = await currentStep(page)
+    await answerScreen(page)
+    await page.locator('[data-quick-next]').click()
+    await expect.poll(() => currentStep(page)).not.toBe(at)
   }
-  await expect(page.getByRole('heading', { name: /Quick check before we build/ })).toBeVisible({ timeout: 10_000 })
+  await page.getByRole('radio', { name: 'Under 18' }).click()
+  await page.locator('[data-quick-next]').click()
+  await expect(page.getByRole('heading', { name: 'Come back at 18' })).toBeVisible()
+  await expect(page.locator('[data-box]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Change my answer' }).click()
+  await expect(page.locator('[data-quick-step="personal"]')).toBeVisible()
 })

@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { ScrollExperience } from '@/components/scroll/ScrollExperience'
 import { GOAL_LANDING } from '@/lib/entry-copy'
 import { goalLandingData } from '@/lib/goals/landing'
-import { goalSetupFor } from '@/lib/goals/setup'
+import { goalLabelOf, goalSetupFor } from '@/lib/goals/setup'
 
 /**
  * A goal's own screen. The public address is `/quiz?goal={slug}` (what the
@@ -17,8 +17,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const setup = goalSetupFor((await params).slug)
   if (!setup) return {}
   return {
-    title: `CHRGD | ${GOAL_LANDING.heading(setup.name)}`,
-    description: 'Pick your goals. Get your stack in about a minute.',
+    title: `CHRGD | ${GOAL_LANDING.heading(goalLabelOf(setup))}`,
+    description: 'Tell us what you want and we’ll put a box together, in about a minute.',
     alternates: { canonical: `/quiz?goal=${setup.slug}` },
   }
 }

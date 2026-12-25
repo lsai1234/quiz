@@ -11,8 +11,6 @@ export function hubPlanCopyRows(): ReviewRow[] {
     HUB_PLAN_COPY,
     {
       amount: [10],
-      includeTrainer: ['[Name]'],
-      includeTrainerChecks: ['[Name]'],
       cta: [10],
       signedInAs: ['alex@example.com'],
       freeDays: ['14 February'],
@@ -40,6 +38,7 @@ export function hubPlanCopyRows(): ReviewRow[] {
       wasNow: ['£23.99', '£22.55'],
       trainChecked: ['[Name]'],
       ownTitle: ['£10'],
+      ownHas: [true, '[Name]', true],
       ownCta: ['£10'],
       perkTryNew: [25],
       perkGifts: [[3, 6]],
@@ -54,7 +53,6 @@ export function hubPlanCopyRows(): ReviewRow[] {
       setsDone: [4, 18],
       realPlanChecked: ['[Name]'],
       trainerTitle: ['[Name]'],
-      trainerFacts: ['[Name]'],
       trainerBody: ['[Name]'],
     },
   )]

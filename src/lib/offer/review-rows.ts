@@ -18,7 +18,8 @@ import { LEVEL_NAME } from './bonus-economics'
 import type { HeroRow } from './view'
 import { OFFER_COPY } from './copy'
 import { PLAN_COPY, whyPricesDiffer } from './plan-copy'
-import { BOX_COPY } from './box-copy'
+import { BOX_COPY, EMAIL_BOX_COPY } from './box-copy'
+import { NOT_TAKEN_YET } from '@/lib/results/phrases'
 import { LEVEL_COPY } from './levels-copy'
 import { freeGiftTerms, guaranteeTerms, memberHubTerms } from './terms'
 
@@ -153,28 +154,40 @@ export function boxCopyRows(): ReviewRow[] {
   const ex = 'Example figures; the live ones come from the box'
   const c = BOX_COPY
   return [
-    ['Box wording', where, c.heading, 'Heading'],
-    ['Box wording', where, c.sub, 'Under the heading'],
-    ['Box wording', where, c.countOn(3, 6), `The count beside the heading. ${ex}`],
+    ['Box wording', where, c.heading, 'The list’s name, read out by a screen reader'],
+    ['Box wording', where, c.youPicked(['Build muscle', 'More energy']), 'Under the box’s name: their goals, as they tapped them. Example goals'],
     ['Box wording', where, c.picked, 'A product’s line when no approved reason may be said beside it (the claims maps decide)'],
+    ['Box wording', where, NOT_TAKEN_YET, 'The same, when they were asked what they take and left this kind unticked'],
     ['Box wording', where, c.added, 'A product they added themselves'],
     ['Box wording', where, c.switchLabel('Creatine Monohydrate'), 'The switch’s name, read out by a screen reader. Example product'],
     ['Box wording', where, c.details, 'Opens the product’s details (screen reader)'],
+    ['Box wording', where, c.flavour('Whey Protein'), 'The flavour picker’s name, read out by a screen reader. Example product'],
+    ['Box wording', where, c.addMore, 'Opens the products that are off'],
+    ['Box wording', where, c.saving('8% off'), `Under it, once the box has a one-off saving. ${ex}`],
     ['Box wording', where, c.empty, 'Under the button, with every product switched off'],
+    ['Box wording', where, c.onceSub, 'Under the one-off price'],
+    ['Box wording', where, c.monthlySub, 'Under the monthly price'],
+    ['Box wording', where, c.monthlyBadge(15), `The monthly option’s badge. ${ex}`],
+    ['Box wording', where, `${c.noMinimum} ${c.sameMonth(56.69)}`, `Under the plan, monthly chosen; the second sentence only when one-offs cost more. ${ex}`],
+    ['Box wording', where, c.monthlyMin(10, 8.4), `Why there’s no monthly option: under the minimum. ${ex}`],
+    ['Box wording', where, c.monthlyNone, 'The same: nothing in the box comes monthly'],
+    ['Box wording', where, c.monthlyCode, 'The same: a one-off founder code'],
     ['Box wording', where, c.ctaOnce(42.5), `The button, one-off. ${ex}`],
     ['Box wording', where, c.ctaMonthly(36.98), `The button, monthly. ${ex}`],
+    ['Box wording', where, c.ctaFree, 'The button, nothing to pay'],
     ['Box wording', where, c.going, 'The button, on the way to Stripe'],
     ['Box wording', where, c.delivery(4.95), `Under the button, delivery not free yet. ${ex}`],
     ['Box wording', where, c.delivery(0), 'Under the button, delivery free'],
-    ['Box wording', where, c.justOne('Creatine Monohydrate', 19.99), `Under the button: the hero (or their top pick) alone. ${ex}`],
-    ['Box wording', where, c.monthlyBadge(15), `The monthly option’s badge: the rate the line under the choice says. ${ex}`],
-    ['Box wording', where, c.monthlyFrom(25), 'The monthly option, while the box is under the subscription minimum'],
-    ['Box wording', where, c.monthlyMin(25, 18.4), `Under the plan, while the box is under the subscription minimum. ${ex}`],
-    ['Box wording', where, c.receiptSave(4), `The receipt's subscribe-and-save line. ${ex}`],
-    ['Box wording', where, c.stickyOnce, 'The sticky bar'],
-    ['Box wording', where, c.stickyMonthly, 'The sticky bar'],
-    ['Box wording', where, c.more, 'Opens the rest of their read, under the box'],
-    ['Box wording', where, c.less, 'Folds it again'],
+    ...Object.values(c.rows).map((row): ReviewRow => ['Box wording', where, row, 'A folded row']),
+    ['Box wording', where, c.justOneLine('Creatine Monohydrate', 19.99), `Inside "${c.rows.one}": the hero (or their top pick) alone. ${ex}`],
+    ['Box wording', where, c.justOneCta('Creatine Monohydrate'), 'Its button. Example product'],
+    ['Box wording', where, c.receiptSave(4), `A partner’s free box: the receipt’s subscribe-and-save line. ${ex}`],
+    ['Box wording', where, c.stickyOnce, 'The dark bar'],
+    ['Box wording', where, c.stickyMonthly, 'The dark bar'],
+    ['Box wording', where, c.continue, 'The dark bar’s button: goes to the plan, never pays'],
+    ['Box wording', where, c.changeAnswers, 'Top of the page'],
+    ['Box wording', where, c.gp, 'Small print'],
+    ...Object.values(EMAIL_BOX_COPY).map((line): ReviewRow => ['Box wording', where, line, `Inside "${c.rows.email}"`]),
   ]
 }
 

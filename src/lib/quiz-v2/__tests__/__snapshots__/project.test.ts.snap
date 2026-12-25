@@ -25,6 +25,11 @@ exports[`the questions read on their own reads the same tomorrow as it does toda
         null,
       ],
       [
+        "kidney-liver",
+        "A kidney or liver condition",
+        null,
+      ],
+      [
         "shellfish",
         "Shellfish allergy",
         null,

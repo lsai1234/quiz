@@ -1,7 +1,7 @@
 'use client'
 
 import type { Ref } from 'react'
-import { CHECKOUT_BILLING_POINTS, CHECKOUT_DISCLAIMER_POINTS } from '@/lib/legal/content'
+import { CHECKOUT_BILLING_POINTS, CHECKOUT_DISCLAIMER_POINTS, CHECKOUT_IN_SHORT } from '@/lib/legal/content'
 
 const ACCENT = '#00D4FF'
 
@@ -53,6 +53,22 @@ export function CheckoutConsent({
 
   return (
     <div className="mt-5">
+      {/* A few plain lines first; the full wording stays right underneath. */}
+      <section className="mb-4" data-terms-in-short>
+        <h3 className="font-bold mb-2" style={{ color: 'var(--ink-1)', fontSize: 'var(--text-body)' }}>
+          In short
+        </h3>
+        <ul className="space-y-2">
+          {CHECKOUT_IN_SHORT.map((line) => (
+            <li key={line} className="flex gap-2" style={{ color: 'var(--ink-1)', fontSize: 'var(--text-body-sm)', lineHeight: 'var(--leading-body)' }}>
+              <span aria-hidden="true" style={{ color: ACCENT }}>
+                •
+              </span>
+              <span>{line}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
       {/* Billing first: how the flat monthly works, and the balance that can be
           left if they cancel early. Disclosed before payment, not only in the
           terms — see CHECKOUT_BILLING_POINTS. */}

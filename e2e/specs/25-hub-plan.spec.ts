@@ -3,7 +3,6 @@ import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { founderSessionViaApi, newCustomer } from '../support/accounts'
 import { throughWelcome } from '../support/hub'
-import { answerAllQuestions } from '../support/quiz'
 
 /**
  * The member hub on its own, end to end (mock payments): a founder puts it on
@@ -69,14 +68,18 @@ test('the hub on its own: shop, join, quiz, hub, cancel', async ({ page, browser
   // The page: free with any order first, the shop as the main way on, then £10 on its own.
   await expect(page).toHaveURL(/\/shop\/hub$/)
   const join = page.locator('[data-hub-join]')
-  await expect(join.locator('[data-hub-free]')).toContainText(/90\sdays free with any order/)
-  await expect(join.getByRole('link', { name: 'Shop supplements' }).first()).toHaveAttribute('href', '/shop')
-  await expect(join.getByRole('heading', { level: 2 })).toHaveText([/90\sdays free/, 'A day in the hub', 'Any order charges it up', 'What you get', /Order anything/, /£10\sa\smonth on its own/, 'Quick answers', 'Have a go'])
-  await expect(join.locator('[data-hub-join-not]')).toContainText('Reminders')
-  await expect(join.locator('[data-hub-day-with]')).toHaveText('Comes with an order')
-  const foot = page.locator('[data-hub-bar]')
-  await expect(foot).toContainText('Free for 90 days with any order')
-  await expect(foot.getByRole('link', { name: 'Shop' })).toHaveAttribute('href', '/shop')
+  await expect(join.getByRole('img', { name: /Today in the member hub/ }).first()).toBeVisible()
+  await expect(join.locator('[data-hub-free]')).toContainText('Free with any order')
+  await expect(join.locator('[data-hub-free]')).toContainText('Open for 90 days')
+  await expect(join.getByRole('link', { name: 'Shop supplements' })).toHaveAttribute('href', '/shop')
+  await expect(join.getByRole('heading', { level: 2 })).toHaveText(['Free with any order', /£10\sa\smonth on its own/, 'Try it: build a week', 'Questions'])
+  await expect(join.locator('[data-hub-join-not]')).toContainText('reminders')
+  // Both ways to get it within two screens, and the rest folded.
+  expect((await join.locator('[data-hub-join-open]').boundingBox())!.y).toBeLessThan(844 * 2)
+  const fold = join.locator('[data-hub-answers]').getByRole('button', { name: 'Which orders count?' })
+  await expect(fold).toHaveAttribute('aria-expanded', 'false')
+  await fold.click()
+  await expect(join).toContainText('any product, one-off or monthly. Order again')
   // The plan builder is the real one: a week lands, and its sessions can be used.
   const builder = page.locator('[data-hub-builder]')
   await expect(builder.getByRole('tab')).toHaveCount(4)
@@ -90,23 +93,6 @@ test('the hub on its own: shop, join, quiz, hub, cancel', async ({ page, browser
   await expect(builder.getByRole('img', { name: /^2 of/ })).toBeVisible()
   await first.getByRole('button', { name: /^Swap/ }).click()
   await expect(first.locator('b')).not.toHaveText(was)
-  // The day, to drag through.
-  await page.getByRole('slider', { name: 'Time of day' }).fill(String(22 * 60))
-  await expect(page.locator('[data-hub-arc]')).toContainText('Magnesium')
-  // With a finger or a mouse: across the bar, and by taking hold of the light on the arc.
-  const drag = async (box: { x: number; y: number; width: number; height: number }, from: number, to: number, y = 0.5) => {
-    await page.mouse.move(box.x + box.width * from, box.y + box.height * y)
-    await page.mouse.down()
-    await page.mouse.move(box.x + box.width * to, box.y + box.height * y, { steps: 6 })
-    await page.mouse.up()
-  }
-  const time = page.getByRole('slider', { name: 'Time of day' })
-  const bar = page.locator('[data-hub-arc] .sf-hp-drag')
-  await bar.scrollIntoViewIfNeeded()
-  await drag((await bar.boundingBox())!, 0.88, 0.02)
-  await expect(time).toHaveValue(String(6 * 60))
-  await drag((await page.locator('.sf-hp-sky').boundingBox())!, 0.05, 0.98, 0.6)
-  await expect(time).toHaveValue(String(24 * 60))
   await audit(page, 'join page', '[data-hub-join]')
   await shot(page, 'join-signed-out')
 
@@ -126,13 +112,7 @@ test('the hub on its own: shop, join, quiz, hub, cancel', async ({ page, browser
   await shot(page, 'join-signed-in')
   await cta.click()
 
-  // Mock payments: joined at once, and into the quiz in hub mode.
-  await expect(page).toHaveURL(/\?then=hub/)
-  await expect(page.locator('[data-hub-setup-banner]')).toBeVisible()
-  await answerAllQuestions(page)
-  await page.getByRole('button', { name: 'Build my stack' }).click()
-
-  // The hub, not the results page.
+  // Mock payments: joined at once, and straight into the hub's own set-up, not the product quiz.
   await expect(page).toHaveURL(/\/myhub/, { timeout: 30_000 })
   await expect(page.locator('[data-hub-welcome]')).toContainText('Your hub is open')
   await throughWelcome(page)
@@ -157,7 +137,6 @@ test('the hub on its own: shop, join, quiz, hub, cancel', async ({ page, browser
   await page.goto('/shop/hub')
   await expect(page.locator('[data-hub-join]').getByRole('link', { name: 'Open my hub' }).first()).toHaveAttribute('href', '/myhub')
   await expect(page.locator('[data-hub-join]').getByRole('link', { name: 'Shop supplements' })).toHaveCount(0)
-  await expect(page.locator('[data-hub-bar]').getByRole('link', { name: 'Open my hub' })).toBeVisible()
   await page.goto('/shop/hub#join')
   await page.reload()
   await expect(page.locator('[data-hub-join]')).toContainText('You’re already a member.')

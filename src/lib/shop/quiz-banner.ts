@@ -29,10 +29,11 @@ export interface BannerExample {
 
 export const BANNER_EXAMPLES: BannerExample[] = [
   {
+    // Vegan, so only what the range has marked vegan: no electrolytes are.
     who: 'Sam',
     said: ['Lifts 4× a week', 'Vegan', 'Trains at 6pm'],
     phrase: 'your 6pm sessions.',
-    day: [[7.5, 'Creatine', '/hero/capsule-1.webp'], [17, 'Electrolytes', '/hero/capsule-5.webp'], [19, 'Plant protein', '/hero/capsule-2.webp']],
+    day: [[7.5, 'Creatine', '/hero/capsule-1.webp'], [19, 'Plant protein', '/hero/capsule-2.webp'], [22, 'Magnesium', '/hero/capsule-5.webp']],
   },
   {
     who: 'Priya',
@@ -185,11 +186,8 @@ export function dotWaves(example: number, count: number, picks: number[]): [numb
  * Where the banner's ways in go, for what the quiz page offers this visitor
  * (the hub's consult rollout, `heroOfferFor`).
  *
- *   both          the banner names both quizzes, each with its length, as
- *                 equals. "Build my stack" opens the chooser (`/quiz`), and a
- *                 goal opens that goal's own screen (`/quiz?goal=…`), where the
- *                 two are offered side by side with the goal already picked.
- *   quiz-only     the same ways in, naming only the quick quiz.
+ *   both, quiz-only   the banner names the Quick quiz alone: one quiz at a
+ *                 time. The start page offers the consult as "Go deeper".
  *   consult-only  this visitor's front door is the consult (a split test, or
  *                 the consult for everyone), so every way in opens it. A goal
  *                 isn't carried in: the consult asks its own way.
@@ -215,7 +213,7 @@ export function bannerDoors(offer: HeroOffer): BannerDoors {
     }
   }
   return {
-    eyebrow: offer === 'both' ? [withLength(QUICK_QUIZ), `or ${withLength(AMP_CONSULT)}`] : [withLength(QUICK_QUIZ)],
+    eyebrow: [withLength(QUICK_QUIZ)],
     cta: { label: 'Build my stack', href: '/quiz' },
     goalHref: (goal) => (goalSlugOf(goal) ? goalLandingHref(goalSlugOf(goal)!) : '/quiz'),
     side: { label: 'More goals', href: '/quiz', consult: false },

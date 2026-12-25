@@ -78,81 +78,17 @@ export function TrainerChat() {
 
   return (
     <div style={col('var(--stack)')} data-trainer-chat>
-      {/* Who answers. */}
-      <Card padding="roomy" glow="accent">
-        <div className="flex items-start" style={{ gap: 'var(--space-4)' }}>
-          <TrainerAvatar name={t.name} photoUrl={t.photoUrl} size={64} />
-          <div className="min-w-0" style={{ flex: 1 }}>
-            <p style={eyebrow}>{C.title}</p>
-            <h1
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 'var(--text-display)',
-                fontWeight: 'var(--weight-strong)',
-                letterSpacing: 'var(--tracking-display)',
-                lineHeight: 'var(--leading-tight)',
-                color: 'var(--ink-1)',
-                marginTop: 'var(--space-1)',
-              }}
-            >
-              {t.name}
-            </h1>
-            <p style={{ ...meta, marginTop: 'var(--space-1)' }}>{t.role}</p>
-            <div style={{ marginTop: 'var(--space-3)' }}>
-              <RealBadge />
-            </div>
-            <p className="flex items-center" style={{ ...meta, gap: 'var(--space-1)', marginTop: 'var(--space-2)' }} data-trainer-reply-time>
-              <Icon name="clock" size={12} />
-              {view.replyStat ? C.medianReply(view.replyStat.medianHours) : C.replyWithin(t.replyHours)}
-            </p>
-            {t.answersOn && <p style={{ ...meta, marginTop: 'var(--space-1)' }}>{C.answersOn(t.name, t.answersOn)}</p>}
-            {t.qualifications && <p style={{ ...meta, marginTop: 'var(--space-1)' }} data-trainer-qualifications>{C.qualifications(t.qualifications)}</p>}
-          </div>
+      {/* The conversation first; who they are comes after it. */}
+      <header className="flex items-center" style={{ gap: 'var(--space-3)' }}>
+        <TrainerAvatar name={t.name} photoUrl={t.photoUrl} size={48} />
+        <div className="min-w-0">
+          <h1 className="hub-day">{t.name}</h1>
+          <p className="flex items-center" style={{ ...meta, gap: 'var(--space-1)' }} data-trainer-reply-time>
+            <Icon name="clock" size={12} />
+            {view.replyStat ? C.medianReply(view.replyStat.medianHours) : C.replyWithin(t.replyHours)}
+          </p>
         </div>
-        <p style={{ ...strong, fontSize: 'var(--text-body-sm)', marginTop: 'var(--space-4)' }} data-trainer-real>
-          {F.realLine(t.name)}
-        </p>
-        <div style={{ marginTop: 'var(--space-3)' }}>
-          <TrainerIntro name={t.name} bio={t.bio} facts={t.facts} />
-        </div>
-        {view.video && (
-          <div style={{ marginTop: 'var(--space-3)' }}>
-            <Link href="/myhub/trainer/about" className={buttonSurface('ghost', 'sm').className} style={buttonSurface('ghost', 'sm').style} data-trainer-about-link>
-              {V.aboutLink(t.name)} →
-            </Link>
-          </div>
-        )}
-      </Card>
-
-      {/* The way to the trainer now: from the plan. */}
-      {view.open ? (
-        <Card padding="normal" elevation={2}>
-          <div style={col('var(--space-3)')} data-trainer-how>
-            <p style={strong}>{F.howTitle}</p>
-            <p style={body}>{F.howBody(t.name)}</p>
-            <div>
-              <Link href="/myhub/training" className={go.className} style={go.style} data-trainer-to-plan>
-                {F.howCta} →
-              </Link>
-            </div>
-            {view.messages.some((m) => m.from === 'member' && !m.feedback) && <p style={meta}>{F.earlier}</p>}
-          </div>
-        </Card>
-      ) : (
-        <Note tone="attention">
-          <span data-trainer-closed={view.opened === false ? 'never' : 'ended'}>{view.opened === false ? (hubOnSale(settings) ? C.notOpen(settings.hubPrice.monthly) : C.notOpenOrder) : C.closed}</span>
-          <span className="flex flex-wrap" style={{ gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
-            <Link href="/shop" className={go.className} style={go.style}>
-              {C.closedShop}
-            </Link>
-            {hubOnSale(settings) && (
-              <Link href="/shop/hub#join" className={buttonSurface('secondary', 'md').className} style={buttonSurface('secondary', 'md').style}>
-                {HUB_PLAN_COPY.cta(settings.hubPrice.monthly)}
-              </Link>
-            )}
-          </span>
-        </Note>
-      )}
+      </header>
 
       {/* The conversation. */}
       <section aria-label={C.title} style={col('var(--space-3)')} data-trainer-thread>
@@ -258,6 +194,60 @@ export function TrainerChat() {
         <div ref={endRef} />
       </section>
 
+      {/* The way to the trainer now: from the plan. */}
+      {view.open ? (
+        <Card padding="normal" elevation={2}>
+          <div style={col('var(--space-3)')} data-trainer-how>
+            <p style={strong}>{F.howTitle}</p>
+            <p style={body}>{F.howBody(t.name)}</p>
+            <div>
+              <Link href="/myhub/training" className={go.className} style={go.style} data-trainer-to-plan>
+                {F.howCta} →
+              </Link>
+            </div>
+            {view.messages.some((m) => m.from === 'member' && !m.feedback) && <p style={meta}>{F.earlier}</p>}
+          </div>
+        </Card>
+      ) : (
+        <Note tone="attention">
+          <span data-trainer-closed={view.opened === false ? 'never' : 'ended'}>{view.opened === false ? (hubOnSale(settings) ? C.notOpen(settings.hubPrice.monthly) : C.notOpenOrder) : C.closed}</span>
+          <span className="flex flex-wrap" style={{ gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
+            <Link href="/shop" className={go.className} style={go.style}>
+              {C.closedShop}
+            </Link>
+            {hubOnSale(settings) && (
+              <Link href="/shop/hub#join" className={buttonSurface('secondary', 'md').className} style={buttonSurface('secondary', 'md').style}>
+                {HUB_PLAN_COPY.cta(settings.hubPrice.monthly)}
+              </Link>
+            )}
+          </span>
+        </Note>
+      )}
+
+      {/* Who answers. */}
+      <Card padding="roomy">
+        <div style={col('var(--space-1)')}>
+          <h2 style={strong}>{t.role}</h2>
+          <div>
+            <RealBadge />
+          </div>
+          {t.answersOn && <p style={meta}>{C.answersOn(t.name, t.answersOn)}</p>}
+          {t.qualifications && <p style={meta} data-trainer-qualifications>{C.qualifications(t.qualifications)}</p>}
+        </div>
+        <p style={{ ...strong, fontSize: 'var(--text-body-sm)', marginTop: 'var(--space-4)' }} data-trainer-real>
+          {F.realLine(t.name)}
+        </p>
+        <div style={{ marginTop: 'var(--space-3)' }}>
+          <TrainerIntro name={t.name} bio={t.bio} facts={t.facts} />
+        </div>
+        {view.video && (
+          <div style={{ marginTop: 'var(--space-3)' }}>
+            <Link href="/myhub/trainer/about" className={buttonSurface('ghost', 'sm').className} style={buttonSurface('ghost', 'sm').style} data-trainer-about-link>
+              {V.aboutLink(t.name)} →
+            </Link>
+          </div>
+        )}
+      </Card>
     </div>
   )
 }

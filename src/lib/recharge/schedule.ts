@@ -436,6 +436,22 @@ export function upcomingBoxesForLine(sub: MemberSubscription, lineId: string, co
 }
 
 /**
+ * About how many days of a product they have left: from the last box it came
+ * in, for as long as that many last them. Null when none has come yet or how
+ * long one lasts isn't known.
+ */
+export function daysLeftOf(sub: MemberSubscription, lineId: string, now: Date = new Date()): number | null {
+  const line = sub.lines.find((l) => l.id === lineId)
+  if (!line || typeof line.lastsMonths !== 'number' || !(line.lastsMonths > 0)) return null
+  for (let cycle = nextBoxCycle(sub, now) - 1; cycle >= 0; cycle--) {
+    if (!shipsAtCycle(line, cycle) || cycleIsSkipped(sub, cycle) || removedLinesAtCycle(sub, cycle).includes(lineId)) continue
+    const since = (now.getTime() - Date.parse(boxDate(sub, cycle, now))) / 86_400_000
+    return Math.max(0, Math.round(line.lastsMonths * line.quantity * 30.44 - since))
+  }
+  return null
+}
+
+/**
  * Skip a product's next delivery: take it out of the next box it's in, and
  * bank its value against the next payment.
  *

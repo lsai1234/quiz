@@ -40,7 +40,7 @@ describe('SceneShell', () => {
 
   it('shows where you are in the data line', () => {
     renderShell()
-    expect(screen.getByText(/4\/12 · Training/)).toBeInTheDocument()
+    expect(screen.getByText(/scene 4 of 12,/)).toBeInTheDocument()
   })
 
   it('offers Back only when there is somewhere to go', () => {

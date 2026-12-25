@@ -23,7 +23,7 @@ exports[`persona → bundle regression perf-bulking-balanced 1`] = `
       "title": "Recovery",
     },
   ],
-  "stackName": "Strength Engine Stack",
+  "stackName": "P’s box",
   "subscriptionItemCount": 3,
   "subscriptionTotal": 54.94,
 }
@@ -46,7 +46,7 @@ exports[`persona → bundle regression perf-cutting-energy-clean 1`] = `
       "title": "Health",
     },
   ],
-  "stackName": "Fat Loss Protocol",
+  "stackName": "P’s box",
   "subscriptionItemCount": 2,
   "subscriptionTotal": 27.83,
 }
@@ -93,7 +93,7 @@ exports[`persona → bundle regression perf-muscle-hypertrophy-complete 1`] = `
       "title": "Health",
     },
   ],
-  "stackName": "Performance Core Stack",
+  "stackName": "P’s box",
   "subscriptionItemCount": 6,
   "subscriptionTotal": 80.01,
 }
@@ -110,7 +110,7 @@ exports[`persona → bundle regression perf-muscle-under30 1`] = `
       "title": "Protein",
     },
   ],
-  "stackName": "Strength Engine Stack",
+  "stackName": "P’s box",
   "subscriptionItemCount": 1,
   "subscriptionTotal": 39.24,
 }
@@ -145,7 +145,7 @@ exports[`persona → bundle regression perf-muscle-vegan-noncaffeine 1`] = `
       "title": "Health",
     },
   ],
-  "stackName": "Strength Engine Stack",
+  "stackName": "P’s box",
   "subscriptionItemCount": 4,
   "subscriptionTotal": 55.36,
 }
@@ -198,7 +198,7 @@ exports[`persona → bundle regression perf-performance-hydration-football 1`] =
       "title": "Sleep",
     },
   ],
-  "stackName": "Endurance Edge Stack",
+  "stackName": "P’s box",
   "subscriptionItemCount": 7,
   "subscriptionTotal": 105.59,
 }
@@ -227,7 +227,7 @@ exports[`persona → bundle regression perf-recovery-45-joints 1`] = `
       "title": "Protein",
     },
   ],
-  "stackName": "Foundation Health Stack",
+  "stackName": "P’s box",
   "subscriptionItemCount": 3,
   "subscriptionTotal": 53.53,
 }
@@ -274,7 +274,7 @@ exports[`persona → bundle regression valuefirst-perf-muscle-energy 1`] = `
       "title": "Hydration",
     },
   ],
-  "stackName": "Performance Core Stack",
+  "stackName": "P’s box",
   "subscriptionItemCount": 6,
   "subscriptionTotal": 95.2,
 }
@@ -321,7 +321,7 @@ exports[`persona → bundle regression valuefirst-well-sleep-stress-immune 1`] =
       "title": "Gut Health",
     },
   ],
-  "stackName": "Everyday Wellbeing Stack",
+  "stackName": "P’s box",
   "subscriptionItemCount": 6,
   "subscriptionTotal": 71.78,
 }
@@ -344,7 +344,7 @@ exports[`persona → bundle regression well-health-under30 1`] = `
       "title": "Vitamin D",
     },
   ],
-  "stackName": "Foundation Health Stack",
+  "stackName": "P’s box",
   "subscriptionItemCount": 2,
   "subscriptionTotal": 10,
 }
@@ -373,7 +373,7 @@ exports[`persona → bundle regression well-immune-focus-poordiet 1`] = `
       "title": "Omega-3",
     },
   ],
-  "stackName": "Everyday Wellbeing Stack",
+  "stackName": "P’s box",
   "subscriptionItemCount": 3,
   "subscriptionTotal": 24.78,
 }
@@ -426,7 +426,7 @@ exports[`persona → bundle regression well-menopause-gut-female45 1`] = `
       "title": "Daily Multivitamin",
     },
   ],
-  "stackName": "Everyday Wellbeing Stack",
+  "stackName": "P’s box",
   "subscriptionItemCount": 7,
   "subscriptionTotal": 97.95,
 }
@@ -455,7 +455,7 @@ exports[`persona → bundle regression well-skin-veggie 1`] = `
       "title": "Daily Multivitamin",
     },
   ],
-  "stackName": "Everyday Wellbeing Stack",
+  "stackName": "P’s box",
   "subscriptionItemCount": 3,
   "subscriptionTotal": 24.78,
 }
@@ -484,7 +484,7 @@ exports[`persona → bundle regression well-sleep-stress-female 1`] = `
       "title": "Daily Multivitamin",
     },
   ],
-  "stackName": "Everyday Wellbeing Stack",
+  "stackName": "P’s box",
   "subscriptionItemCount": 3,
   "subscriptionTotal": 35.68,
 }

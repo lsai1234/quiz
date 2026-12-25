@@ -73,6 +73,13 @@ const SIZE_TAIL = new RegExp(
   'i',
 )
 
+/**
+ * How strong a product is, said before what it is: "Double Strength
+ * L-Theanine". Over budget it's the first thing to go, because cutting from
+ * the end leaves "Double Strength", which names nothing.
+ */
+const STRENGTH_HEAD = /^(?:double|triple|extra|high|maximum|max|super)[\s-]+(?:strength|potency|absorption|dose)\b[\s,:–—-]*/i
+
 /** A bare trailing unit with no number in front — "…Protein Powder g". */
 const UNIT_TAIL = /[\s,–—-]*\b(?:g|kg|ml|l)\s*$/i
 
@@ -126,7 +133,11 @@ export function deriveShortName(product: Pick<CatalogueProduct, 'title'>): strin
 
   if (name.length <= SHORT_NAME_MAX) return name || collapse(product.title)
 
-  // 6. Over budget. Drop tier words from the outside in, one at a time, and stop
+  // 6. Over budget. How strong it is goes before what it is.
+  name = tidy(name.replace(STRENGTH_HEAD, '')) || name
+  if (name.length <= SHORT_NAME_MAX) return name
+
+  //    Then drop tier words from the outside in, one at a time, and stop
   //    the moment it fits — so "100% Whey Protein Professional" loses only
   //    "Professional" and never reaches "Whey".
   let words = name.split(' ')
@@ -162,7 +173,9 @@ export function deriveShortName(product: Pick<CatalogueProduct, 'title'>): strin
  */
 export function shortNameOf(product: Pick<CatalogueProduct, 'title' | 'shortName'>): string {
   const stored = product.shortName?.trim()
-  return stored || deriveShortName(product)
+  // "Double Strength" on its own was once written by the derivation and stored: it names nothing.
+  const names = stored ? stored.replace(STRENGTH_HEAD, '').trim() !== '' : false
+  return names ? stored! : deriveShortName(product)
 }
 
 /**

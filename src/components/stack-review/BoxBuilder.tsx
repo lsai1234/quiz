@@ -1,39 +1,31 @@
 'use client'
 
 import Link from 'next/link'
-import { useId, useState } from 'react'
-import type { CatalogueProduct } from '@/lib/catalogue/types'
+import { useId, useState, type ReactNode } from 'react'
+import type { CatalogueProduct, CatalogueVariant } from '@/lib/catalogue/types'
 import { shortNameOf } from '@/lib/catalogue/short-name'
-import { productTypeLabel } from '@/lib/catalogue/product-type'
 import { BOX_COPY } from '@/lib/offer/box-copy'
 import { FREE_GIFT_TERMS_PATH, OFFER_COPY } from '@/lib/offer/copy'
 import type { Ladder } from '@/lib/offer/ladder'
-import { PLAN_COPY, whyPricesDiffer } from '@/lib/offer/plan-copy'
-import { formatGBP, type PlanComparison } from '@/lib/stack-blueprint/pricing'
+import { PLAN_COPY } from '@/lib/offer/plan-copy'
+import { formatGBP } from '@/lib/stack-blueprint/pricing'
 import type { PlanType } from '@/lib/store'
 import { ProductTile } from './ProductTile'
-import { YourDay } from './YourDay'
-import { BoxServices } from './BoxServices'
-import { HubPreview, MEMBER_HUB_TERMS_PATH, type HubPreviewInput } from './HubPreview'
 import { HubCard } from './HubCard'
-import { Icon, type IconName } from '@/components/ui/Icon'
-import type { RungKind } from '@/lib/offer/ladder'
-import { DEALS_COPY, HUB_PREVIEW_COPY } from '@/lib/deals/copy'
-import type { ChargeView } from '@/lib/offer/levels'
-import type { Routine } from '@/lib/routine'
+import type { HubPreviewInput } from './HubPreview'
+import { Icon } from '@/components/ui/Icon'
 import { YOU_PALETTE as P } from './you-palette'
 
 /**
- * Your box (the clarity pass, part 2): the whole offer as one selection.
+ * The box: what's in it, how they want it, and one button that pays.
  *
- * Every product Amp recommends, each with a switch and a reason from their
- * own answers; the plan (once or monthly); what the box has unlocked and the
- * next line, with products to add in one tap; one button with the price they
- * pay. Every change shows at once in the button, the count and the rewards,
- * so nobody has to scroll to a receipt to see what they did.
- *
- * Essentials / Standard / Complete are gone: the box is whatever is switched
- * on. The single product ("Just want one?") is a quiet line under the button.
+ * Only the products that are on are listed, each with one reason, its flavour,
+ * how long it lasts, its price and a switch. The rest are behind "Add
+ * something else". The plan is a pair, or a line saying why there's no monthly
+ * option: never one that can't be chosen. Everything else opens from the
+ * folded rows (`folds`). The dark bar's "Continue" comes to the plan
+ * (`PLAN_ANCHOR`), so nobody pays before seeing their flavour and the monthly
+ * price.
  */
 
 export interface BoxRow {
@@ -43,301 +35,216 @@ export interface BoxRow {
   reason: string | null
   on: boolean
   price: number
+  /** "About a month", when it's known. */
+  lasts?: string | null
+  /** The flavours that are a straight swap, in stock first. One or none: no picker. */
+  flavours?: readonly { id: string; label: string; available: boolean }[]
+  flavourId?: string | null
+}
+
+/** Flavours to choose between: named ones only, in stock first, each name once. */
+export function flavourChoices(variants: readonly CatalogueVariant[]): { id: string; label: string; available: boolean }[] {
+  const seen = new Set<string>()
+  return [...variants]
+    .filter((v) => v.flavour)
+    .sort((a, b) => Number(b.available) - Number(a.available))
+    .filter((v) => (seen.has(v.flavour!) ? false : (seen.add(v.flavour!), true)))
+    .map((v) => ({ id: v.id, label: v.flavour!, available: v.available }))
 }
 
 const DISPLAY = 'var(--font-display)'
 const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+/** Where "Continue" goes: the choice of one-off or monthly. */
+export const PLAN_ANCHOR = 'scene-plan'
 
 export function BoxBuilder({
   rows,
+  extras,
   onToggle,
+  onAdd,
   onOpen,
+  onFlavour,
   isSub,
   canSubscribe,
   onPlanChange,
   monthlyPct,
-  comparison,
+  sameMonth = null,
+  noMonthly = null,
   oneOff,
   monthly,
+  free = false,
   ladder,
-  charge = null,
+  gift = null,
   hub = null,
-  addOns,
-  onAdd,
-  giftConditions,
-  core,
   onCheckout,
   busy,
   messages = [],
   onCtaRef,
   delivery = null,
-  monthlyMin = null,
-  routine = null,
+  code = null,
+  folds,
 }: {
+  /** What's on, and anything they've just switched off, so it's easy to put back. */
   rows: readonly BoxRow[]
+  /** What else there is: picks that started off, then products they could add. */
+  extras: readonly BoxRow[]
   onToggle: (id: string) => void
+  onAdd: (product: CatalogueProduct) => void
   onOpen: (id: string) => void
+  onFlavour: (id: string, variantId: string) => void
   isSub: boolean
   canSubscribe: boolean
   onPlanChange: (plan: PlanType) => void
   monthlyPct: number
-  comparison: PlanComparison | null
+  /** What the same month would cost bought one-off, when that's more. */
+  sameMonth?: number | null
+  /** Why there's no monthly option, when there isn't one. */
+  noMonthly?: string | null
   oneOff: number
   monthly: number
+  /** Nothing to pay (a founder's free code). */
+  free?: boolean
   ladder: Ladder
-  /** What the box comes with, and its charge level (Option 1). */
-  charge?: ChargeView | null
-  addOns: readonly CatalogueProduct[]
-  onAdd: (product: CatalogueProduct) => void
-  giftConditions: string | null
-  core: { title: string; total: number; onStart: () => void; disabled: boolean; message: string | null } | null
+  /** The free gift this box comes with, or could: never without its conditions. */
+  gift?: { title: string; has: boolean; conditions: string } | null
+  /** What the hub card and its preview need; null for none. */
+  hub?: HubPreviewInput | null
   onCheckout: () => void
   busy: boolean
   /** What the checkout said when it stopped, shown under the button. */
   messages?: readonly string[]
-  /** The button, so the sticky bar can step aside while it is on screen. */
+  /** The button, so the dark bar can step aside while it is on screen. */
   onCtaRef?: (el: HTMLButtonElement | null) => void
   /** Delivery on top of the button's price (£, 0 for free); null to say nothing (a free order). */
   delivery?: number | null
-  /** Monthly is off only because the box is under the subscription minimum: that minimum, and the box's month now. */
-  monthlyMin?: { min: number; now: number } | null
-  /** The products switched on, on their day (Option 3). */
-  routine?: Routine | null
-  /** What the hub preview needs (`HubPreview`); null for none. */
-  hub?: HubPreviewInput | null
+  /** The discount code box, under the button. */
+  code?: ReactNode
+  folds: ReactNode
 }) {
-  const headingId = useId()
   const planId = useId()
-  const [why, setWhy] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const addId = useId()
   const onCount = rows.filter((r) => r.on).length
   const { next } = ladder
+  const saving = !isSub ? ladder.rungs.find((r) => r.kind === 'bundle' && r.reached) : undefined
+  const addLine = next ? OFFER_COPY.ladderNext(next.toGo, next.label) : saving ? BOX_COPY.saving(saving.label) : null
 
   return (
-    <section aria-labelledby={headingId} data-box className="relative mt-6 flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
-      {/* On a phone one column, in reading order (each part's `order`); on a wide screen the
-          box and what comes with it on the left, and the plan, the rewards and
-          the button on the right, staying in view. */}
+    <section aria-label={BOX_COPY.heading} data-box className="relative mt-5 flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
+      {/* On a phone one column, in reading order (each part's `order`). On a wide
+          screen the choice and the button stay in view on the right. */}
       <div className="contents lg:block">
         <div style={{ order: 1 }}>
-          <div className="flex items-end justify-between gap-3">
-            <h3 id={headingId} className="text-[26px] font-black leading-none tracking-tight" style={{ color: P.ink, fontFamily: DISPLAY }}>
-              {BOX_COPY.heading}
-            </h3>
-            <span
-              aria-live="polite"
-              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-bold"
-              style={{ background: P.page, color: P.ink2, fontFamily: DISPLAY, border: `1px solid ${P.hairline}` }}
-              data-box-count
-            >
-              <span
-                aria-hidden
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ background: onCount > 0 ? P.accent : P.ink3, boxShadow: onCount > 0 ? '0 0 6px rgba(0,212,255,0.8)' : 'none' }}
-              />
-              {BOX_COPY.countOn(onCount, rows.length)}
-            </span>
-          </div>
-          <p className="mt-1.5 text-[14px] leading-snug" style={{ color: P.ink2 }}>
-            {BOX_COPY.sub}
-          </p>
-
-          {/* The products: tap for details, switch to take out or put back. */}
-          <ul className="mt-4 space-y-2.5" aria-label={BOX_COPY.heading}>
+          <ul className="space-y-2.5" aria-label={BOX_COPY.heading}>
             {rows.map((r) => (
-              <li
-                key={r.id}
-                data-box-row={r.product.id}
-                data-on={r.on}
-                className="flex items-center gap-3 rounded-[20px] p-3"
-                style={{
-                  background: r.on ? P.card : P.page,
-                  boxShadow: r.on ? '0 0 0 1.5px rgba(0,212,255,0.6), 0 14px 28px -20px rgba(0,140,180,0.7)' : `inset 0 0 0 1px ${P.hairline}`,
-                  transition: `background-color 0.25s ${EASE}, box-shadow 0.25s ${EASE}`,
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => onOpen(r.id)}
-                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                  aria-label={`${r.product.title}: ${BOX_COPY.details}`}
-                >
-                  {/* Off: the picture fades, never the words, so they keep their contrast. */}
-                  <span className="flex-shrink-0" style={{ opacity: r.on ? 1 : 0.5, filter: r.on ? 'none' : 'grayscale(0.7)', transition: `opacity 0.25s ${EASE}, filter 0.25s ${EASE}` }}>
-                    <ProductTile imageUrl={r.product.imageUrl} formats={r.product.formats} title={r.product.title} size={r.on ? 56 : 44} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[15.5px] font-semibold leading-snug tracking-[-0.01em]" style={{ color: P.ink, fontFamily: DISPLAY }}>
-                      {shortNameOf(r.product)}
-                    </span>
-                    {r.reason && (r.on || r.reason !== BOX_COPY.picked) && (
-                      <span className="mt-0.5 block text-[13px] leading-snug" style={{ color: P.ink2 }}>
-                        {r.reason}
-                      </span>
-                    )}
-                    <span className="mt-1 block text-[12px]" style={{ color: P.ink3 }}>
-                      {productTypeLabel(r.product)} ·{' '}
-                      <span className="font-bold tabular-nums" style={{ color: P.ink }}>
-                        {formatGBP(r.price)}
-                      </span>
-                    </span>
-                  </span>
-                </button>
-                <Switch on={r.on} label={BOX_COPY.switchLabel(r.product.title)} onToggle={() => onToggle(r.id)} />
-              </li>
+              <Row key={r.id} row={r} onOpen={() => onOpen(r.id)} onSwitch={() => onToggle(r.id)} onFlavour={(v) => onFlavour(r.id, v)} />
             ))}
           </ul>
 
-          {/* The member hub, straight after the products: every order comes with it. */}
-          {hub && <HubCard input={hub} />}
-        </div>
-        <div style={{ order: 3 }}>
-          {/* Their day: what's switched on, and when to take it. */}
-          {routine && onCount > 0 && <YourDay routine={routine} />}
-        </div>
-        <div style={{ order: 5 }}>
-          {/* What the box comes with: services, and the level that unlocks more. */}
-          {charge && onCount > 0 && <BoxServices view={charge} />}
-        </div>
-        <div style={{ order: 6 }}>
-          {/* The hub the order opens, shown: a first training week and member prices. */}
-          {hub && onCount > 0 && <HubPreview input={hub} />}
-        </div>
-      </div>
-
-      <div className="contents lg:sticky lg:top-24 lg:block">
-        <div style={{ order: 4 }}>
-          {/* Once or monthly: every price on the card follows it. */}
-          <p id={planId} className="mt-6 text-[11px] lg:mt-0 font-bold uppercase tracking-[0.14em]" style={{ color: P.ink3, fontFamily: DISPLAY }}>
-            {PLAN_COPY.heading}
-          </p>
-          <div
-            role="radiogroup"
-            aria-labelledby={planId}
-            className="mt-2 grid grid-cols-2 gap-1 rounded-[20px] p-1"
-            style={{ background: P.page, border: `1px solid ${P.hairline}` }}
-          >
-            <PlanOption on={!isSub} label={PLAN_COPY.once} sub={formatGBP(oneOff)} onClick={() => onPlanChange('oneoff')} />
-            <PlanOption
-              on={isSub}
-              label={PLAN_COPY.monthly}
-              sub={canSubscribe ? `${formatGBP(monthly)} ${PLAN_COPY.aMonth}` : monthlyMin ? BOX_COPY.monthlyFrom(monthlyMin.min) : PLAN_COPY.onceOnly}
-              badge={canSubscribe && monthlyPct > 0 ? BOX_COPY.monthlyBadge(monthlyPct) : null}
-              disabled={!canSubscribe}
-              onClick={() => onPlanChange('subscription')}
-            />
-          </div>
-          <p className="mt-2 text-[13px] leading-snug" style={{ color: P.ink2 }}>
-            {isSub ? PLAN_COPY.monthlyLine(monthlyPct) : PLAN_COPY.onceLine}
-          </p>
-          {!canSubscribe && monthlyMin && onCount > 0 && (
-            <p className="mt-1 text-[13px] leading-snug" style={{ color: P.ink2 }} data-monthly-min>
-              {BOX_COPY.monthlyMin(monthlyMin.min, monthlyMin.now)}
+          {gift?.has && (
+            <p className="mt-2.5 rounded-[20px] px-4 py-3 text-[13px] leading-snug" style={{ background: P.page, color: P.ink2 }} data-gift data-bonus-note>
+              <span className="font-semibold" style={{ color: P.ink }}>
+                {OFFER_COPY.receiptFree(gift.title)}
+              </span>{' '}
+              <GiftConditions text={gift.conditions} />
             </p>
           )}
-          {canSubscribe && comparison && (
-            <>
+
+          {(extras.length > 0 || addLine) && (
+            <div className="mt-2.5 rounded-[20px]" style={{ background: P.page, border: `1px solid ${P.hairline}` }} data-ladder={next ? next.kind : 'all'}>
               <button
                 type="button"
-                aria-expanded={why}
-                onClick={() => setWhy((w) => !w)}
-                className="mt-1 text-[13px] font-semibold underline underline-offset-2"
-                style={{ color: P.ink }}
+                aria-expanded={adding}
+                aria-controls={addId}
+                disabled={extras.length === 0}
+                onClick={() => setAdding((a) => !a)}
+                className="flex min-h-[64px] w-full items-center gap-3 px-3 py-3 text-left"
+                data-add-more
               >
-                {PLAN_COPY.why}
-              </button>
-              {why && (
-                <div className="mt-2 space-y-1.5 rounded-xl px-3.5 py-3" style={{ background: P.page }} data-plan-why>
-                  {whyPricesDiffer(comparison, monthlyPct).map((line) => (
-                    <p key={line} className="text-[12.5px] leading-relaxed" style={{ color: P.ink2 }}>
-                      {line}
-                    </p>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-        <div style={{ order: 2 }}>
-          {/* The more you add, the more you get: the next line, a track of every line with
-              the box on it, each line in words, and products to add to reach the next. */}
-          {ladder.rungs.length > 0 && (
-            <div
-              className="mt-5 rounded-[22px] px-4 py-4 lg:mt-5"
-              style={{ background: `linear-gradient(160deg, rgba(0,212,255,0.10), rgba(0,212,255,0) 55%), ${P.page}`, border: '1px solid rgba(0,212,255,0.35)' }}
-              data-ladder={next ? next.kind : 'all'}
-            >
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: P.accentInk, fontFamily: DISPLAY }}>
-                {OFFER_COPY.ladderEyebrow}
-              </p>
-              <p className="mt-1 text-[17px] font-black leading-snug tracking-tight" style={{ color: P.ink, fontFamily: DISPLAY }} aria-live="polite">
-                {next ? OFFER_COPY.ladderNext(next.toGo, next.label) : OFFER_COPY.ladderAll}
-              </p>
-              <RewardsTrack ladder={ladder} />
-              <ul className="mt-3 space-y-2">
-                {ladder.rungs.map((r) => (
-                  <li key={`${r.kind}-${r.at}`} className="flex items-start gap-2.5" data-rung={r.kind} data-reached={r.reached}>
-                    <RungMark kind={r.kind} on={r.reached} />
-                    <span className="min-w-0 flex-1 text-[13px] leading-snug" style={{ color: r.reached ? P.ink : P.ink2 }}>
-                      <span className="font-semibold">{r.label}</span> <span style={{ color: P.ink3 }}>{r.condition}</span>
-                      {r.kind === 'gift' && giftConditions && (
-                        <span className="mt-0.5 block text-[11.5px]" style={{ color: P.ink3 }}>
-                          {giftConditions}{' '}
-                          <Link href={FREE_GIFT_TERMS_PATH} className="font-semibold underline underline-offset-2" style={{ color: P.ink2 }}>
-                            {OFFER_COPY.terms}
-                          </Link>
-                        </span>
-                      )}
+                <span aria-hidden className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full" style={{ background: P.card, color: P.accentInk, border: `1px solid ${P.hairline}` }}>
+                  <Icon name="plus" size={16} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold" style={{ color: P.ink, fontFamily: DISPLAY }}>
+                    {BOX_COPY.addMore}
+                  </span>
+                  {addLine && (
+                    <span className="mt-0.5 block text-[13px] leading-snug" style={{ color: P.ink2 }} aria-live="polite" data-add-line>
+                      {addLine}
                     </span>
-                    {r.reached ? (
-                      <span className="flex-shrink-0 text-[11.5px] font-bold" style={{ color: P.accentInk }}>
-                        {OFFER_COPY.ladderUnlocked}
-                      </span>
-                    ) : (
-                      <span className="flex-shrink-0 text-[12px] font-semibold tabular-nums" style={{ color: P.ink2 }}>
-                        {OFFER_COPY.ladderToGo(r.toGo)}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {next && addOns.length > 0 && (
-                <>
-                  <p className="mt-3 text-[12.5px] font-semibold" style={{ color: P.ink2 }}>
-                    {OFFER_COPY.ladderAdd}
-                  </p>
-                  <ul className="mt-2 flex flex-wrap gap-2">
-                    {addOns.slice(0, 3).map((p) => (
-                      <li key={p.id}>
-                        <button
-                          type="button"
-                          onClick={() => onAdd(p)}
-                          aria-label={`Add ${p.title}, ${formatGBP(p.basePrice)}`}
-                          className="flex items-center gap-1.5 rounded-full px-3 py-2 text-[12.5px] font-semibold transition-transform active:scale-95"
-                          style={{ background: P.card, border: `1px solid ${P.hairline}`, color: P.ink }}
-                        >
-                          <span aria-hidden style={{ color: P.accentInk }}>
-                            +
-                          </span>
-                          {shortNameOf(p)}
-                          <span style={{ color: P.ink3 }}>· {formatGBP(p.basePrice)}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </>
+                  )}
+                </span>
+                {extras.length > 0 && (
+                  <span aria-hidden className="inline-flex pr-1" style={{ color: P.ink3, transform: adding ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>
+                    <Icon name="chevron-down" size={16} />
+                  </span>
+                )}
+              </button>
+              {next?.kind === 'gift' && gift && (
+                <p className="px-4 pb-3 text-[12px] leading-snug" style={{ color: P.ink3 }} data-bonus-note>
+                  <GiftConditions text={gift.conditions} />
+                </p>
               )}
+              <ul id={addId} hidden={!adding} className="space-y-2.5 px-2.5 pb-2.5" aria-label={BOX_COPY.addMore}>
+                {adding && extras.map((r) => <Row key={r.id} row={r} onOpen={null} onSwitch={() => onAdd(r.product)} onFlavour={null} />)}
+              </ul>
             </div>
           )}
         </div>
-        <div style={{ order: 7 }}>
-          {/* One button, the price they pay. */}
+        <div style={{ order: 3 }}>
+          {hub && onCount > 0 && <HubCard input={hub} />}
+          {folds}
+        </div>
+      </div>
+
+      <div className="contents lg:sticky lg:top-6 lg:block">
+        <div style={{ order: 2 }}>
+          <div id={PLAN_ANCHOR} tabIndex={-1} className="scroll-mt-6 pt-7 outline-none lg:pt-0">
+            <p id={planId} className="text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: P.ink3, fontFamily: DISPLAY }}>
+              {PLAN_COPY.heading}
+            </p>
+            {canSubscribe ? (
+              <>
+                <div
+                  role="radiogroup"
+                  aria-labelledby={planId}
+                  className="mt-3 grid grid-cols-2 gap-1 rounded-[20px] p-1"
+                  style={{ background: P.page, border: `1px solid ${P.hairline}` }}
+                >
+                  <PlanOption on={!isSub} label={PLAN_COPY.once} sub={formatGBP(oneOff)} note={BOX_COPY.onceSub} onClick={() => onPlanChange('oneoff')} />
+                  <PlanOption
+                    on={isSub}
+                    label={PLAN_COPY.monthly}
+                    sub={`${formatGBP(monthly)} ${PLAN_COPY.aMonth}`}
+                    note={BOX_COPY.monthlySub}
+                    badge={monthlyPct > 0 ? BOX_COPY.monthlyBadge(monthlyPct) : null}
+                    onClick={() => onPlanChange('subscription')}
+                  />
+                </div>
+                <p className="mt-2 text-[13px] leading-snug" style={{ color: P.ink2 }} data-plan-line>
+                  {isSub ? [BOX_COPY.noMinimum, sameMonth !== null ? BOX_COPY.sameMonth(sameMonth) : null].filter(Boolean).join(' ') : PLAN_COPY.onceLine}
+                </p>
+              </>
+            ) : (
+              <p className="mt-2 text-[13.5px] leading-snug" style={{ color: P.ink2 }} data-plan-line>
+                {PLAN_COPY.onceLine}
+                {noMonthly && onCount > 0 && (
+                  <span className="mt-1 block" data-no-monthly>
+                    {noMonthly}
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
+
+          {/* The one button that pays, with the price they pay. */}
           <button
             ref={onCtaRef}
             type="button"
             onClick={onCheckout}
             disabled={busy || onCount === 0}
             data-box-cta
-            className="group relative mt-6 flex w-full items-center justify-center gap-2 overflow-hidden rounded-[20px] py-4 text-[16.5px] font-bold transition-transform active:scale-[0.98] disabled:opacity-50"
+            className="group relative mt-5 flex w-full items-center justify-center gap-2 overflow-hidden rounded-[20px] py-4 text-[16.5px] font-bold transition-transform active:scale-[0.98] disabled:opacity-50"
             style={{
               background: `linear-gradient(180deg, ${P.accentBright}, ${P.accent} 52%, ${P.accentDeep})`,
               color: P.ink,
@@ -346,7 +253,7 @@ export function BoxBuilder({
             }}
           >
             <span key={busy ? 'going' : isSub ? monthly : oneOff} className="relative inline-block" style={{ animation: 'box-pop 0.35s ease-out' }}>
-              {busy ? BOX_COPY.going : isSub ? BOX_COPY.ctaMonthly(monthly) : BOX_COPY.ctaOnce(oneOff)}
+            {busy ? BOX_COPY.going : free ? BOX_COPY.ctaFree : isSub ? BOX_COPY.ctaMonthly(monthly) : BOX_COPY.ctaOnce(oneOff)}
             </span>
             {!busy && (
               <svg
@@ -372,19 +279,6 @@ export function BoxBuilder({
               {BOX_COPY.delivery(delivery)}
             </p>
           )}
-          {hub && onCount > 0 && (
-            <p className="mt-1.5 text-balance text-center text-[12.5px] leading-snug" style={{ color: P.ink2 }} data-box-hub-line>
-              <span aria-hidden className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full align-[-3px]" style={{ background: P.accent, color: P.ink }}>
-                <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M13 2 4 14h7l-1 8 10-12h-7l1-8z" />
-                </svg>
-              </span>
-              {hub.hubMonthly != null ? HUB_PREVIEW_COPY.underCtaValue(hub.hubMonthly * 3) : HUB_PREVIEW_COPY.underCta}{' '}
-              <Link href={MEMBER_HUB_TERMS_PATH} className="whitespace-nowrap font-semibold underline underline-offset-2" style={{ color: P.ink2 }}>
-                {DEALS_COPY.termsLink}
-              </Link>
-            </p>
-          )}
           {messages.length > 0 && (
             <div role="alert" className="mt-2 space-y-1" data-box-error>
               {messages.map((m) => (
@@ -399,25 +293,7 @@ export function BoxBuilder({
               {BOX_COPY.empty}
             </p>
           )}
-          {core && (
-            <>
-              <button
-                type="button"
-                onClick={core.onStart}
-                disabled={core.disabled}
-                className="mt-3 block w-full text-center text-[13px] underline underline-offset-2 disabled:opacity-50"
-                style={{ color: P.ink2 }}
-                data-just-one
-              >
-                {BOX_COPY.justOne(core.title, core.total)}
-              </button>
-              {core.message && (
-                <p role="status" className="mt-1.5 text-center text-[12.5px] leading-snug" style={{ color: P.ink2 }}>
-                  {core.message}
-                </p>
-              )}
-            </>
-          )}
+          {code}
         </div>
       </div>
       <style>
@@ -427,6 +303,98 @@ export function BoxBuilder({
           '@media (prefers-reduced-motion: reduce){.box-cta-sheen{display:none}}'}
       </style>
     </section>
+  )
+}
+
+function GiftConditions({ text }: { text: string }) {
+  return (
+    <>
+      {text}{' '}
+      <Link href={FREE_GIFT_TERMS_PATH} className="font-semibold underline underline-offset-2" style={{ color: P.ink2 }}>
+        {OFFER_COPY.terms}
+      </Link>
+    </>
+  )
+}
+
+/** One product: tap it for its details, switch it out or back in. */
+function Row({ row: r, onOpen, onSwitch, onFlavour }: { row: BoxRow; onOpen: (() => void) | null; onSwitch: () => void; onFlavour: ((variantId: string) => void) | null }) {
+  const short = shortNameOf(r.product)
+  const words = (
+    <>
+      <span className="block text-[15.5px] font-semibold leading-snug tracking-[-0.01em]" style={{ color: P.ink, fontFamily: DISPLAY }} data-box-name>
+        {short}
+      </span>
+      {r.reason && (
+        <span className="mt-0.5 block text-[13px] leading-snug" style={{ color: P.ink2 }} data-box-reason>
+          {r.reason}
+        </span>
+      )}
+    </>
+  )
+  // Off: the picture fades, never the words, so they keep their contrast.
+  const picture = (
+    <span aria-hidden className="block" style={{ opacity: r.on ? 1 : 0.5, filter: r.on ? 'none' : 'grayscale(0.7)', transition: `opacity 0.25s ${EASE}, filter 0.25s ${EASE}` }}>
+      <ProductTile imageUrl={r.product.imageUrl} formats={r.product.formats} title={r.product.title} size={onOpen ? 50 : 44} />
+    </span>
+  )
+  const picker = onFlavour && r.on && r.flavours && r.flavours.length > 1
+  return (
+    <li
+      data-box-row={r.product.id}
+      data-on={r.on}
+      className="flex items-center gap-2.5 rounded-[20px] p-3"
+      style={{
+        background: r.on || !onOpen ? P.card : P.page,
+        boxShadow: r.on ? '0 0 0 1.5px rgba(0,212,255,0.6), 0 14px 28px -20px rgba(0,140,180,0.7)' : `inset 0 0 0 1px ${P.hairline}`,
+        transition: `background-color 0.25s ${EASE}, box-shadow 0.25s ${EASE}`,
+      }}
+    >
+      {onOpen ? (
+        <button type="button" tabIndex={-1} aria-hidden onClick={onOpen} className="flex-shrink-0">
+          {picture}
+        </button>
+      ) : (
+        <span className="flex-shrink-0">{picture}</span>
+      )}
+      <div className="min-w-0 flex-1">
+        {onOpen ? (
+          <button type="button" onClick={onOpen} className="block w-full text-left" aria-label={`${r.product.title}: ${BOX_COPY.details}`}>
+            {words}
+          </button>
+        ) : (
+          words
+        )}
+        {picker && (
+          <span className="relative mt-1.5 inline-flex max-w-full items-center">
+            <select
+              aria-label={BOX_COPY.flavour(short)}
+              value={r.flavourId ?? ''}
+              onChange={(e) => onFlavour(e.target.value)}
+              className="min-h-[36px] max-w-full cursor-pointer appearance-none truncate rounded-full py-1 pl-3 pr-8 text-[13px] font-semibold"
+              style={{ background: P.page, color: P.ink, border: `1px solid ${P.hairline}` }}
+              data-box-flavour
+            >
+              {r.flavours!.map((f) => (
+                <option key={f.id} value={f.id} disabled={!f.available}>
+                  {f.available ? f.label : `${f.label} (${BOX_COPY.soldOut})`}
+                </option>
+              ))}
+            </select>
+            <span aria-hidden className="pointer-events-none absolute right-3 inline-flex" style={{ color: P.ink3 }}>
+              <Icon name="chevron-down" size={13} />
+            </span>
+          </span>
+        )}
+        <span className="mt-1 block text-[12px]" style={{ color: P.ink3 }}>
+          {r.lasts ? `${r.lasts} · ` : ''}
+          <span className="font-bold tabular-nums" style={{ color: P.ink }} data-box-price>
+            {formatGBP(r.price)}
+          </span>
+        </span>
+      </div>
+      <Switch on={r.on} label={BOX_COPY.switchLabel(r.product.title)} onToggle={onSwitch} />
+    </li>
   )
 }
 
@@ -463,15 +431,15 @@ function PlanOption({
   on,
   label,
   sub,
+  note,
   badge = null,
-  disabled,
   onClick,
 }: {
   on: boolean
   label: string
   sub: string
+  note: string
   badge?: string | null
-  disabled?: boolean
   onClick: () => void
 }) {
   return (
@@ -479,9 +447,8 @@ function PlanOption({
       type="button"
       role="radio"
       aria-checked={on}
-      disabled={disabled}
       onClick={onClick}
-      className="relative flex flex-col items-center gap-0.5 rounded-2xl px-2 py-3 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+      className="relative flex flex-col items-center gap-0.5 rounded-2xl px-2 py-3 transition-colors"
       style={{
         background: on ? P.card : 'transparent',
         boxShadow: on ? '0 0 0 1.5px rgba(0,212,255,0.6), 0 6px 16px -8px rgba(10,10,10,0.25)' : 'none',
@@ -494,6 +461,9 @@ function PlanOption({
       <span className="text-[12.5px] tabular-nums" style={{ color: P.ink2 }}>
         {sub}
       </span>
+      <span className="text-[12px]" style={{ color: P.ink3 }}>
+        {note}
+      </span>
       {badge && (
         <span
           className="absolute -top-2.5 right-2 rounded-full px-2 py-0.5 text-[10.5px] font-black"
@@ -503,84 +473,5 @@ function PlanOption({
         </span>
       )}
     </button>
-  )
-}
-
-const RUNG_ICON: Record<RungKind, IconName> = { delivery: 'truck', 'free-delivery': 'truck', bundle: 'percent', gift: 'gift' }
-
-/** A line's mark: its own icon, lit once the box has reached it. */
-function RungMark({ kind, on }: { kind: RungKind; on: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className="inline-flex flex-shrink-0 items-center justify-center rounded-lg"
-      style={{
-        width: 24,
-        height: 24,
-        background: on ? `linear-gradient(160deg, ${P.accentBright}, ${P.accent} 55%, ${P.accentDeep})` : P.card,
-        border: on ? 'none' : `1px solid ${P.hairline}`,
-        color: on ? P.ink : P.ink3,
-        boxShadow: on ? '0 4px 10px -6px rgba(0,168,212,0.9)' : 'none',
-      }}
-    >
-      <Icon name={RUNG_ICON[kind]} size={13} />
-    </span>
-  )
-}
-
-/**
- * Every line on one track, the box's own spend on it: lines it has passed
- * lit, the rest waiting, a gift drawn bigger. Lines at the same amount share
- * a stop. The list under it says the same in words, so this is decoration to
- * a screen reader.
- */
-function RewardsTrack({ ladder }: { ladder: Ladder }) {
-  const stops = new Map<number, Ladder['rungs']>()
-  for (const r of ladder.rungs) stops.set(r.at, [...(stops.get(r.at) ?? []), r])
-  const top = Math.max(...ladder.rungs.map((r) => r.at))
-  const scale = top * 1.08
-  const spent = ladder.next ? ladder.next.at - ladder.next.toGo : top
-  const pct = (n: number) => `${Math.min(100, Math.max(0, (n / scale) * 100))}%`
-  const rank: RungKind[] = ['gift', 'free-delivery', 'bundle', 'delivery']
-  return (
-    <div className="relative mt-4 mb-1 h-14" aria-hidden data-rewards-track>
-      <div className="absolute inset-x-0 top-[13px] h-1.5 rounded-full" style={{ background: 'rgba(10,10,10,0.08)' }} />
-      <div
-        className="absolute left-0 top-[13px] h-1.5 rounded-full"
-        style={{
-          width: pct(spent),
-          background: `linear-gradient(90deg, ${P.accentDeep}, ${P.accent} 70%, ${P.accentBright})`,
-          boxShadow: '0 0 12px rgba(0,212,255,0.6)',
-          transition: `width 0.45s ${EASE}`,
-        }}
-      />
-      {[...stops.entries()].map(([at, rungs]) => {
-        const lead = [...rungs].sort((a, b) => rank.indexOf(a.kind) - rank.indexOf(b.kind))[0]
-        const on = rungs.every((r) => r.reached)
-        const big = lead.kind === 'gift'
-        const size = big ? 32 : 26
-        return (
-          <div key={at} className="absolute flex -translate-x-1/2 flex-col items-center" style={{ left: pct(at), top: big ? -3 : 0 }}>
-            <span
-              className="inline-flex items-center justify-center rounded-full"
-              style={{
-                width: size,
-                height: size,
-                background: on ? `linear-gradient(160deg, ${P.accentBright}, ${P.accent} 55%, ${P.accentDeep})` : P.card,
-                border: on ? `2px solid ${P.card}` : `1.5px solid ${big ? P.accent : 'rgba(10,10,10,0.18)'}`,
-                color: on ? P.ink : big ? P.accentInk : P.ink3,
-                boxShadow: on ? '0 0 14px rgba(0,212,255,0.65)' : big ? '0 0 12px rgba(0,212,255,0.35)' : 'none',
-                transition: `background 0.3s ${EASE}, box-shadow 0.3s ${EASE}`,
-              }}
-            >
-              <Icon name={RUNG_ICON[lead.kind]} size={big ? 15 : 12} />
-            </span>
-            <span className="mt-1 text-[10.5px] font-bold tabular-nums" style={{ color: on ? P.ink : P.ink3, fontFamily: DISPLAY }}>
-              {formatGBP(at).replace(/\.00$/, '')}
-            </span>
-          </div>
-        )
-      })}
-    </div>
   )
 }

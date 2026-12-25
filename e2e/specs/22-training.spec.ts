@@ -51,7 +51,7 @@ test('a founder switches it on; an order opens it; the member builds and changes
   await signUpViaApi(page)
   await completeQuiz(page)
   const box = page.locator('[data-box]')
-  await expect(box.locator('[data-box-services] [data-service="training"]')).toBeVisible()
+  await expect(box.locator('[data-hub-card]')).toContainText('a training plan')
   await box.locator('[data-box-cta]').click()
   const guide = page.locator('[data-guide-link]')
   await expect(guide).toBeVisible({ timeout: 30_000 })

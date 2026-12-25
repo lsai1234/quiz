@@ -170,14 +170,34 @@ export const useQuizStore = create<QuizStore>()(persist((set) => ({
       }
     }),
 
-  reset: () => set({ step: 0, interview: null, answers: defaultAnswers, identity: null, selectedProducts: [], planType: 'oneoff', subscriptionUsage: {}, subscriptionCustomised: false, revealedIntroDiscount: null, aiReasons: {}, stackPersonalised: false, stackReady: false, deepDiveQuestions: null, deepDiveStatus: 'idle', deepDiveKey: null, consultExclusions: null }),
+  reset: () => set({ step: 0, interview: null, stackBlueprint: null, answers: defaultAnswers, identity: null, selectedProducts: [], planType: 'oneoff', subscriptionUsage: {}, subscriptionCustomised: false, revealedIntroDiscount: null, aiReasons: {}, stackPersonalised: false, stackReady: false, deepDiveQuestions: null, deepDiveStatus: 'idle', deepDiveKey: null, consultExclusions: null }),
 }), {
   // Persist just the in-progress answers + step so a refresh no longer wipes the
   // quiz (audit §5.3 / drop-off risk #3). Heavy/transient state (catalogue,
-  // blueprint, identity) is deliberately excluded via `partialize`.
+  // identity) is deliberately excluded via `partialize`.
   name: 'chrgd-quiz',
-  version: 1,
-  partialize: (s) => ({ answers: s.answers, step: s.step, interview: s.interview, savedAt: Date.now() }),
+  version: 2,
+  // Answers from the quiz before this one (version 1) don't fit its questions: start fresh.
+  migrate: () => ({ answers: defaultAnswers, step: 0, interview: null, stackBlueprint: null, planType: 'oneoff' as const, savedAt: Date.now() }),
+  /*
+    A finished box is kept too, so a reload brings the results back rather than
+    the first question. Not a consult's: what its safety check ruled out stays
+    in the tab, and the box is rebuilt from the consult's own handoff
+    (`restoreResultsPage`).
+  */
+  partialize: (s) => ({
+    answers: s.answers,
+    step: s.step,
+    interview: s.interview,
+    stackBlueprint: s.consultExclusions ? null : s.stackBlueprint,
+    planType: s.planType,
+    savedAt: Date.now(),
+  }),
+  // A box already in memory (a trip to the shop and back) is the newer one.
+  merge: (saved, now) => {
+    const kept = (saved ?? {}) as Partial<QuizStore>
+    return { ...now, ...kept, stackBlueprint: now.stackBlueprint ?? kept.stackBlueprint ?? null }
+  },
   storage: expiringQuizStorage(),
   // Rehydrate manually after mount (ScrollExperience) so server and client both
   // start from defaults — no hydration mismatch from persisted answers.
@@ -246,6 +266,8 @@ interface PersistedQuiz {
   answers: QuizAnswers
   step: number
   interview: InterviewState | null
+  stackBlueprint: StackBlueprint | null
+  planType: PlanType
   /** Stamped on every write; read back to decide whether this is still fresh. */
   savedAt: number
 }

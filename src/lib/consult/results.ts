@@ -88,10 +88,8 @@ export function prepareResults(
   return {
     payload,
     engine,
-    // One name for the stack everywhere: the top pinpointed pattern ("Wired
-    // and tired"), else the quiz's rule-based name; never the consult
-    // identity's ("Lean Line", "Night Shift"), which named an effect.
-    blueprint: { ...toBlueprint(payload, catalogue), stackName: read.identity ?? stackNameFor(answers) },
+    // One name for the stack everywhere: whose box it is.
+    blueprint: { ...toBlueprint(payload, catalogue), stackName: stackNameFor(answers) },
     read,
     traces: buildTraces(state.answers, engine, catalogue),
     answers,
@@ -213,7 +211,7 @@ export function restoreResultsPage(payload: HandoffPayload, catalogue: Catalogue
   store.setCatalogueProducts(catalogue)
   store.setIdentity(identityFor(payload))
   const read = loadRead(payload.consult_id)
-  store.setStackBlueprint({ ...toBlueprint(payload, catalogue), stackName: read?.identity ?? stackNameFor(answers) })
+  store.setStackBlueprint({ ...toBlueprint(payload, catalogue), stackName: stackNameFor(answers) })
   store.setStackLevel('performance')
   store.setAiStackMeta(payload.reasons, false)
   store.setConsultExclusions({ ...exclusionsOf(payload), offerFit: loadOfferFit(payload.consult_id), read })

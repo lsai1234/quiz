@@ -2,7 +2,7 @@ import { expect, test, type Browser } from '@playwright/test'
 import { readFileSync } from 'fs'
 import path from 'path'
 import { founderSessionViaApi } from '../support/accounts'
-import { answerAllQuestions, REVEAL_HEADING, startQuiz } from '../support/quiz'
+import { answerAllQuestions, REVEAL_HEADING, seeMyBox, startQuiz } from '../support/quiz'
 
 /**
  * The email test (Settings → The quiz → "Email before the stack"): switched on
@@ -32,7 +32,7 @@ test.describe('the email test', () => {
     await page.goto('/quiz?emailGate=asked')
     await startQuiz(page)
     await answerAllQuestions(page)
-    await page.getByRole('button', { name: 'Build my stack' }).click()
+    await seeMyBox(page)
 
     const gate = page.locator('[data-stack-email-gate]')
     await expect(gate).toBeVisible({ timeout: 45_000 })
@@ -52,11 +52,11 @@ test.describe('the email test', () => {
     if (shots) await page.screenshot({ path: path.join(shots, 'email-gate.png'), fullPage: true })
 
     // No way past without an address.
-    await page.getByRole('button', { name: 'Show my stack' }).click()
+    await page.getByRole('button', { name: 'Show my box' }).click()
     await expect(gate.getByRole('alert')).toBeVisible()
 
     await page.getByLabel('Email').fill('e2e-gate@example.com')
-    await page.getByRole('button', { name: 'Show my stack' }).click()
+    await page.getByRole('button', { name: 'Show my box' }).click()
     await expect(page.getByRole('heading', { name: REVEAL_HEADING })).toBeVisible({ timeout: 30_000 })
     await expect(page.locator('[data-stack-email-gate]')).toHaveCount(0)
   })
@@ -65,7 +65,7 @@ test.describe('the email test', () => {
     await page.goto('/quiz?emailGate=open')
     await startQuiz(page)
     await answerAllQuestions(page)
-    await page.getByRole('button', { name: 'Build my stack' }).click()
+    await seeMyBox(page)
     await expect(page.getByRole('heading', { name: REVEAL_HEADING })).toBeVisible({ timeout: 45_000 })
     await expect(page.locator('[data-stack-email-gate]')).toHaveCount(0)
   })

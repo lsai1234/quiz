@@ -1,18 +1,14 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Eyebrow } from './Eyebrow'
-import { Button, Card, Disclosure, EmptyState, Note, Segmented } from '@/components/system'
-import { gsap } from 'gsap'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Button, Card, Disclosure, EmptyState, Note, Segmented, buttonSurface } from '@/components/system'
 import { Icon } from '@/components/ui/Icon'
-import { ProductTile } from '@/components/stack-review/ProductTile'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
-import { ordinalSuffix, tint } from '@/lib/ui/tokens'
+import { ordinalSuffix } from '@/lib/ui/tokens'
 import { billingDayPhrase } from '@/lib/recharge/billing-day'
-import { OPEN_ADD_PRODUCT } from './home/WhatYouHave'
 import { useHubStore } from '@/lib/hub-store'
 import { useCatalogueProducts } from '@/hooks/useCatalogueProducts'
-import { buildDeliverySchedule, computeSkipImpact, nextDelivery, oneOffUnitPrice, skipCredit, upcomingBoxesForLine } from '@/lib/recharge/schedule'
+import { buildDeliverySchedule, computeSkipImpact, daysLeftOf, nextChargeBreakdown, nextDelivery, oneOffUnitPrice, skipCredit, upcomingBoxesForLine, type Delivery } from '@/lib/recharge/schedule'
 import { rhythmLabel } from '@/lib/hub/line-facts'
 import { planRateChange, rateNote, withPlanRate } from '@/lib/recharge/plan-rate'
 import { routineMatters, routineWords } from '@/lib/recharge/routine'
@@ -23,7 +19,12 @@ import { planTermsOf } from '@/lib/recharge/plan-terms'
 import { computeAddImpact, projectedEconomics, nextDispatchDate, setLineChoice as setLineChoiceOf } from '@/lib/recharge/mock'
 import { formatGBP } from '@/lib/stack-blueprint/pricing'
 import { recommendForSubscription } from '@/lib/feedback'
-import { StackItemCard } from './StackItemCard'
+import { LineProgress, StackItemCard } from './StackItemCard'
+import { ProductInfo } from './home/StackSection'
+import { body, meta, SectionHead, strong } from './home/ui'
+import { HUB_COPY as C } from '@/lib/hub/copy'
+import type { HubHome } from '@/lib/hub/home-types'
+import { shortNameOf } from '@/lib/catalogue/short-name'
 import { ChangeProductFlow } from './ChangeProductFlow'
 import { AddProductSheet } from './AddProductSheet'
 import { LineManageSheet } from './LineManageSheet'
@@ -31,7 +32,6 @@ import { DeliveryCalendar } from './DeliveryCalendar'
 import { DeliveryDetailSheet } from './DeliveryDetailSheet'
 import { BillingSummary } from './BillingSummary'
 import { CancelSaveFlow } from './CancelSaveFlow'
-import { ReconsentNotice } from './ReconsentNotice'
 import { ChangeSummary, type PendingChange } from './ChangeSummary'
 import { ChangePolicyChoice } from '@/components/subscription/ChangePolicyChoice'
 import { constraintsFor, describeConstraints } from '@/lib/changes/safety'
@@ -43,15 +43,12 @@ function fmtDay(iso: string): string {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
 }
 
-function countdownLabel(iso: string): string {
-  const days = Math.ceil((new Date(iso).getTime() - Date.now()) / (24 * 60 * 60 * 1000))
-  if (days <= 0) return 'ships today'
-  if (days === 1) return 'ships tomorrow'
-  return `ships in ${days} days`
-}
-
-/** `embedded`: inside the member hub's home, under its own "Your plan" heading, so no greeting of its own. */
-export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean } = {}) {
+/**
+ * A plan on Stack, as one list: the next box, the products, member prices, then
+ * past orders, billing and terms as a row each. Every sheet that changes the
+ * plan opens from here; `deals`, `orders` and `terms` are the page's own.
+ */
+export function SubscriptionDashboard({ guide = null, deals = null, orders = null, terms = null }: { guide?: HubHome['guide']; deals?: ReactNode; orders?: ReactNode; terms?: ReactNode }) {
   const {
     // Sign-out moved to the shell's header, where an account action belongs.
     subscription: sub, feedback,
@@ -61,7 +58,6 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
     snooze, applyDownsize, refresh,
   } = useHubStore()
   const { products } = useCatalogueProducts()
-  const session = useHubStore((st) => st.session)
   const [changeLineId, setChangeLineId] = useState<string | null>(null)
   const [manageLineId, setManageLineId] = useState<string | null>(null)
   const [selectedDeliveryId, setSelectedDeliveryId] = useState<string | null>(null)
@@ -73,7 +69,6 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
   const [showSave, setShowSave] = useState(false)
   const [portalError, setPortalError] = useState<string | null>(null)
   const [openingPortal, setOpeningPortal] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
   const billingRef = useRef<HTMLDivElement>(null)
   const billingButtonRef = useRef<HTMLButtonElement>(null)
   const reduced = useReducedMotion()
@@ -188,43 +183,9 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
     window.history.replaceState({}, '', `${url.pathname}${url.search}`)
   }, [sub, reduced])
 
-  // "Add a product" from the hub's "What you have" opens the add sheet here.
-  useEffect(() => {
-    const open = () => setShowAdd(true)
-    window.addEventListener(OPEN_ADD_PRODUCT, open)
-    return () => window.removeEventListener(OPEN_ADD_PRODUCT, open)
-  }, [])
-
-  // Subtle premium entrance — the one piece of hub motion that was already
-  // right. It just never asked whether the visitor wanted any.
-  useEffect(() => {
-    if (!rootRef.current || reduced) return
-    const els = rootRef.current.querySelectorAll('[data-reveal]')
-    gsap.fromTo(els, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.45, stagger: 0.06, ease: 'power2.out' })
-  }, [reduced])
-
-  if (!sub) return null
+  if (!sub || sub.status === 'cancelled') return null
 
   const recById = Object.fromEntries(recommendations.map((r) => [r.lineId, r]))
-  const counts = {
-    building: recommendations.filter((r) => r.statusTone === 'building').length,
-    onTrack: recommendations.filter((r) => r.statusTone === 'good' || r.statusTone === 'essential').length,
-    review: recommendations.filter((r) => r.statusTone === 'review').length,
-  }
-  const summary = [
-    counts.building > 0 ? `${counts.building} building` : null,
-    counts.onTrack > 0 ? `${counts.onTrack} on track` : null,
-    counts.review > 0 ? `${counts.review} to review` : null,
-  ].filter(Boolean).join(' · ')
-
-  /**
-   * A name, or nothing. The half of an email address before the `@` is not a
-   * name — it is a login, and using it as one is the cheapest thing a paid
-   * product can do.
-   */
-  const firstName = (session?.name ?? '').trim().split(/\s+/)[0]
-  const greeting = firstName && !firstName.includes('@') ? `Hi ${firstName}` : 'Welcome back'
-
   const changeLine = sub.lines.find((l) => l.id === changeLineId) ?? null
   const manageLine = sub.lines.find((l) => l.id === manageLineId) ?? null
   const selectedDelivery = deliveries.find((d) => d.id === selectedDeliveryId) ?? null
@@ -235,226 +196,188 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
     setChangeLineId(lineId)
   }
 
+  const charge = next ? nextChargeBreakdown(sub, deliveries) : null
+  const extras = next?.items.filter((it) => it.oneOff).length ?? 0
+  const guideOf = (productId: string) => guide?.products.find((p) => p.id === productId) ?? null
+
+  function reviewSkip(box: Delivery) {
+    const credit = skipCredit(box)
+    setPending({
+      title: 'Skip this box',
+      subtitle: new Date(box.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }),
+      monthlyBefore: sub!.flatMonthly,
+      monthlyAfter: sub!.flatMonthly,
+      credit,
+      effectiveFrom: box.date,
+      note: credit > 0.01
+        ? 'Nothing ships and nothing extra is charged — the value of the box is credited against your next payment. Your monthly plan is unchanged.'
+        : 'Nothing was due to ship in this box, so there is nothing to credit. Your monthly plan is unchanged.',
+      confirmLabel: 'Skip this box',
+      onConfirm: () => skipDelivery(box.id),
+    })
+  }
+
   return (
-    <div ref={rootRef}>
-      {/* Terms that have moved on since this member accepted them. Dismissible
-          and non-blocking on purpose — see the component. */}
-      <ReconsentNotice />
-
-      {/* Greeting. `email.split('@')[0]` used to stand in for a name, which
-          greeted paying members as "Hi lewissiara". A real first name if the
-          account has one, and otherwise nothing pretending to be one. */}
-      {!embedded && (
-        <div className="mb-6" data-reveal>
-          <Eyebrow color="var(--accent)">Your subscription</Eyebrow>
-          <h1 className="text-2xl font-black mt-1.5" style={{ color: 'var(--ink-1)', fontFamily: 'var(--font-display)' }}>
-            {greeting}
-          </h1>
-        </div>
-      )}
-
-      {sub.status === 'cancelled' ? (
-        <Card className="text-center py-8" data-reveal>
-          <span className="inline-flex items-center justify-center w-11 h-11 rounded-full mb-3" style={{ background: 'var(--surface-2)', color: 'var(--ink-3)' }}>
-            <Icon name="check" size={20} />
-          </span>
-          <p className="text-base font-bold text-[var(--ink-1)]" style={{ fontFamily: 'var(--font-display)' }}>
-            Your subscription has ended
-          </p>
-          <p className="text-sm text-[var(--ink-2)] mt-1.5 leading-relaxed">
-            You won&apos;t be charged again. Everything already sent is yours to keep, and you can start a new plan whenever you like.
-          </p>
-        </Card>
-      ) : (
-        <>
-          {/* A payment that didn't go through. The email about it links here,
-              and the hub used to say nothing about it at all. */}
-          {sub.billingStatus === 'past_due' && (
-            <div className="mb-5" data-billing-past-due>
-              <Note tone="attention" icon="alert-triangle">
-                Your last payment didn’t go through. Stripe will try again over the next few days, or you can update your card now.
-              </Note>
-              <Button variant="primary" size="sm" icon="credit-card" className="mt-3" loading={openingPortal} onClick={openBillingPortal}>
-                Update your card
-              </Button>
-              {portalError && !showSettings && <Note icon="alert-triangle" tone="attention" live="assertive" className="mt-3">{portalError}</Note>}
-            </div>
-          )}
-
-          {/* Hero — next box */}
-          <div
-            className="p-5 mb-6"
-            data-reveal
-            data-next-box
-            style={{ background: 'var(--surface-2)', border: '1px solid var(--edge)', borderRadius: 'var(--radius-card)' }}
-          >
-            <div>
-              {/* A scheduled free exit. Shown above everything else because it is
-                  the most consequential thing about the plan right now — and
-                  because the copy promised they could change their mind, which
-                  is only true if there is somewhere to do it. */}
-              {sub.scheduledExitMonth != null && (
-                <div className="mb-4 rounded-xl px-3 py-2.5" style={{ background: tint('var(--tone-attention)', 10), border: `1px solid ${tint('var(--tone-attention)', 30)}` }}>
-                  <p className="text-xs font-bold text-[var(--ink-1)]" style={{ fontFamily: 'var(--font-display)' }}>
-                    Your plan ends in {Math.max(0, sub.scheduledExitMonth - sub.monthsActive)} month
-                    {Math.max(0, sub.scheduledExitMonth - sub.monthsActive) === 1 ? '' : 's'} — nothing to pay
-                  </p>
-                  <p className="text-[11px] text-[var(--ink-2)] mt-0.5 leading-relaxed">
-                    Everything carries on as normal until then, which is what clears your balance.
-                  </p>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    fullWidth={false}
-                    className="mt-1 -ml-2 underline"
-                    onClick={() => {
-                      void fetch('/api/hub/subscription/cancel', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ mode: 'resume' }),
-                      }).then(() => refresh())
-                    }}
-                  >
-                    Actually, keep my plan
-                  </Button>
-                </div>
-              )}
-              {sub.status === 'paused' ? (
-                <>
-                  <div className="flex items-center gap-2 mb-1.5" style={{ color: 'var(--tone-attention)' }}>
-                    <Icon name="pause" size={14} />
-                    <Eyebrow color="var(--tone-attention)">{sub.snoozeUntil ? 'Snoozed' : 'Paused'}</Eyebrow>
-                  </div>
-                  <p className="text-lg font-black text-[var(--ink-1)] mb-1" style={{ fontFamily: 'var(--font-display)' }}>Your deliveries are on hold</p>
-                  {sub.snoozeUntil && (
-                    <p className="text-xs text-[var(--ink-2)] mb-3">Back on {new Date(sub.snoozeUntil).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })} — nothing billed until then.</p>
-                  )}
-                  <Button variant="primary" icon="play" onClick={resume} fullWidth={false} className="mt-1">Resume now</Button>
-                </>
-              ) : next ? (
-                <>
-                  <div className="mb-1.5">
-                    <Eyebrow color="var(--ink-2)">Your next box, {countdownLabel(next.date)}</Eyebrow>
-                  </div>
-                  <p className="hub-name" style={{ fontSize: 'var(--text-headline)' }}>
-                    {new Date(next.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
-                  </p>
-
-                  {/* What is actually in it. The hub knew these products all
-                      along and printed them as a comma-joined string; the same
-                      data as tiles is the difference between a manifest and a
-                      box you can picture arriving. */}
-                  {next.items.length > 0 && (
-                    <div className="flex items-center gap-2 mt-3.5">
-                      {next.items.slice(0, 5).map((it, i) => (
-                        <ProductTile plate
-                          key={`${it.productId}-${i}`}
-                          imageUrl={productById[it.productId]?.imageUrl}
-                          formats={productById[it.productId]?.formats}
-                          title={it.productTitle}
-                          size={40}
-                        />
-                      ))}
-                      {next.items.length > 5 && (
-                        <span className="text-xs font-bold text-[var(--ink-3)]" style={{ fontFamily: 'var(--font-display)' }}>
-                          +{next.items.length - 5}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  <p className="text-xs text-[var(--ink-2)] mt-2.5">
-                    {next.items.map((it) => it.productTitle).slice(0, 3).join(', ')}{next.items.length > 3 ? ` +${next.items.length - 3} more` : ''}
-                  </p>
-                  {/* A milestone box: the gift itself stays a surprise until it arrives. */}
-                  {perks.thankYou && (
-                    <p className="text-xs text-[var(--ink-1)] mt-2 flex items-center gap-1.5" data-thank-you>
-                      <Icon name="gift" size={13} /> Your {perks.thankYou.box}
-                      {ordinalSuffix(perks.thankYou.box)} box: there’s a thank-you gift from us in it.
-                    </p>
-                  )}
-
-                  <div className="flex gap-2 mt-4">
-                    <Button variant={sub.billingStatus === 'past_due' ? 'secondary' : 'primary'} icon="box" onClick={() => setSelectedDeliveryId(next.id)}>
-                      Edit next box
-                    </Button>
-                    <Button variant="secondary" icon="plus" onClick={() => setShowAdd(true)} fullWidth={false} className="px-4">
-                      Add
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <EmptyState
-                  icon="calendar"
-                  title="No deliveries scheduled"
-                  action={<Button variant="primary" size="sm" icon="plus" onClick={() => setShowAdd(true)}>Add a product</Button>}
-                >
-                  There&apos;s nothing due to ship. Add something to your plan and it&apos;ll appear here.
-                </EmptyState>
-              )}
-            </div>
+    <>
+      {/* 1. The next box: the day, the one price they pay, and what they can do about it. */}
+      <section data-plan data-next-box aria-label={C.nextBox} style={{ padding: 'var(--space-5)', background: 'var(--surface-2)', borderRadius: 'var(--radius-card)' }}>
+        {/* A payment that didn't go through. The email about it links here. */}
+        {sub.billingStatus === 'past_due' && (
+          <div style={{ marginBottom: 'var(--space-5)' }} data-billing-past-due>
+            <Note tone="attention" icon="alert-triangle">
+              Your last payment didn’t go through. Stripe will try again over the next few days, or you can update your card now.
+            </Note>
+            <Button variant="primary" size="sm" icon="credit-card" className="mt-3" loading={openingPortal} onClick={openBillingPortal}>
+              Update your card
+            </Button>
+            {portalError && !showSettings && <Note icon="alert-triangle" tone="attention" live="assertive" className="mt-3">{portalError}</Note>}
           </div>
-
-          {/* Your stack */}
-          <div className="flex items-end justify-between gap-3 mt-8 mb-3" data-reveal>
-            <div>
-              <Eyebrow>On your plan</Eyebrow>
-              <p className="text-xs font-semibold text-[var(--ink-2)] mt-1">
-                {summary || `${sub.lines.length} products`}
-              </p>
-            </div>
-            <Button variant="secondary" size="sm" icon="plus" onClick={() => setShowAdd(true)}>
-              Add product
+        )}
+        {/* A scheduled free exit, with somewhere to change their mind. */}
+        {sub.scheduledExitMonth != null && (
+          <div style={{ marginBottom: 'var(--space-5)' }}>
+            <Note tone="attention">
+              <span style={{ ...strong, display: 'block' }}>
+                Your plan ends in {Math.max(0, sub.scheduledExitMonth - sub.monthsActive)} month
+                {Math.max(0, sub.scheduledExitMonth - sub.monthsActive) === 1 ? '' : 's'}, with nothing to pay
+              </span>
+              Everything carries on as normal until then, which is what clears your balance.
+            </Note>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                void fetch('/api/hub/subscription/cancel', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ mode: 'resume' }),
+                }).then(() => refresh())
+              }}
+            >
+              Actually, keep my plan
             </Button>
           </div>
-          {/* What every rhythm is worked out from, and the way to refine it. */}
-          {routineMatters(products.filter((p) => sub.lines.some((l) => l.productId === p.id))) && (
-            <p className="text-xs text-[var(--ink-2)] mb-3" data-routine-line>
-              Each product comes about when you’d run out, worked out from {routineWords(sub.routine)}.{' '}
-              <Button variant="ghost" size="sm" fullWidth={false} className="underline -ml-1" onClick={() => setShowRoutine(true)}>
-                Change your routine
-              </Button>
+        )}
+        {sub.status === 'paused' ? (
+          <>
+            <p style={meta}>{sub.snoozeUntil ? 'Snoozed' : 'Paused'}</p>
+            <h2 className="hub-name" style={{ fontSize: 'var(--text-headline)' }}>Your deliveries are on hold</h2>
+            <p style={{ ...body, marginTop: 'var(--space-2)' }}>
+              {sub.snoozeUntil ? `Back on ${fmtDay(sub.snoozeUntil)}. Nothing is billed until then.` : 'Nothing ships and nothing is charged until you resume.'}
             </p>
-          )}
-          <div className="space-y-3" data-reveal>
-            {sub.lines.map((line) => (
+            <Button variant="primary" icon="play" onClick={resume} className="mt-4">Resume now</Button>
+          </>
+        ) : next ? (
+          <>
+            <div className="flex items-end justify-between" style={{ gap: 'var(--space-3)' }}>
+              <div className="min-w-0">
+                <p style={meta}>{C.nextBox}</p>
+                <h2 className="hub-name" style={{ fontSize: 'var(--text-headline)' }} data-next-date>
+                  {new Date(next.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+                </h2>
+              </div>
+              {charge && (
+                <p className="hub-figure" style={{ fontSize: 'var(--text-title)', color: 'var(--ink-1)' }} data-next-pay>
+                  <span className="sr-only">{`${C.nextPay} `}</span>
+                  {formatGBP(charge.net)}
+                </p>
+              )}
+            </div>
+            {extras > 0 && (
+              <p style={{ ...body, marginTop: 'var(--space-2)' }} data-next-extras={extras}>
+                {C.nextExtras(extras)}
+              </p>
+            )}
+            {/* A milestone box: the gift itself stays a surprise until it arrives. */}
+            {perks.thankYou && (
+              <p className="flex items-center" style={{ ...body, gap: 'var(--space-2)', marginTop: 'var(--space-2)' }} data-thank-you>
+                <Icon name="gift" size={14} /> Your {perks.thankYou.box}
+                {ordinalSuffix(perks.thankYou.box)} box: there’s a thank-you gift from us in it.
+              </p>
+            )}
+            <div className="grid grid-cols-3" style={{ gap: 'var(--space-2)', marginTop: 'var(--space-4)' }}>
+              <Button variant={sub.billingStatus === 'past_due' ? 'secondary' : 'primary'} fullWidth onClick={() => setSelectedDeliveryId(next.id)} data-next-change>
+                {C.nextChange}
+              </Button>
+              <Button variant="secondary" fullWidth onClick={() => reviewSkip(next)} data-next-skip>
+                {C.nextSkip}
+              </Button>
+              <Button variant="secondary" fullWidth onClick={() => setShowSave(true)} data-next-pause>
+                {C.nextPause}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <EmptyState
+            icon="calendar"
+            title="No deliveries scheduled"
+            action={<Button variant="primary" size="sm" icon="plus" onClick={() => setShowAdd(true)}>Add a product</Button>}
+          >
+            There&apos;s nothing due to ship. Add something to your plan and it&apos;ll appear here.
+          </EmptyState>
+        )}
+      </section>
+
+      {/* 2. Their products, once. */}
+      <section data-stack>
+        <SectionHead
+          title={C.guideTitle}
+          action={
+            <Button variant="ghost" size="sm" icon="plus" aria-label="Add product" onClick={() => setShowAdd(true)}>
+              {C.addProduct}
+            </Button>
+          }
+        />
+        <ul className="hub-list">
+          {sub.lines.map((line) => {
+            const g = guideOf(line.productId)
+            const left = daysLeftOf(sub, line.id)
+            return (
               <StackItemCard
                 key={line.id}
                 line={line}
-                recommendation={recById[line.id]}
                 product={productById[line.productId]}
-                onChange={openChange}
+                name={g?.short ?? (productById[line.productId] ? shortNameOf(productById[line.productId]) : null)}
+                when={g ? (g.time ?? g.moment) : null}
+                daysLeft={left}
+                next={left === null && sub.status === 'active' ? upcomingBoxesForLine(sub, line.id, 1)[0]?.date ?? null : null}
                 onManage={(id) => { setChangeLineId(null); setManageLineId(id) }}
-                onMicroFeedback={submitDimension}
-                next={sub.status === 'active' ? upcomingBoxesForLine(sub, line.id, 1)[0]?.date ?? null : null}
               />
-            ))}
+            )
+          })}
+        </ul>
+        {guide && (
+          <div style={{ marginTop: 'var(--space-2)' }}>
+            <a href={`/stack-guide/${guide.token}`} className={buttonSurface('ghost', 'sm').className} style={buttonSurface('ghost', 'sm').style} data-guide-open>
+              {C.guideOpen}
+            </a>
           </div>
+        )}
+      </section>
 
-          {/* One product they might like to try, at a first-time price, while the plan runs. */}
-          {sub.status === 'active' && (
-            <div className="mt-6" data-reveal>
-              <TryNewCard offer={perks.offer} onAdd={addTry} onDismiss={dismissTry} onTaken={perks.clearOffer} />
-            </div>
-          )}
+      {/* 3. Member prices, for anything close to running out. */}
+      {deals}
 
-          {/* Delivery calendar */}
-          <div className="mt-8" data-reveal>
-            <DeliveryCalendar deliveries={deliveries} catalogue={products} onSelect={(d) => setSelectedDeliveryId(d.id)} />
-          </div>
-
-          {/* What you're actually billed */}
-          <div className="mt-6" data-reveal>
-            <BillingSummary subscription={sub} deliveries={deliveries} />
-          </div>
-
-          {/* Settings (collapsed) */}
-          <div className="mt-8" data-reveal>
-            <Disclosure
-              summary="Plan & billing settings"
-              open={showSettings}
-              onOpenChange={setShowSettings}
-            >
-              <div className="space-y-4 pt-1">
+      {/* 4. The rest, a row each. */}
+      <ul className="hub-list" data-stack-rows>
+        <li>{orders}</li>
+        <li>
+          <Disclosure summary={C.billingTitle} open={showSettings} onOpenChange={setShowSettings}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', padding: 'var(--space-2) 0 var(--space-5)' }}>
+              <BillingSummary subscription={sub} deliveries={deliveries} />
+              <DeliveryCalendar deliveries={deliveries} catalogue={products} onSelect={(d) => setSelectedDeliveryId(d.id)} />
+              {/* What every rhythm is worked out from, and the way to refine it. */}
+              {routineMatters(products.filter((p) => sub.lines.some((l) => l.productId === p.id))) && (
+                <Card>
+                  <p style={strong}>Your routine</p>
+                  <p style={{ ...meta, marginTop: 'var(--space-1)' }} data-routine-line>
+                    Each product comes about when you’d run out, worked out from {routineWords(sub.routine)}.
+                  </p>
+                  <Button variant="secondary" size="sm" className="mt-3" onClick={() => setShowRoutine(true)}>
+                    Change your routine
+                  </Button>
+                </Card>
+              )}
                 {/* Regular ship day */}
                 <Card>
                   <p className="text-sm font-bold text-[var(--ink-1)] mb-1" style={{ fontFamily: 'var(--font-display)' }}>Your plan’s day</p>
@@ -545,11 +468,11 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
                 <Button variant="ghost" icon="pause" onClick={() => setShowSave(true)}>
                   Pause or cancel
                 </Button>
-              </div>
-            </Disclosure>
-          </div>
-        </>
-      )}
+            </div>
+          </Disclosure>
+        </li>
+        <li>{terms}</li>
+      </ul>
 
       {/* Sheets */}
       {changeLine && (
@@ -569,6 +492,9 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
           product={products.find((p) => p.id === manageLine.productId)}
           catalogue={products}
           onOpenRoutine={() => { setManageLineId(null); setShowRoutine(true) }}
+          onSwap={() => openChange(manageLine.id)}
+          progress={recById[manageLine.id] && <LineProgress line={manageLine} recommendation={recById[manageLine.id]} onChange={openChange} onMicroFeedback={submitDimension} />}
+          info={guideOf(manageLine.productId) && <ProductInfo product={guideOf(manageLine.productId)!} />}
           onReviewChoice={(choice) => {
             const changed = setLineChoiceOf(sub, manageLine.id, choice)
             // The plan saving follows the plan's size, as the server will save it.
@@ -617,22 +543,7 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
           subscription={sub}
           delivery={selectedDelivery}
           catalogue={products}
-          onSkip={() => {
-            const credit = skipCredit(selectedDelivery)
-            setPending({
-              title: 'Skip this box',
-              subtitle: new Date(selectedDelivery.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }),
-              monthlyBefore: sub.flatMonthly,
-              monthlyAfter: sub.flatMonthly,
-              credit,
-              effectiveFrom: selectedDelivery.date,
-              note: credit > 0.01
-                ? 'Nothing ships and nothing extra is charged — the value of the box is credited against your next payment. Your monthly plan is unchanged.'
-                : 'Nothing was due to ship in this box, so there is nothing to credit. Your monthly plan is unchanged.',
-              confirmLabel: 'Skip this box',
-              onConfirm: () => skipDelivery(selectedDelivery.id),
-            })
-          }}
+          onSkip={() => reviewSkip(selectedDelivery)}
           onUnskip={() => {
             // The credit banked when it was skipped goes back. Worth confirming
             // for exactly that reason — "restore" sounds free and isn't.
@@ -722,6 +633,7 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
             })
           }}
           focusSwapGroup={addFocusGroup}
+          first={sub.status === 'active' ? <TryNewCard offer={perks.offer} onAdd={addTry} onDismiss={dismissTry} onTaken={perks.clearOffer} /> : null}
           onClose={() => { setShowAdd(false); setAddFocusGroup(null) }}
         />
       )}
@@ -753,6 +665,6 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
           onClose={() => setShowSave(false)}
         />
       )}
-    </div>
+    </>
   )
 }

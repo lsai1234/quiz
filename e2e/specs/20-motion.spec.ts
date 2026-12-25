@@ -581,7 +581,7 @@ test('results page: Why this? on a consult product traces it back, in this tab o
   }
   await page.getByRole('button', { name: 'Skip to my stack' }).click()
   await page.waitForURL((u) => !u.pathname.startsWith('/quizv2'))
-  await page.getByText('Tap for details ›').first().click()
+  await page.locator('[data-box-row] button').first().click()
   const why = page.getByRole('button', { name: 'Why this?' })
   await expect(why).toBeVisible()
   await why.click()

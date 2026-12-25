@@ -7,6 +7,8 @@ import { consultFontVars } from './fonts'
 // The consult's token set, scoped to `.amp-consult`. Imported here, not in
 // globals.css, so only pages that draw the consult load it.
 import '@/app/consult.css'
+// Big Shoulders, the hub's headline face. Its rules stay on the hub.
+import '@/app/hub.css'
 
 /**
  * The surface every consult screen sits on.

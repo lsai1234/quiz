@@ -36,6 +36,12 @@ export const GOAL_LABELS: Record<string, string> = {
   health: 'General health',
 }
 
+/** Their goals in the words they tapped, the main one first. */
+export function goalLabels(goals: readonly (Goal | null | undefined)[]): string[] {
+  const all = [...GOALS_DATA, ...WELLBEING_DATA]
+  return [...new Set(goals)].flatMap((g) => all.find((x) => x.id === g)?.label ?? [])
+}
+
 /** The two opening cards. `wellbeing` is listed first, and the second one ADDS
  *  training on top of wellness rather than excluding it. */
 export const TRACK_CARDS = [

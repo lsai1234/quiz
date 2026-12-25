@@ -1,3 +1,4 @@
+import { SHARED_BOX_NAME } from '@/lib/box-name'
 import type { StackBlueprint } from '@/lib/stack-blueprint'
 import { stackLevelOf } from '@/lib/stack-blueprint/pricing'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
@@ -275,8 +276,8 @@ export function buildSharePayload(
 
   return {
     v: SHARE_PAYLOAD_VERSION,
-    // The engine's name, the one the results page shows. One name for one stack.
-    stackName: blueprint.stackName,
+    // On a card it's them speaking, and their name stays off it.
+    stackName: SHARED_BOX_NAME,
     // The three identity fields stay in the shape for stored cards and the
     // decoder, and are always empty on a card built now.
     archetype: '',

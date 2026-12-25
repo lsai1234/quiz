@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { signUpViaApi } from '../support/accounts'
-import { completeQuiz } from '../support/quiz'
+import { completeQuiz, openFold } from '../support/quiz'
 
 /**
  * Every order gets a stack guide, and Amp checks in on the box (Options 1–3):
@@ -15,8 +15,8 @@ test('the box, the order, the guide, a check-in and a reorder', async ({ page })
   await completeQuiz(page)
 
   const box = page.locator('[data-box]')
+  await openFold(page, 'when')
   await expect(box.locator('[data-your-day]')).toBeVisible()
-  await expect(box.locator('[data-box-services] [data-service="guide"][data-unlocked="true"]')).toBeVisible()
 
   await box.locator('[data-box-cta]').click()
   const link = page.locator('[data-guide-link]')

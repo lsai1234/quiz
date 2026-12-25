@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { StackItemCard } from '../StackItemCard'
+import { LineProgress, StackItemCard } from '../StackItemCard'
 import { line, product } from '@/lib/changes/__tests__/fixtures'
 import type { LinePhase, LineRecommendation } from '@/lib/feedback'
 
@@ -21,105 +21,57 @@ function rec(over: Partial<LineRecommendation> = {}): LineRecommendation {
   }
 }
 
-function renderCard(over: { recommendation?: Partial<LineRecommendation>; withProduct?: boolean } = {}) {
-  const handlers = { onChange: jest.fn(), onManage: jest.fn(), onMicroFeedback: jest.fn() }
-  const result = render(
-    <StackItemCard
-      line={line()}
-      recommendation={rec(over.recommendation)}
-      product={over.withProduct === false ? undefined : product({ id: 'whey-a', title: 'Whey A' })}
-      {...handlers}
-    />,
-  )
-  return { ...result, ...handlers }
+function progress(recommendation: Partial<LineRecommendation>, over: Parameters<typeof line>[0] = {}) {
+  const handlers = { onChange: jest.fn(), onMicroFeedback: jest.fn() }
+  return { ...render(<LineProgress line={line(over)} recommendation={rec(recommendation)} {...handlers} />), ...handlers }
 }
 
-describe('StackItemCard', () => {
+describe('a product in the list', () => {
+  it('is one row: photo, name, when to take it and how much is left', async () => {
+    const onManage = jest.fn()
+    const { container } = render(<StackItemCard line={line()} product={product({ id: 'whey-a', title: 'Whey A' })} name="Whey" when="7:30am" daysLeft={12} onManage={onManage} />)
+    // The catalogue has no photos in test, so this is the drawn fallback: something is there.
+    expect(container.querySelector('svg')).not.toBeNull()
+    const row = screen.getByRole('button')
+    expect(row).toHaveTextContent('Whey')
+    expect(row).toHaveTextContent('7:30am')
+    expect(row).toHaveTextContent('12 days left')
+    await userEvent.setup().click(row)
+    expect(onManage).toHaveBeenCalledWith('l1')
+  })
+
+  it('says when it comes, until the first one has', () => {
+    render(<StackItemCard line={line()} next="2027-01-25T06:00:00.000Z" onManage={jest.fn()} />)
+    expect(screen.getByRole('button')).toHaveTextContent(/Comes .*25 Jan/)
+  })
+
+  it('survives a product the catalogue knows nothing about', () => {
+    // Lines outlive catalogue entries. A missing product must cost the photo, not the row.
+    render(<StackItemCard line={line()} onManage={jest.fn()} />)
+    expect(screen.getByText('Whey A')).toBeInTheDocument()
+  })
+})
+
+describe('how it’s going, in its sheet', () => {
   it('renders in every phase without falling over', () => {
-    // Five phases, five different combinations of badge, progress ring and
-    // check-in. A card that throws on one of them takes the whole hub down.
     const phases: LinePhase[] = ['unfelt', 'too-early', 'working', 'review', 'check']
     for (const phase of phases) {
-      const { unmount } = renderCard({
-        recommendation: {
-          phase,
-          ...(phase === 'too-early'
-            ? { progress: { weeksElapsed: 1, weeksTotal: 3, pct: 0.33 }, statusTone: 'building' as const }
-            : {}),
-        },
-      })
-      expect(screen.getByText('Whey A')).toBeInTheDocument()
+      const { unmount } = progress({ phase, ...(phase === 'too-early' ? { progress: { weeksElapsed: 1, weeksTotal: 3, pct: 0.33 }, statusTone: 'building' as const } : {}) })
       unmount()
     }
   })
 
-  it('shows the product, which the hub never used to do', () => {
-    // Every other screen anchors a product with a tile; this one printed a
-    // string. The catalogue has no photos in test, so this is the designed
-    // form-glyph fallback — the point is that something is drawn at all.
-    const { container } = renderCard()
-    expect(container.querySelector('svg')).not.toBeNull()
-  })
-
-  it('survives a product the catalogue knows nothing about', () => {
-    // Lines outlive catalogue entries. A missing product must cost the photo,
-    // not the card.
-    renderCard({ withProduct: false })
-    expect(screen.getByText('Whey A')).toBeInTheDocument()
-  })
-
-  it('has no "What it supports" bars: they scored the product against health goals', () => {
-    renderCard()
-    expect(screen.queryByText('What it supports')).not.toBeInTheDocument()
-  })
-
-  it('offers a swap and a manage, and reports which was pressed', async () => {
-    const user = userEvent.setup()
-    const { onChange, onManage } = renderCard()
-
-    await user.click(screen.getByRole('button', { name: /swap/i }))
-    expect(onChange).toHaveBeenCalledWith('l1')
-
-    await user.click(screen.getByRole('button', { name: /manage/i }))
-    expect(onManage).toHaveBeenCalledWith('l1')
-  })
-
-  it('promotes the action when a product is not landing', async () => {
-    const user = userEvent.setup()
-    const { onChange } = renderCard({ recommendation: { phase: 'review', statusTone: 'review', statusLabel: "Not landing — let's adjust", statusIcon: 'alert-triangle' } })
-
-    await user.click(screen.getByRole('button', { name: /find a better fit/i }))
+  it('offers a better fit when a product is not landing', async () => {
+    const { onChange } = progress({ phase: 'review', statusTone: 'review', statusLabel: 'Not landing — let’s adjust', statusIcon: 'alert-triangle' })
+    await userEvent.setup().click(screen.getByRole('button', { name: /find a better fit/i }))
     expect(onChange).toHaveBeenCalledWith('l1')
   })
 
-  it('logs an inline rating on the 1–5 scale, without a single emoji', async () => {
-    const user = userEvent.setup()
+  it('logs a rating on the 1–5 scale', async () => {
     // `working` on a felt slot is what opens the inline check-in.
-    const handlers = { onChange: jest.fn(), onManage: jest.fn(), onMicroFeedback: jest.fn() }
-    const { container } = render(
-      <StackItemCard
-        line={line({ stackSlot: 'energy', slotTitle: 'Energy' })}
-        recommendation={rec({ phase: 'working', statusTone: 'good', statusIcon: 'bolt' })}
-        product={product({ id: 'whey-a' })}
-          {...handlers}
-      />,
-    )
-
-    const scale = screen.getByRole('radiogroup')
-    await user.click(within(scale).getByRole('radio', { name: '5 out of 5' }))
-
-    expect(handlers.onMicroFeedback).toHaveBeenCalledWith('energy', 5)
-    expect(screen.getByText(/thanks — logged/i)).toBeInTheDocument()
-    expect(container.textContent).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u)
-  })
-
-  it('rations weight to the number', () => {
-    // `font-black` on every string is why the old card had no hierarchy. The
-    // price earns it; the product title does not.
-    const { container } = renderCard()
-    const title = screen.getByText('Whey A')
-    expect(title.className).toContain('font-medium')
-    expect(title.className).not.toContain('font-black')
-    expect(container.querySelector('.font-black')?.textContent).toBe('£30.00')
+    const { onMicroFeedback } = progress({ phase: 'working', statusTone: 'good', statusIcon: 'bolt' }, { stackSlot: 'energy', slotTitle: 'Energy' })
+    await userEvent.setup().click(within(screen.getByRole('radiogroup')).getByRole('radio', { name: '5 out of 5' }))
+    expect(onMicroFeedback).toHaveBeenCalledWith('energy', 5)
+    expect(screen.getByText(/thanks, logged/i)).toBeInTheDocument()
   })
 })

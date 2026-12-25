@@ -42,3 +42,21 @@ export const YOU_PALETTE = {
   /** "Real person": the positive tone, on the dark. */
   nightPositive: '#3DDC97',
 } as const
+
+/**
+ * The same panel for a control written in the app's dark tokens (the code box,
+ * the advertised code): its tokens, pointed at this panel's inks.
+ */
+export const LIGHT_TOKENS = {
+  '--color-text': YOU_PALETTE.ink,
+  '--color-text-2': YOU_PALETTE.ink2,
+  '--color-muted': YOU_PALETTE.ink3,
+  '--color-bg': YOU_PALETTE.card,
+  '--color-surface': YOU_PALETTE.page,
+  '--color-surface-2': YOU_PALETTE.page,
+  '--color-border': YOU_PALETTE.hairline,
+  '--color-border-2': 'rgba(10,10,10,0.18)',
+  '--color-accent': YOU_PALETTE.accentInk,
+  '--color-red': YOU_PALETTE.danger,
+  '--tone-positive': '#17683A',
+} as React.CSSProperties

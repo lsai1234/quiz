@@ -57,11 +57,9 @@ test('a member tells the trainer an exercise is too hard; the founders approve t
   const box = page.locator('[data-box]')
   const card = box.locator('[data-hub-card]')
   await expect(card).toBeVisible()
-  await expect(card.locator('[data-hub-card-trainer]')).toContainText('Changes checked by Sam')
-  await expect(card.locator('[data-hub-card-trainer]')).toContainText('Real person')
-  await expect(box.locator('[data-box-services] [data-service="trainer"]')).toBeVisible()
+  await expect(card).toContainText('a training plan checked by Sam')
+  await card.locator('[data-hub-card-more]').click()
   await expect(box.locator('[data-hub-preview-trainer]')).toContainText('Plans checked by Sam, a real fitness expert')
-  await expect(box.locator('[data-rewards-track]')).toBeVisible()
   // The box this feature owns; the page's landmarks and viewport tag are the layout's.
   await audit(page, 'results', '[data-box]')
 

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { completeQuiz, REVEAL_HEADING } from '../support/quiz'
 
 /**
@@ -25,80 +25,33 @@ test('the landing page offers the shop to somebody who does not want a quiz', as
   await expect(page.getByRole('combobox').first()).toBeVisible()
 })
 
-test.describe('the door out of a stack', () => {
-  test('is offered quietly, states what it costs, and keeps the stack', async ({ page }) => {
-    await completeQuiz(page)
-
-    // Quiet: a text link, not a third button competing with the primary CTA.
-    const door = page.getByRole('button', { name: /prefer to buy these separately/i })
+test.describe('the door out of a box', () => {
+  /** Inside a product's details: buy that one from the shop instead. */
+  async function openDoor(page: Page) {
+    await page.locator('[data-box-row] button').nth(1).click()
+    const door = page.getByRole('button', { name: 'Buy this one separately' })
     await door.scrollIntoViewIfNeeded()
-    await expect(door).toBeVisible()
-
     await door.click()
+  }
 
-    // The confirm says what happens to the basket...
+  test('is offered quietly, states what it costs, and keeps the box', async ({ page }) => {
+    await completeQuiz(page)
+    await expect(page.getByRole('button', { name: /separately/i })).toHaveCount(0)
+    await openDoor(page)
     await expect(page.getByText(/in your shop basket/i)).toBeVisible()
-    // ...and "Never mind" is offered as the way out of it.
     await expect(page.getByRole('button', { name: /never mind/i })).toBeVisible()
 
     await page.getByRole('link', { name: /take me to the shop/i }).click()
     await expect(page).toHaveURL(/\/shop/)
+    // That one product and nothing else.
+    await expect(page.getByRole('button', { name: /open basket/i })).toContainText('1')
 
-    /*
-      The stack is not gone. The bar is the way back — somebody who leaves to
-      look at prices and thinks better of it must not have to redo the quiz.
-      It no longer says "saved": the stack lives in memory and a reload loses
-      it, so the bar reads plainly "Your stack".
-    */
-    const bar = page.getByText('Your stack', { exact: true })
-    await expect(bar).toBeVisible()
-
-    await page.getByRole('link', { name: /back to it/i }).click()
-    await expect(page.getByRole('heading', { name: REVEAL_HEADING })).toBeVisible({ timeout: 20_000 })
-  })
-
-  test('carries the stack over — and only the stack', async ({ page }) => {
-    await completeQuiz(page)
-
-    /*
-      The count is the whole point of this test.
-
-      The receipt is handed the WHOLE CATALOGUE as the lookup table its slots
-      are resolved against, and the first version of this handoff treated that
-      as "the products in this stack". Pressing the button put fifty-three
-      items in the basket. It rendered as "We'll put all 53 in your shop
-      basket", which is the only reason anybody noticed.
-
-      A stack is a handful of products. Anything past ten is that bug back.
-    */
-    const offer = page.getByRole('button', { name: /prefer to buy these separately/i })
-    await offer.scrollIntoViewIfNeeded()
-    await offer.click()
-
-    const sentence = await page.getByText(/in your shop basket/i).innerText()
-    const stated = Number(sentence.match(/all (\d+)/)?.[1] ?? '1')
-    expect(stated).toBeGreaterThan(0)
-    expect(stated).toBeLessThanOrEqual(10)
-
-    await page.getByRole('link', { name: /take me to the shop/i }).click()
-    await expect(page).toHaveURL(/\/shop/)
-
-    // What the basket actually holds matches what the sentence promised.
-    const basket = page.getByRole('button', { name: /open basket/i })
-    await expect(basket).toContainText(String(stated))
-  })
-
-  test('the bar goes away once they have gone back, rather than following them around', async ({ page }) => {
-    await completeQuiz(page)
-    await page.getByRole('button', { name: /prefer to buy these separately/i }).scrollIntoViewIfNeeded()
-    await page.getByRole('button', { name: /prefer to buy these separately/i }).click()
-    await page.getByRole('link', { name: /take me to the shop/i }).click()
-
+    // The box is not gone: the bar is the way back, with no quiz to redo.
+    await expect(page.getByText('Your stack', { exact: true })).toBeVisible()
     await page.getByRole('link', { name: /back to it/i }).click()
     await expect(page.getByRole('heading', { name: REVEAL_HEADING })).toBeVisible({ timeout: 20_000 })
 
-    // Back in the shop under their own steam: they are not mid-handoff any
-    // more, so the shop should not still be offering to rescue them from one.
+    // Back in the shop under their own steam, the bar doesn't follow them.
     await page.goto('/shop')
     await expect(page.getByText('Your stack', { exact: true })).toHaveCount(0)
   })

@@ -61,7 +61,7 @@ test.describe('the storefront', () => {
   test('the first question', async ({ page }) => {
     // From a goal: the goal is answered, so this is the first question after it.
     await page.goto('/quiz?goal=muscle&start=quiz')
-    await expect(page.locator('[data-goal-chip]')).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole('heading', { name: 'What’s your week like?' })).toBeVisible({ timeout: 30_000 })
     await settle(page)
     await expect(page).toHaveScreenshot('quiz-first-question.png', STILL)
   })

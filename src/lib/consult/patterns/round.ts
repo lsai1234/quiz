@@ -8,10 +8,12 @@
  *              apart
  *   turn       once, after the gentle opening: what stands out, and what
  *              looks steady
- *   reveal     "this, not that, because…", what's worth settling, what it
- *              can't tell yet, and what it set aside
- *   helps      professional help first, then the habits, then on to the
- *              safety check and the stack
+ *   reveal     the closest match, always, and how sure Amp is; what they said
+ *              that points to it; the first thing to try; and what else is
+ *              possible. Professional help comes before any of it.
+ *
+ * The same leads, in the same order, are on the reveal, the review and the
+ * results page, and shape the box (`matchesOf`).
  *
  * The consult keeps the round's answers in `ConsultAnswers.patterns`; the
  * engine reads them with whatever the consult already knows (age, goals).
@@ -26,7 +28,7 @@ import { PATTERN_BY_ID, type PatternId } from './patterns'
 import { QUESTION_BY_ID, TRAINS_GATE, type QuestionDef } from './questions'
 import { TRAIT_BY_ID, type TraitId } from './traits'
 import { CHANCE, KNOWN, LIMITS, progressOf, settleQuestions, step, type Answer, type EngineInput, type PatternReading, type Step, type Who } from './engine'
-import { verdict, type Verdict } from './verdict'
+import { reasonsFor, verdict, type Verdict } from './verdict'
 import { measure } from './measure'
 import type { AreaId, ComplaintId, PatternDef, TraitDef } from './types'
 
@@ -43,15 +45,13 @@ export interface PatternRound {
   settling: { id: PatternId; asked: number } | null
   /** What the person said to each finding. "Not quite" keeps it out of the stack. */
   feedback: Partial<Record<PatternId, 'right' | 'not-quite'>>
-  /** On "What helps", past the reveal. */
-  helps: boolean
   /** Finished: on to the rest of the consult. */
   done: boolean
   /** Close calls go the same way after a reload: the consult's id. */
   seed: string
 }
 
-export const newRound = (seed: string): PatternRound => ({ answers: [], stopped: false, turned: false, settling: null, feedback: {}, helps: false, done: false, seed })
+export const newRound = (seed: string): PatternRound => ({ answers: [], stopped: false, turned: false, settling: null, feedback: {}, done: false, seed })
 
 const round = (a: ConsultAnswers): PatternRound => a.patterns ?? newRound('consult')
 
@@ -144,8 +144,35 @@ export type RoundView =
       settling: { name: string; asked: number; of: number } | null
     }
   | { kind: 'turn'; leads: Lead[]; lookalikes: boolean; steady: string[]; progress: number }
-  | { kind: 'reveal'; verdict: Verdict; feedback: PatternRound['feedback']; canKeepGoing: boolean; asked: number }
-  | { kind: 'helps'; verdict: Verdict; signposts: { id: string; text: string }[]; habits: { id: string; text: string }[]; tests: { a: string; b: string; habit: string }[] }
+  | {
+      kind: 'reveal'
+      verdict: Verdict
+      /** Closest first, three at most. Empty only when they've said "Not me" to every one. */
+      matches: Match[]
+      /** Ones they said "Not me" to, so it can be undone. */
+      dismissed: { id: PatternId; name: string }[]
+      signposts: { id: string; text: string }[]
+      canKeepGoing: boolean
+      asked: number
+    }
+
+/** How sure Amp is of a match: 3 pretty sure, 2 fairly sure, 1 a first guess. */
+export type Sure = 1 | 2 | 3
+
+/** Something the answers point to, as the reveal shows it. */
+export interface Match {
+  id: PatternId
+  name: string
+  line: string
+  kind: PatternDef['kind']
+  sure: Sure
+  /** What they said that points to it. */
+  told: string[]
+  /** The first thing to try: an approved habit, when it has one. */
+  tryFirst: string | null
+  /** How many questions would settle it, within the most anyone is asked. */
+  settleIn: number
+}
 
 /** Short names for the area map. */
 const AREA_SHORT: Record<AreaId, string> = {
@@ -173,6 +200,49 @@ export function leadsOf(patterns: PatternReading[]): Lead[] {
     .sort((x, y) => y.chance - x.chance)
     .slice(0, 3)
     .map((r) => ({ id: r.id, name: def(r.id).name, dots: Math.max(1, Math.min(5, Math.round(r.chance * 5))), likely: r.state === 'likely' }))
+}
+
+/** Nearly there on its own, but not over the bar for "possible": a first guess, never a signpost to a GP. */
+function nearest(patterns: PatternReading[]): PatternReading[] {
+  const open = patterns.filter((r) => def(r.id).kind !== 'signpost' && r.state !== 'ruled-out').sort((x, y) => y.chance - x.chance)
+  return [open.find((r) => r.clues.length > 0) ?? open[0]].filter(Boolean)
+}
+
+/**
+ * What the answers point to, closest first, three at most: the turn's leads,
+ * without any they said "Not me" to. With no lead, the nearest there is, so
+ * nobody ends with nothing.
+ */
+export function matchedReadings(a: ConsultAnswers, patterns: PatternReading[]): PatternReading[] {
+  const said = round(a).feedback
+  const open = patterns.filter((r) => said[r.id] !== 'not-quite')
+  const ids = leadsOf(open).map((l) => l.id)
+  return ids.length ? ids.map((id) => open.find((r) => r.id === id)!) : nearest(open)
+}
+
+/** Told apart by the answers, and by whether they hung together at all. */
+function sureOf(r: PatternReading, hungTogether: boolean): Sure {
+  if (!hungTogether) return 1
+  return r.state === 'likely' ? 3 : r.chance >= 0.5 ? 2 : 1
+}
+
+export function matchesOf(a: ConsultAnswers, v: Verdict = verdict(engineInput(a))): Match[] {
+  const input = engineInput(a)
+  const room = Math.max(0, LIMITS.maxAnswers - v.step.answered)
+  return matchedReadings(a, v.step.patterns).map((r) => {
+    const p = def(r.id)
+    const habit = p.habits.map((id) => HABITS.find((h) => h.id === id && h.status === 'live')).find(Boolean)
+    return {
+      id: r.id,
+      name: p.name,
+      line: p.line,
+      kind: p.kind,
+      sure: sureOf(r, v.hungTogether),
+      told: reasonsFor(r).slice(0, 3),
+      tryFirst: habit?.text ?? null,
+      settleIn: r.state === 'likely' ? 0 : settleQuestions(input, r.id, Math.min(SETTLE_IN, room)).length,
+    }
+  })
 }
 
 /**
@@ -249,8 +319,6 @@ export function roundView(a: ConsultAnswers): RoundView {
   const input = engineInput(a)
   const s = step(input)
 
-  if (r.helps) return helpsView(verdict(input))
-
   const settling = settleNext(a, r)
   if (settling) {
     const pair = pairFor(settling, s.patterns)
@@ -290,22 +358,21 @@ export function roundView(a: ConsultAnswers): RoundView {
     }
   }
 
-  return { kind: 'reveal', verdict: verdict(input), feedback: r.feedback, canKeepGoing: r.stopped && !!s.next && !r.settling, asked: s.answered }
+  const v = verdict(input)
+  return {
+    kind: 'reveal',
+    verdict: v,
+    matches: matchesOf(a, v),
+    dismissed: (Object.keys(r.feedback) as PatternId[]).filter((id) => r.feedback[id] === 'not-quite').map((id) => ({ id, name: def(id).name })),
+    signposts: v.signposts.map((id) => SIGNPOSTS.find((x) => x.id === id)!).filter(Boolean).map((x) => ({ id: x.id, text: x.text })),
+    canKeepGoing: r.stopped && !!s.next && !r.settling,
+    asked: s.answered,
+  }
 }
 
 function hasLookalikes(leads: Lead[]): boolean {
   const ids = new Set(leads.map((l) => l.id as string))
   return COMPLAINTS.some((c) => c.pairs.some((p) => ids.has(p.a) && ids.has(p.b)))
-}
-
-function helpsView(v: Verdict): RoundView {
-  const signposts = v.signposts.map((id) => SIGNPOSTS.find((x) => x.id === id)!).filter(Boolean).map((x) => ({ id: x.id, text: x.text }))
-  const habitIds = [...new Set(v.findings.filter((f) => f.kind !== 'signpost').flatMap((f) => f.habits))]
-  const habits = habitIds.map((id) => HABITS.find((h) => h.id === id && h.status === 'live')).filter((h): h is (typeof HABITS)[number] => !!h).slice(0, 4).map((h) => ({ id: h.id, text: h.text }))
-  const tests = v.unsure
-    .map((u) => ({ a: def(u.a).name, b: def(u.b).name, habit: HABITS.find((h) => h.id === u.test && h.status === 'live')?.text ?? '' }))
-    .filter((t) => t.habit)
-  return { kind: 'helps', verdict: v, signposts, habits, tests }
 }
 
 /* ── What a tap does ────────────────────────────────────────────────────── */
@@ -325,7 +392,6 @@ export const stopRound = (a: ConsultAnswers): PatternRound => ({ ...round(a), st
 export const keepGoing = (a: ConsultAnswers): PatternRound => ({ ...round(a), stopped: false })
 export const seeTurn = (a: ConsultAnswers): PatternRound => ({ ...round(a), turned: true })
 export const settle = (a: ConsultAnswers, id: PatternId): PatternRound => ({ ...round(a), settling: { id, asked: 0 } })
-export const toHelps = (a: ConsultAnswers): PatternRound => ({ ...round(a), helps: true })
 export const finishRound = (a: ConsultAnswers): PatternRound => ({ ...round(a), done: true })
 export function sayOf(a: ConsultAnswers, id: PatternId, said: 'right' | 'not-quite'): PatternRound {
   const r = round(a)
@@ -334,13 +400,11 @@ export function sayOf(a: ConsultAnswers, id: PatternId, said: 'right' | 'not-qui
 
 /**
  * One step back inside the round, or null to leave it (back to the screen
- * before). From "What helps" to the results; from results cut short, back to
- * the questions; otherwise the last answer comes off.
+ * before). From results cut short, back to the questions; otherwise the last answer comes off.
  */
 export function backInRound(a: ConsultAnswers): PatternRound | null {
   const r = round(a)
   if (r.done) return { ...r, done: false }
-  if (r.helps) return { ...r, helps: false }
   if (r.settling) {
     if (r.settling.asked === 0) return { ...r, settling: null, stopped: true }
     return { ...r, answers: r.answers.slice(0, -1), settling: { ...r.settling, asked: r.settling.asked - 1 } }
@@ -356,7 +420,7 @@ export function backInRound(a: ConsultAnswers): PatternRound | null {
 /** How far along the round is, 0–1, for the consult's meter: full once finished. */
 export function roundProgress(a: ConsultAnswers): number {
   if (!a.patterns) return 0
-  if (a.patterns.done || a.patterns.helps) return 1
+  if (a.patterns.done) return 1
   return progressOf(engineInput(a))
 }
 
@@ -370,8 +434,8 @@ const COUNT = ['No', 'One', 'Two', 'Three', 'Four']
  */
 export const ROUND_COPY = {
   turn: {
-    one: 'One thing stands out',
-    many: '{n} things stand out',
+    one: 'One thing stands out so far',
+    many: '{n} things stand out so far',
     lookalikes: 'They look alike from the outside, but they need different things. A few questions will tell them apart.',
     whetherOne: 'A few more questions will show whether it really fits.',
     whichOfThese: 'A few more questions will show which of these really fits.',
@@ -379,38 +443,28 @@ export const ROUND_COPY = {
     button: 'Work it out',
   },
   reveal: {
-    pulled: 'Your answers pulled different ways',
-    pulledHint: 'So I’ve held back from calling anything. Here’s what might be worth a closer look.',
-    found: 'Here’s what stands out',
-    foundHint: 'From your {n} answers.',
-    possible: 'Nothing I can call yet',
-    possibleHint: 'A couple of things might be worth settling.',
-    nothing: 'Nothing big stands out',
-    nothingHint: 'From your {n} answers, things look steady.',
-    likely: 'Most likely',
-    measured: 'From your answers',
+    mostLikeYou: 'Most like you',
+    sure3: 'Pretty sure',
+    sure2: 'Fairly sure',
+    sure1: 'A first guess',
+    /** Under a first guess whose answers went different ways. */
+    pulled: 'Your answers pointed a few different ways, so take this lightly.',
+    /** Under a first guess with nothing stronger behind it. */
+    nothingStrong: 'Nothing strong stands out. This is the nearest fit.',
     gp: 'Worth a word with your GP',
-    reassurance: 'Nothing to fix',
-    because: 'Because',
-    notBecause: 'Not {a}, because',
-    notQuite: 'Noted. I’ll leave it out of your stack.',
-    closerLook: 'Worth a closer look',
-    settle: 'Settle it in {n}',
-    cantTell: 'Can’t tell yet',
-    cantTellLine: '{a} or {b}: a two-week test on the next screen will tell.',
-    alsoChecked: 'Also checked',
-    setAside: '{a}: set aside.',
-    keepGoing: 'Keep going: a few more questions',
-  },
-  helps: {
-    heading: 'What helps',
-    hintSignposts: 'Professional help first, then the small changes.',
-    hint: 'Small changes first. Your stack comes next.',
     signpost: 'Before anything else',
-    habits: 'Small changes that help',
-    testTitle: 'A two-week test',
-    test: 'Not sure yet whether it’s {a} or {b}. Try this for two weeks: {habit} If things lift, it’s the first.',
-    next: 'Next: what you already take, a quick safety check, then your stack.',
+    told: 'You told us',
+    tryFirst: 'Try this first',
+    also: 'Also possible',
+    settle: 'Settle it in {n}',
+    notMe: 'Not me',
+    notMeDone: '{a} is out of your box.',
+    putBack: 'Put it back',
+    allOut: 'None of those, then',
+    allOutHint: 'Your box will follow your goals instead.',
+    keepGoing: 'Keep going: a few more questions',
+    next: 'Next: what you already take, a quick safety check, then your box.',
+    button: 'Carry on',
   },
   why: {
     label: 'Why I’m asking: ',
@@ -429,7 +483,7 @@ export function fillCopy(line: string, values: Partial<Record<'n' | 'a' | 'b' | 
 }
 
 /** The frame's heading and the line under it, for each screen of the round. */
-export function roundHeading(v: RoundView): { heading: string; hint?: string } {
+export function roundHeading(v: RoundView): { heading: string; hint?: string; kicker?: string } {
   const c = ROUND_COPY
   switch (v.kind) {
     case 'question':
@@ -440,22 +494,11 @@ export function roundHeading(v: RoundView): { heading: string; hint?: string } {
         hint: v.lookalikes ? c.turn.lookalikes : v.leads.length === 1 ? c.turn.whetherOne : c.turn.whichOfThese,
       }
     case 'reveal': {
-      const found = v.verdict.findings.filter((f) => f.kind !== 'reassurance')
-      if (!v.verdict.hungTogether) return { heading: c.reveal.pulled, hint: c.reveal.pulledHint }
-      if (found.length) return { heading: c.reveal.found, hint: fillCopy(c.reveal.foundHint, { n: v.asked }) }
-      if (v.verdict.possible.length) return { heading: c.reveal.possible, hint: c.reveal.possibleHint }
-      return { heading: c.reveal.nothing, hint: fillCopy(c.reveal.nothingHint, { n: v.asked }) }
+      const top = v.matches[0]
+      return top ? { heading: top.name, hint: top.line, kicker: top.kind === 'signpost' ? c.reveal.gp : c.reveal.mostLikeYou } : { heading: c.reveal.allOut, hint: c.reveal.allOutHint }
     }
-    case 'helps':
-      return { heading: c.helps.heading, hint: v.signposts.length ? c.helps.hintSignposts : c.helps.hint }
   }
 }
 
-/** The round is finished: the person has been through "What helps". */
+/** The round is finished: the person has carried on from the reveal. */
 export const roundFinished = (a: ConsultAnswers): boolean => !!a.patterns?.done
-
-/** Findings the person didn't say "Not quite" to: what shapes the stack. */
-export function keptFindings(a: ConsultAnswers, v: Verdict): Verdict['findings'] {
-  const said = a.patterns?.feedback ?? {}
-  return v.findings.filter((f) => said[f.id] !== 'not-quite')
-}

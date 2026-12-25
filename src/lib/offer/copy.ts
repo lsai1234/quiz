@@ -65,7 +65,7 @@ export const OFFER_COPY = {
   ladderHeading: 'Build your stack',
   /** Above the track: the idea in one line. */
   ladderEyebrow: 'The more you add, the more you get',
-  ladderNext: (toGo: number, reward: string) => `${formatGBP(toGo)} more for ${reward.charAt(0).toLowerCase()}${reward.slice(1)}`,
+  ladderNext: (toGo: number, reward: string) => `${formatGBP(toGo)} more gets you ${reward.startsWith('Free ') && !reward.startsWith('Free delivery') ? 'a ' : ''}${reward.charAt(0).toLowerCase()}${reward.slice(1)}`,
   ladderAll: 'Your box has unlocked everything.',
   ladderUnlocked: 'Unlocked',
   ladderToGo: (toGo: number) => `${formatGBP(toGo)} to go`,

@@ -33,7 +33,7 @@ import { randomUUID } from 'crypto'
 import { appBaseUrl, canSendFromHub, getNotifier } from './index'
 import { fromAddressFor, replyToAddress } from './streams'
 import { queueNotification, recordDirectSend } from './outbox'
-import { passwordChanged, passwordReset } from './templates'
+import { passwordChanged, passwordReset, signInCode } from './templates'
 import type { RenderedEmail } from './types'
 
 /** Where a reset link is not kept, the audit copy points instead. */
@@ -119,6 +119,37 @@ export async function sendPasswordReset(input: PasswordResetEmail): Promise<bool
     }
   } catch (err) {
     console.error('[notify] password reset could not be prepared:', err)
+    return false
+  }
+}
+
+/** A code to sign in with, sent now. Kept the way a reset link is: the row says it went, never what it said. */
+export async function sendSignInCode(input: { userId: string | null; email: string; code: string }): Promise<boolean> {
+  if (!canSendFromHub()) return false
+  const base = appBaseUrl()
+  try {
+    const row = await queueNotification({
+      userId: input.userId,
+      email: input.email,
+      template: 'sign-in-code',
+      dedupeKey: `sign-in-code:${randomUUID()}`,
+      rendered: signInCode({ code: '••••••' }, { baseUrl: base }),
+    })
+    try {
+      const notifier = await getNotifier()
+      const { providerId } = await notifier.send(input.email, signInCode({ code: input.code }, { baseUrl: base }), {
+        from: fromAddressFor('account'),
+        replyTo: replyToAddress(),
+      })
+      await recordDirectSend(row.id, { providerId })
+      return true
+    } catch (err) {
+      await recordDirectSend(row.id, { error: err instanceof Error ? err.message : String(err) })
+      console.error('[notify] sign-in code could not be sent:', err)
+      return false
+    }
+  } catch (err) {
+    console.error('[notify] sign-in code could not be prepared:', err)
     return false
   }
 }

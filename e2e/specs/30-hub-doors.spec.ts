@@ -51,8 +51,9 @@ test('signed up, nothing bought: no plan, the ways in, and no plan for free', as
   await page.goto('/myhub/you')
   await expect(page.getByRole('link', { name: 'Tell us what you think' })).toBeVisible({ timeout: 20_000 })
   await page.goto('/myhub/stack')
+  await page.getByRole('button', { name: 'Past orders' }).click()
   await expect(page.locator('[data-orders]')).toContainText('No orders', { timeout: 20_000 })
-  await expect(page.locator('[data-have-plan]')).toHaveCount(0)
+  await expect(page.locator('[data-plan]')).toHaveCount(0)
 
   // The hole the audit found stays shut: a plan can't be saved into an empty account.
   const res = await page.request.put('/api/hub/subscription', { data: { subscription: { id: 'free', status: 'active', lines: [], flatMonthly: 0 } } })
@@ -73,8 +74,9 @@ test('bought once: the order in the hub, with buy again and every month', async 
   await throughWelcome(page, /Your order is on its way/)
   await page.goto('/myhub/stack')
   const have = page.locator('[data-stack-page]')
+  await have.getByRole('button', { name: 'Past orders' }).click()
   await expect(have.locator('[data-have-order]').first()).toContainText('Whey Protein')
-  await expect(have.locator('[data-have-plan]')).toHaveCount(0)
+  await expect(have.locator('[data-plan]')).toHaveCount(0)
 
   await have.getByRole('button', { name: 'Buy again' }).first().click()
   await page.waitForURL(/\/shop/)
@@ -88,11 +90,8 @@ test('a monthly shop basket: what’s on it, how to manage it, and adding to the
   await startMonthlyBasket(page, 'Whey Protein', /Your monthly basket is set up\. It comes on the \d+/)
   await page.goto('/myhub/stack')
   const plan = page.locator('[data-stack-page]')
-  await expect(plan.getByText('Your shop basket, every month')).toBeVisible()
-  await expect(plan.getByText('Active')).toBeVisible()
   await expect(plan.locator('[data-stack-line]').first()).toContainText('Whey Protein')
-  await expect(plan.locator('[data-stack-line]').first()).toContainText('Every month')
-  await expect(plan.locator('[data-next-box]')).toContainText('next box')
+  await expect(plan.locator('[data-next-box]')).toContainText('Next box')
 
   // Add a product: the plan's own sheet opens.
   await plan.getByRole('button', { name: 'Add product' }).click()
@@ -129,7 +128,7 @@ test('a monthly shop basket: what’s on it, how to manage it, and adding to the
 
   // Back in the hub, the next box carries both extras.
   await page.goto('/myhub/stack')
-  await expect(page.locator('[data-next-extras]')).toContainText(/2 extras you added are in your next box/, { timeout: 20_000 })
+  await expect(page.locator('[data-next-extras]')).toContainText(/2 extras you added are in it/, { timeout: 20_000 })
 })
 
 test('setting your day re-times the guide', async ({ page }) => {

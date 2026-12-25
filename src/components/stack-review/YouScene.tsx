@@ -1,8 +1,7 @@
 'use client'
 
 import { builtFrom } from '@/lib/entry-copy'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { OFFER_COPY } from '@/lib/offer/copy'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import gsap from 'gsap'
 import type { CatalogueProduct } from '@/lib/catalogue/types'
 import { productTypeLabel } from '@/lib/catalogue/product-type'
@@ -44,14 +43,16 @@ interface Props {
   read?: ConsultRead | null
   reducedMotion?: boolean
   /**
-   * The offer (`BoxBuilder`: every product with its reason and a switch),
-   * under the stack's name. With it, the rest of the read folds away behind
-   * `foldLabels`, so the first screen is the offer and the detail is one tap
-   * away. Pass no `items` with it: the box lists the products itself.
+   * The offer (`BoxBuilder`), under the box's name. With it the page is short:
+   * `picked` says what it was built from in one line, `checks` is at most two
+   * ticks, and the rest of the read opens from the box's own rows
+   * (`AmpFound`). Without it (a partner's free box), it's all listed here.
    */
   offer?: ReactNode
-  /** The fold's button, closed and open. Default "Why these products?" / "Hide the reasons". */
-  foldLabels?: { open: string; close: string }
+  /** "You picked: build muscle, more energy.", or a consult's closest match. */
+  picked?: string | null
+  /** The page's small print, at the foot of the card. */
+  footer?: ReactNode
 }
 
 /**
@@ -121,32 +122,16 @@ const DISPLAY = 'var(--font-display)'
  * goal-to-claim map. A product with no line is listed after them by name
  * and type only, and a section with nothing in it is left out.
  */
-export function YouScene({ name, stackName, items, checks, read = null, reducedMotion, offer = null, foldLabels, source = null }: Props) {
+export function YouScene({ name, stackName, items, checks, read = null, reducedMotion, offer = null, picked = null, footer = null, source = null }: Props) {
   const rootRef = useRef<HTMLDivElement>(null)
-  const whyId = useId()
-  // With the offer on top, the reasons start folded; without it, as before.
-  const [whyOpen, setWhyOpen] = useState(false)
-  const folded = Boolean(offer) && !whyOpen
   const headingId = useId()
   const builtId = useId()
-  const checkedId = useId()
-  const readId = useId()
-  const tryId = useId()
-  const gpId = useId()
-  const habits = read ? approvedHabits(read.habits) : []
-  const gp = read ? approvedGpChecks(read.gp) : []
-  // An unmet goal is said honestly; "here's what to try instead" only with an approved fix to follow.
-  const unmet = read ? read.unmet.map((u) => ({ goal: u.goal, habit: u.habit && approvedHabits([u.habit]).length ? u.habit : null })) : []
 
   const groups = groupBySentence(items)
   const quiet = items.filter((item) => item.explanation === null)
   const alsoId = useId()
   const shown = items.slice(0, items.length > STRIP_MAX ? STRIP_MAX - 1 : STRIP_MAX)
   const extra = items.length - shown.length
-  // Nothing to fold, no button: a quiz stack with no checks has only the box.
-  const hasFold = Boolean(read && (read.patterns.length > 0 || read.words)) || groups.length > 0 || quiet.length > 0
-    || habits.length > 0 || unmet.length > 0 || gp.length > 0 || checks.length > 0
-
   // A short rise as the scene arrives. Mount only: rows that change later (a
   // swap, a different depth) just appear.
   useEffect(() => {
@@ -193,6 +178,7 @@ export function YouScene({ name, stackName, items, checks, read = null, reducedM
         <h2 id={headingId} className="relative">
           <span
             data-reveal
+            data-built-from={source ?? undefined}
             className="flex items-center gap-2.5 text-[15px] font-semibold leading-snug"
             style={{ color: P.ink2, fontFamily: DISPLAY }}
           >
@@ -205,7 +191,7 @@ export function YouScene({ name, stackName, items, checks, read = null, reducedM
                 <path d="M13 2 4 14h7l-1 8 10-12h-7l1-8z" />
               </svg>
             </span>
-            {greetingFor(name)}
+            {source ? builtFrom(source) : greetingFor(name)}
           </span>
           {stackName ? (
             <span
@@ -216,12 +202,22 @@ export function YouScene({ name, stackName, items, checks, read = null, reducedM
               {stackName}
             </span>
           ) : null}
-          {source && (
-            <span data-reveal data-built-from={source} className="mt-2 block text-[14px] font-semibold" style={{ color: P.ink3, fontFamily: DISPLAY }}>
-              {builtFrom(source)}
-            </span>
-          )}
         </h2>
+        {offer && picked && (
+          <p data-reveal data-you-picked className="relative mt-2 text-[16px] leading-snug" style={{ color: P.ink2 }}>
+            {picked}
+          </p>
+        )}
+        {offer && checks.length > 0 && (
+          <ul data-reveal data-left-out className="relative mt-3 space-y-1.5">
+            {checks.slice(0, 2).map((line) => (
+              <li key={line} className="flex items-start gap-2.5 text-[14px] leading-snug" style={{ color: P.ink2 }}>
+                <Tick />
+                <span className="min-w-0">{line}</span>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {items.length > 0 && (
           <div data-reveal className="relative mt-6 flex items-center gap-3.5">
@@ -255,65 +251,9 @@ export function YouScene({ name, stackName, items, checks, read = null, reducedM
 
         {offer}
 
-        {offer && hasFold && (
-          <button
-            type="button"
-            aria-expanded={whyOpen}
-            aria-controls={whyId}
-            onClick={() => setWhyOpen((o) => !o)}
-            className="relative mt-5 flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-[15px] font-semibold"
-            style={{ color: P.ink, border: `1px solid ${P.hairline}`, fontFamily: DISPLAY }}
-            data-why-toggle
-          >
-            {whyOpen ? foldLabels?.close ?? OFFER_COPY.hideWhy : foldLabels?.open ?? OFFER_COPY.whyThese}
-            <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ transform: whyOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
-        )}
-
-        <div id={whyId} hidden={folded} data-why={folded ? 'folded' : 'open'} className={offer ? 'lg:max-w-2xl' : undefined}>
-        {read && (read.patterns.length > 0 || read.words) && (
-          <section data-reveal aria-labelledby={readId} className="relative mt-7 pt-6" style={{ borderTop: `1px solid ${P.hairline}` }} data-read>
-            <SectionHeading id={readId}>{READ_COPY.heading}</SectionHeading>
-            {read.found && (
-              <p className="mt-3 text-[15px] leading-relaxed" style={{ color: P.ink }}>
-                {read.found}
-              </p>
-            )}
-            {read.patterns.length > 0 ? (
-              <ul className="mt-4 space-y-5">
-                {read.patterns.map((p) => (
-                  <li key={p.id} data-pattern={p.id}>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: P.accentInk, fontFamily: DISPLAY }}>
-                      {p.state === 'yes' ? READ_COPY.pinpointed : READ_COPY.partly}
-                    </p>
-                    <p className="mt-1 text-[17px] font-bold leading-snug tracking-tight" style={{ color: P.ink, fontFamily: DISPLAY }}>
-                      {p.name}
-                    </p>
-                    <p className="mt-1 text-[14px] leading-snug" style={{ color: P.ink2 }}>
-                      {p.line}
-                    </p>
-                    {p.evidence.length > 0 && (
-                      <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={READ_COPY.youSaid}>
-                        {p.evidence.map((e) => (
-                          <li key={e} className="rounded-full px-2.5 py-1 text-[12px] leading-snug" style={{ background: P.page, color: P.ink2 }}>
-                            “{e}”
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 text-[15px] leading-relaxed" style={{ color: P.ink2 }}>
-                {read.words}
-              </p>
-            )}
-          </section>
-        )}
-
+        {!offer && (
+          <>
+            <ReadSections read={read} />
         {groups.length > 0 && (
           <section
             data-reveal
@@ -355,6 +295,110 @@ export function YouScene({ name, stackName, items, checks, read = null, reducedM
                 </li>
               ))}
             </ul>
+          </section>
+        )}
+
+            <Checked checks={checks} />
+          </>
+        )}
+        {footer}
+      </div>
+    </section>
+  )
+}
+
+/**
+ * What Amp found: a consult's read in their own words, then what to try, what's
+ * worth a GP's time and what was checked. Only approved habit and GP lines.
+ */
+export function AmpFound({ read, checks }: { read: ConsultRead; checks: readonly string[] }) {
+  return (
+    <div data-amp-found className="[&>section:first-child]:mt-0 [&>section:first-child]:border-t-0! [&>section:first-child]:pt-0">
+      <ReadSections read={read} />
+      <Checked checks={checks} />
+    </div>
+  )
+}
+
+/** Whether a consult's read has anything to open. */
+export function hasAmpFound(read: ConsultRead | null | undefined, checks: readonly string[]): boolean {
+  return Boolean(read) && (read!.patterns.length > 0 || Boolean(read!.words) || approvedHabits(read!.habits).length > 0 || read!.unmet.length > 0 || approvedGpChecks(read!.gp).length > 0 || checks.length > 0)
+}
+
+function Checked({ checks }: { checks: readonly string[] }) {
+  const checkedId = useId()
+  return (
+    <>
+        {checks.length > 0 && (
+          <section
+            data-reveal
+            aria-labelledby={checkedId}
+            className="relative mt-7 pt-6"
+            style={{ borderTop: `1px solid ${P.hairline}` }}
+          >
+            <SectionHeading id={checkedId}>{RESULTS_HEADINGS.whatWeChecked}</SectionHeading>
+            <ul className="mt-4 space-y-3">
+              {checks.map((line) => (
+                <li key={line} className="flex items-start gap-3 text-[14px] leading-snug" style={{ color: P.ink2 }}>
+                  <Tick />
+                  <span className="min-w-0">{line}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+    </>
+  )
+}
+
+function ReadSections({ read }: { read: ConsultRead | null }) {
+  const readId = useId()
+  const tryId = useId()
+  const gpId = useId()
+  const habits = read ? approvedHabits(read.habits) : []
+  const gp = read ? approvedGpChecks(read.gp) : []
+  // An unmet goal is said honestly; "here's what to try instead" only with an approved fix to follow.
+  const unmet = read ? read.unmet.map((u) => ({ goal: u.goal, habit: u.habit && approvedHabits([u.habit]).length ? u.habit : null })) : []
+  return (
+    <>
+        {read && (read.patterns.length > 0 || read.words) && (
+          <section data-reveal aria-labelledby={readId} className="relative mt-7 pt-6" style={{ borderTop: `1px solid ${P.hairline}` }} data-read>
+            <SectionHeading id={readId}>{READ_COPY.heading}</SectionHeading>
+            {read.found && (
+              <p className="mt-3 text-[15px] leading-relaxed" style={{ color: P.ink }}>
+                {read.found}
+              </p>
+            )}
+            {read.patterns.length > 0 ? (
+              <ul className="mt-4 space-y-5">
+                {read.patterns.map((p) => (
+                  <li key={p.id} data-pattern={p.id}>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: P.accentInk, fontFamily: DISPLAY }}>
+                      {p.state === 'yes' ? READ_COPY.pinpointed : READ_COPY.partly}
+                    </p>
+                    <p className="mt-1 text-[17px] font-bold leading-snug tracking-tight" style={{ color: P.ink, fontFamily: DISPLAY }}>
+                      {p.name}
+                    </p>
+                    <p className="mt-1 text-[14px] leading-snug" style={{ color: P.ink2 }}>
+                      {p.line}
+                    </p>
+                    {p.evidence.length > 0 && (
+                      <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={READ_COPY.youSaid}>
+                        {p.evidence.map((e) => (
+                          <li key={e} className="rounded-full px-2.5 py-1 text-[12px] leading-snug" style={{ background: P.page, color: P.ink2 }}>
+                            “{e}”
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-[15px] leading-relaxed" style={{ color: P.ink2 }}>
+                {read.words}
+              </p>
+            )}
           </section>
         )}
 
@@ -402,27 +446,7 @@ export function YouScene({ name, stackName, items, checks, read = null, reducedM
           </section>
         )}
 
-        {checks.length > 0 && (
-          <section
-            data-reveal
-            aria-labelledby={checkedId}
-            className="relative mt-7 pt-6"
-            style={{ borderTop: `1px solid ${P.hairline}` }}
-          >
-            <SectionHeading id={checkedId}>{RESULTS_HEADINGS.whatWeChecked}</SectionHeading>
-            <ul className="mt-4 space-y-3">
-              {checks.map((line) => (
-                <li key={line} className="flex items-start gap-3 text-[14px] leading-snug" style={{ color: P.ink2 }}>
-                  <Tick />
-                  <span className="min-w-0">{line}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        </div>
-      </div>
-    </section>
+    </>
   )
 }
 

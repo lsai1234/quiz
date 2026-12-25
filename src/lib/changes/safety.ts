@@ -23,6 +23,7 @@ import type { CatalogueProduct, DietaryTag, SafetyFlag } from '@/lib/catalogue/t
 import type { MemberSubscription, SafetyConstraints } from '@/lib/recharge/types'
 import type { QuizAnswers } from '@/lib/types'
 import { isExcluded } from '@/lib/consult/exclusions'
+import { suitsDiet } from '@/lib/catalogue/dietary'
 
 /** No exclusions — anything in the category is eligible. */
 export const NO_CONSTRAINTS: SafetyConstraints = {
@@ -54,9 +55,7 @@ export function safetyConstraintsFrom(answers?: QuizAnswers | null): SafetyConst
   if (answers.lifestyle?.includes('vegan')) tags.add('vegan')
   if (answers.wellbeingAnswers?.collagenOk === 'veggie') tags.add('vegetarian')
 
-  // `dietary` is an optional extension the factory also reads off-type.
-  const dietary = (answers as unknown as { dietary?: string[] }).dietary
-  for (const d of dietary ?? []) {
+  for (const d of answers.dietary ?? []) {
     if (DIETARY_TAGS.includes(d as DietaryTag)) tags.add(d as DietaryTag)
   }
 
@@ -74,15 +73,6 @@ export function safetyConstraintsFrom(answers?: QuizAnswers | null): SafetyConst
 const DIETARY_TAGS: DietaryTag[] = [
   'vegan', 'vegetarian', 'gluten-free', 'dairy-free', 'nut-free', 'halal', 'keto-friendly',
 ]
-
-/**
- * Vegan implies vegetarian, so a vegan product satisfies a vegetarian
- * constraint even when it isn't tagged with both.
- */
-function satisfiesTag(product: CatalogueProduct, tag: DietaryTag): boolean {
-  if (product.dietaryTags.includes(tag)) return true
-  return tag === 'vegetarian' && product.dietaryTags.includes('vegan')
-}
 
 /**
  * Whether `product` clears the member's safety-screen flags.
@@ -113,7 +103,7 @@ export function meetsSafetyConstraints(product: CatalogueProduct, constraints: S
   if (constraints.noStimulants && product.hasStimulants) return false
   if (!clearsSafetyFlags(product, constraints)) return false
   if (isExcluded(product, constraints.excludedIngredients ?? [])) return false
-  return constraints.dietaryTags.every((t) => satisfiesTag(product, t))
+  return constraints.dietaryTags.every((t) => suitsDiet(product, t))
 }
 
 /** True when the member has any exclusion at all (drives the "is this swap risky?" copy). */
@@ -181,7 +171,7 @@ export function failedConstraints(product: CatalogueProduct, constraints: Safety
     failures.push('not suitable for this member on safety grounds')
   }
   for (const t of constraints.dietaryTags) {
-    if (!satisfiesTag(product, t)) failures.push(`not ${t}`)
+    if (!suitsDiet(product, t)) failures.push(`not ${t}`)
   }
   return failures
 }

@@ -36,7 +36,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: 'CHRGD | Build Your Stack',
-  description: 'Discover your personalised supplement stack in 90 seconds.',
+  description: 'Tell us what you want and we’ll put a box together, in about a minute.',
 }
 
 export const viewport: Viewport = {

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Button, Card, Note } from '@/components/system'
+import { display, eyebrow } from '@/components/training/styles'
 import { REORDER_COPY } from '@/lib/checkin/reorder-copy'
 import { formatGBP } from '@/lib/stack-blueprint/pricing'
 import { getAttribution } from '@/lib/analytics/events'
@@ -47,10 +48,10 @@ export function ReorderBox({ lines, without, seed }: { lines: ReorderLine[]; wit
 
   return (
     <Card padding="roomy" glow="accent">
-      <p style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-micro)', fontWeight: 'var(--weight-strong)', letterSpacing: 'var(--tracking-eyebrow)', textTransform: 'uppercase', color: 'var(--accent)' }}>
+      <p style={eyebrow}>
         {REORDER_COPY.eyebrow}
       </p>
-      <h1 style={{ marginTop: 'var(--space-2)', fontFamily: 'var(--font-display)', fontSize: 'var(--text-display)', fontWeight: 'var(--weight-strong)', color: 'var(--ink-1)', lineHeight: 'var(--leading-tight)' }}>
+      <h1 style={{ ...display, marginTop: 'var(--space-2)' }}>
         {without.length ? REORDER_COPY.headingWithout : REORDER_COPY.heading}
       </h1>
       {without.length > 0 && <p style={{ marginTop: 'var(--space-2)', color: 'var(--ink-2)', fontSize: 'var(--text-body-sm)' }}>{REORDER_COPY.leftOut(without.join(', '))}</p>}

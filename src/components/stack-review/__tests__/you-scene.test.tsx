@@ -251,11 +251,10 @@ describe('the results page', () => {
     act(() => useQuizStore.setState({ answers: defaultAnswers, stackBlueprint: null }))
   })
 
-  it('opens on the person and their stack’s name, and explains it', async () => {
+  it('opens on the person’s box and their own goals, and explains it', async () => {
     render(<StackReviewPage reducedMotion />)
-    const heading = await screen.findByRole('heading', { name: /Alex, here’s your stack/ })
-    const { stackName } = useQuizStore.getState().stackBlueprint!
-    expect(heading).toHaveTextContent(stackName)
+    expect(await screen.findByRole('heading', { name: /Built from your quick quiz.*Alex’s box/ })).toBeInTheDocument()
+    expect(document.querySelector('[data-you-picked]')).toHaveTextContent('You picked: build muscle.')
 
     // Each product in the box says why it's there, in one of their own answers.
     await screen.findAllByText(GOAL_LINES.muscle!)
@@ -288,26 +287,13 @@ describe('the results page', () => {
     expect(document.body.textContent).toMatch(/Consult your GP/)
   })
 
-  it('keeps all three scene anchors below the bar, in order', async () => {
+  it('is one light panel: no second name, price or button below it', async () => {
     render(<StackReviewPage reducedMotion />)
     await screen.findAllByText(GOAL_LINES.muscle!)
-    const ids = ['scene-you', 'scene-stack', 'scene-plan']
-    const els = ids.map((id) => document.getElementById(id)!)
-    for (const el of els) expect(el).toHaveClass('scroll-mt-[calc(env(safe-area-inset-top)+4.5rem)]')
-    expect(els[0].compareDocumentPosition(els[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(els[1]).toContainElement(els[2])
-    // The dark panel runs to the foot of the page and keeps the checkout bar clear.
-    expect(els[1]).toHaveClass('pb-[calc(2.5rem+env(safe-area-inset-bottom))]')
-  })
-
-  it('lists every product in the box, and the deck holds the ones switched on', async () => {
-    render(<StackReviewPage reducedMotion />)
-    await screen.findAllByText(GOAL_LINES.muscle!)
-    const box = screen.getByRole('region', { name: 'Your box' })
-    const all = box.querySelectorAll('[data-box-row]').length
-    const on = box.querySelectorAll('[data-box-row][data-on="true"]').length
-    expect(within(box).getByText(`${on} of ${all} on`)).toBeInTheDocument()
-    expect(screen.getByText(deckHeading(on))).toBeInTheDocument()
+    expect(document.getElementById('scene-stack')).toBeNull()
+    expect(document.getElementById('scene-you')).toContainElement(document.getElementById('scene-plan'))
+    // At most two ticks for what was left out.
+    expect(document.querySelectorAll('[data-left-out] li').length).toBeLessThanOrEqual(2)
     // The box is the list: no second strip of the same products.
     expect(screen.queryByRole('list', { name: 'In your stack' })).not.toBeInTheDocument()
   })

@@ -131,8 +131,8 @@ describe('the banner’s ways in', () => {
     }
   })
 
-  it('names both quizzes, each with its length, when the quiz page offers both', () => {
-    expect(bannerDoors('both').eyebrow).toEqual(['Quick quiz · about 1 minute', 'or Amp Consult · 1 to 6 minutes'])
+  it('names one quiz, with its length, even when the quiz page offers both', () => {
+    expect(bannerDoors('both').eyebrow).toEqual(['Quick quiz · about 1 minute'])
     expect(bannerDoors('quiz-only').eyebrow).toEqual(['Quick quiz · about 1 minute'])
   })
 

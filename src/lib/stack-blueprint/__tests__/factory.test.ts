@@ -29,28 +29,28 @@ function makeAnswers(overrides: Partial<QuizAnswers> = {}): QuizAnswers {
 }
 
 describe('buildStackBlueprint', () => {
-  it('returns a muscle archetype stack name for muscle-building goals with high frequency', () => {
+  it('names the box after them for muscle-building goals with high frequency', () => {
     const answers = makeAnswers({ goals: ['muscle'], trainingFrequency: '5-6x' })
     const blueprint = buildStackBlueprint(answers, MOCK_CATALOGUE)
-    expect(blueprint.stackName).toMatch(/Performance Core|Strength Engine/)
+    expect(blueprint.stackName).toMatch(/’s box$|^Your box$/)
   })
 
-  it('returns muscle archetype with bulking goal', () => {
+  it('names the box the same way with a bulking goal', () => {
     const answers = makeAnswers({ goals: ['bulking'], trainingFrequency: '3-4x' })
     const blueprint = buildStackBlueprint(answers, MOCK_CATALOGUE)
-    expect(blueprint.stackName).toMatch(/Performance Core|Strength Engine/)
+    expect(blueprint.stackName).toMatch(/’s box$|^Your box$/)
   })
 
-  it('returns a fat-loss archetype stack name for weight-loss goals', () => {
+  it('promises nothing in the name for weight-loss goals', () => {
     const answers = makeAnswers({ goals: ['cutting'] })
     const blueprint = buildStackBlueprint(answers, MOCK_CATALOGUE)
-    expect(blueprint.stackName).toMatch(/Lean|Fat Loss/)
+    expect(blueprint.stackName).toMatch(/’s box$|^Your box$/)
   })
 
-  it('returns a health archetype stack name for general-health goals', () => {
+  it('names the box the same way for general-health goals', () => {
     const answers = makeAnswers({ goals: ['health'] })
     const blueprint = buildStackBlueprint(answers, MOCK_CATALOGUE)
-    expect(blueprint.stackName).toMatch(/Daily Charge|Foundation/)
+    expect(blueprint.stackName).toMatch(/’s box$|^Your box$/)
   })
 
   it('excludes energy slots with stimulants when stimPreference is no', () => {

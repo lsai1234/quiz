@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { startQuiz } from '../support/quiz'
+import { answerScreen, startQuiz } from '../support/quiz'
 
 /**
  * The Continue button has to be on screen. All of it, on every shell, at every
@@ -20,8 +20,9 @@ import { startQuiz } from '../support/quiz'
 
 const HEIGHTS = [844, 620, 500]
 
-async function assertCtaInFrame(page: Page, where: string) {
-  const cta = page.getByRole('button', { name: /^(Continue|Pick at least)/ }).last()
+async function assertCtaInFrame(page: Page, where: string, /** The Quick quiz is an ordinary page with its button pinned to the foot, so it may scroll. */ scrolls = false) {
+  // The Quick quiz's one button, whatever it's asking for; v2's by its words.
+  const cta = page.locator('[data-quick-next]').or(page.getByRole('button', { name: /^(Continue|Pick at least)/ })).last()
   await expect(cta, where).toBeVisible()
 
   /* `--app-height` is written by a resize listener, so it lands a tick after the
@@ -52,7 +53,7 @@ async function assertCtaInFrame(page: Page, where: string) {
   }))
   expect(measured.appHeight, `${where}: --app-height tracks the window`).toBe(`${measured.inner}px`)
   // Nothing to scroll means nothing can scroll the shell off the bottom.
-  expect(measured.overhang, `${where}: no page scroll behind the shell`).toBeLessThanOrEqual(0)
+  if (!scrolls) expect(measured.overhang, `${where}: no page scroll behind the shell`).toBeLessThanOrEqual(0)
 
   const box = (await cta.boundingBox())!
   expect(box.y + box.height, `${where}: the button's bottom edge is in frame`)
@@ -61,9 +62,10 @@ async function assertCtaInFrame(page: Page, where: string) {
 
 test('v1: the CTA stays in frame as the window shrinks', async ({ page }) => {
   await startQuiz(page, 'performance')
+  await answerScreen(page)
   for (const height of HEIGHTS) {
     await page.setViewportSize({ width: 390, height })
-    await assertCtaInFrame(page, `v1 @${height}`)
+    await assertCtaInFrame(page, `v1 @${height}`, true)
   }
 })
 

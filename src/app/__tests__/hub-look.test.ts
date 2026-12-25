@@ -25,7 +25,7 @@ describe('the member hub’s look', () => {
     const selectors = [...rules.matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(/,(?![^(]*\))/)).map((x) => x.trim())
     expect(selectors.length).toBeGreaterThan(10)
     for (const sel of selectors) expect(sel).toMatch(/^body.*\.hub-app/)
-    // And only the hub's layout asks for it.
+    // Never on every page.
     expect(readFileSync('src/app/myhub/layout.tsx', 'utf8')).toContain("import '../hub.css'")
     expect(readFileSync('src/app/layout.tsx', 'utf8')).not.toContain('hub.css')
   })
@@ -49,5 +49,28 @@ describe('the member hub’s look', () => {
       const hex = TOKENS.match(new RegExp(`${ink}:\\s*(#[0-9a-fA-F]{6})`))![1]
       for (const s of surfaces) expect(contrast(hex, s)).toBeGreaterThanOrEqual(4.5)
     }
+  })
+
+  it('is worn by the pages around the hub too', () => {
+    const plain = readFileSync('src/components/hub/PlainPage.tsx', 'utf8')
+    expect(plain).toContain("import '@/app/hub.css'")
+    expect(plain).toContain('my-hub hub-app')
+    for (const page of [
+      'src/app/stack-guide/[token]/page.tsx',
+      'src/app/checkin/[token]/page.tsx',
+      'src/app/reorder/[token]/page.tsx',
+      'src/components/order/OrderConfirmation.tsx',
+      'src/components/hub/join/JoinPage.tsx',
+    ]) {
+      const src = readFileSync(page, 'utf8')
+      expect(src).toContain('<PlainPage')
+      // The old look's colours and capitals.
+      expect(src).not.toMatch(/--color-|'uppercase'|tracking-\[/)
+    }
+    // An ad's page and the Quick quiz share the quiz's frame.
+    expect(readFileSync('src/components/entry/GoalLanding.tsx', 'utf8')).toContain('<Frame')
+    expect(readFileSync('src/components/quiz/quick/Frame.tsx', 'utf8')).toContain('my-hub hub-app')
+    // The results page keeps its own.
+    expect(readFileSync('src/components/stack-review/StackReviewPage.tsx', 'utf8')).not.toContain('hub.css')
   })
 })

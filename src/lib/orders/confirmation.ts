@@ -378,6 +378,26 @@ export interface ResolveInput {
  * session, a missing order, a Stripe error. There is deliberately no branch that
  * renders success on the strength of the URL alone.
  */
+/**
+ * The address an order's confirmation page belongs to, for signing in from it
+ * (`lib/auth/code`). The same evidence as the page itself; server-only, never
+ * sent to the browser in full.
+ */
+export async function emailForConfirmation(input: Omit<ResolveInput, 'origin'>): Promise<string | null> {
+  const said = await resolveConfirmation({ ...input, origin: '' }).catch(() => RECOVERY)
+  if (said.state === 'recovery') return null
+  if (input.sessionId) {
+    try {
+      const { getStripeClient } = await import('@/lib/payments/stripe')
+      const session = await getStripeClient().checkout.sessions.retrieve(input.sessionId)
+      return session.customer_details?.email ?? session.customer_email ?? null
+    } catch {
+      return null
+    }
+  }
+  return input.mockOrderId ? ((await getOrder(input.mockOrderId))?.email ?? null) : null
+}
+
 export async function resolveConfirmation(input: ResolveInput): Promise<ConfirmationResponse> {
   // ── Test views: a sample order, only in a browser with a test view open ──
   // No analytics: a sample is not a sale, and must never be reported as one.

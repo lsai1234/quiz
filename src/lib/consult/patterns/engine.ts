@@ -46,7 +46,8 @@
  * (information gain, in bits), over the answers this person is likely to
  * give. Lookalikes get told apart because the questions that split them are
  * the ones that settle both. Gentle questions first, then the mood check every
- * consult gets; it stops when no question is worth asking, never past 35.
+ * consult gets; it stops when no question is worth asking, never past 18: the rest of a
+ * long run changed the picture for very few people (the scorecard).
  *
  * Checked against simulated people in `__tests__/engine.test.ts`.
  *
@@ -63,9 +64,9 @@ import type { AgeBand } from '../types'
 
 export const LIMITS = {
   /** The most anyone is asked. */
-  maxAnswers: 35,
+  maxAnswers: 18,
   /** "See my results" from here. */
-  resultsFrom: 8,
+  resultsFrom: 12,
   /**
    * Gentle questions only before this many answers; then the mood check, so
    * anyone who stops at "See my results" has had it.
@@ -77,7 +78,7 @@ export const LIMITS = {
    * With nothing in play (no lead to settle, nothing nearly there), looking
    * around for something new stops here: a quiet run shouldn't drag on.
    */
-  quietAfter: 22,
+  quietAfter: 16,
   /** Stop once no question is expected to narrow things by this much, in bits. */
   stopBits: 0.06,
 } as const
@@ -897,8 +898,8 @@ export interface Step {
 }
 
 function depthOf(answered: number, done: boolean): Depth {
-  if (done || answered >= 28) return 'full'
-  if (answered >= 18) return 'good'
+  if (done) return 'full'
+  if (answered >= 15) return 'good'
   if (answered >= LIMITS.resultsFrom) return 'quick'
   return 'early'
 }

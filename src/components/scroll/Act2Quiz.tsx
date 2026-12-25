@@ -11,7 +11,7 @@ import { QuizIcon } from '@/components/quiz/QuizIcon'
 import { AnswerOption, CheckMark } from '@/components/quiz/AnswerOption'
 import { GOALS_DATA, WELLBEING_DATA, GOAL_LABELS } from '@/lib/quiz-goals'
 import { goalChips, setGoalChips } from '@/lib/quiz-start-goal'
-import { GOAL_LANDING } from '@/lib/entry-copy'
+
 import { goalSetupFor } from '@/lib/goals/setup'
 import { pickWellbeingQuestions } from '@/lib/quiz-followups'
 import { quizFactFor, type QuizFact } from '@/lib/quiz-sell'
@@ -877,7 +877,7 @@ export function Act2Quiz({ onComplete, reducedMotion }: Props) {
                 <svg width="12" height="12" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                   <path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
                 </svg>
-                {GOAL_LANDING.addGoal}
+                Add another goal
               </button>
             </div>
           )}

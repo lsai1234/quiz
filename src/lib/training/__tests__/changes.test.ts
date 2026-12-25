@@ -20,7 +20,9 @@ function chosen(): { plan: TrainingPlan; swappedTo: string; trainerOn: string } 
   const s = strength(plan)[0]
   const from = s.exercises[0].id
   const others = s.exercises.map((x) => x.id)
-  const to = alternativesFor(from, plan.prefs, others)[0].id
+  // One an upper/lower week wouldn't pick for itself: an exercise the new week has anyway isn't lost.
+  const picked = new Set(strength(changePrefs(plan, { split: 'upper-lower' }, NOW)!).flatMap((x) => x.exercises.map((e) => e.id)))
+  const to = alternativesFor(from, plan.prefs, others).find((x) => !picked.has(x.id))!.id
   plan = swapExercise(plan, s.id, from, to, NOW)!
   plan = { ...plan, sessions: plan.sessions.map((x) => (x.id === s.id && x.type === 'strength' ? { ...x, exercises: x.exercises.map((e) => (e.id === to ? { ...e, swapped: true } : e)) } : x)) }
   const t = strength(plan)[1]

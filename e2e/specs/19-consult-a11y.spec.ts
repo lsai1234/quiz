@@ -263,7 +263,7 @@ test.describe('consult accessibility (U7)', () => {
     const seen: string[] = []
     for (let i = 0; i < 16; i++) {
       const h = (await heading(page).textContent()) ?? ''
-      if (/fully charged|your charge profile|this is your day/i.test(h)) break
+      if (/fully charged|putting your box together|this is your day/i.test(h)) break
       if (!seen.includes(h)) {
         seen.push(h)
         await audit(page, h)
@@ -304,7 +304,7 @@ test.describe('consult accessibility (U7)', () => {
     await expect(heading(page)).toHaveText(/what are you after/i)
     await expect(page).toHaveURL(/\/quizv2$/)
     // The short way: fewer screens, from the same scene one.
-    const total = () => page.evaluate(() => Number(document.body.textContent?.match(/1\/(\d+)\s*·\s*Goals/i)?.[1]))
+    const total = () => page.evaluate(() => Number(document.body.textContent?.match(/scene 1 of (\d+)/i)?.[1]))
     const full = await total()
     await page.getByRole('button', { name: 'Short on time? Do the 1-minute version' }).click()
     await expect(page.getByRole('button', { name: 'Short on time? Do the 1-minute version' })).toHaveCount(0)
@@ -324,7 +324,7 @@ test.describe('consult accessibility (U7)', () => {
     const seen: string[] = []
     for (let i = 0; i < 16; i++) {
       const h = (await heading(page).textContent()) ?? ''
-      if (/fully charged|your charge profile|this is your day/i.test(h)) break
+      if (/fully charged|putting your box together|this is your day/i.test(h)) break
       if (!seen.includes(h)) {
         seen.push(h)
         await audit(page, `${h} (comfort)`)
@@ -344,7 +344,7 @@ test.describe('consult accessibility (U7)', () => {
     const kinds: string[] = []
     for (let i = 0; i < 70; i++) {
       const h = (await heading(page).textContent()) ?? ''
-      if (/fully charged|your charge profile|this is your day/i.test(h)) break
+      if (/fully charged|putting your box together|this is your day/i.test(h)) break
       const scene = (await sceneId(page)) ?? ''
       // Into Pinpoint the way everyone is now: Amp's hunch after the core scenes (plan Phase 6).
       if (scene === 'invite') {
@@ -404,7 +404,7 @@ test.describe('consult accessibility (U7)', () => {
     let held = false
     for (let i = 0; i < 70; i++) {
       const h = (await heading(page).textContent()) ?? ''
-      if (/fully charged|your charge profile|this is your day/i.test(h)) break
+      if (/fully charged|putting your box together|this is your day/i.test(h)) break
       const scene = (await sceneId(page)) ?? ''
       // In by Amp's hunch after the core scenes, or the review's offer if it had none.
       if (scene === 'invite' || (await page.getByRole('button', { name: 'Pinpoint it' }).count())) {

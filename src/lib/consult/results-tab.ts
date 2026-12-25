@@ -13,6 +13,9 @@
 
 export const RESULTS_SESSION_KEY = 'chrgd-consult-results'
 
+/** This tab is showing the Quick quiz's results: its box is in the quiz store. */
+const QUIZ_RESULTS_KEY = 'chrgd-quiz-results'
+
 function tab(): Storage | null {
   try {
     return typeof window === 'undefined' ? null : window.sessionStorage
@@ -32,6 +35,7 @@ export function markResultsOpen(consultId: string): void {
 export function clearResultsOpen(): void {
   try {
     tab()?.removeItem(RESULTS_SESSION_KEY)
+    tab()?.removeItem(QUIZ_RESULTS_KEY)
   } catch {
     // Nothing to do.
   }
@@ -46,9 +50,30 @@ export function resultsOpenFor(): string | null {
   }
 }
 
+export function markQuizResultsOpen(): void {
+  try {
+    tab()?.setItem(QUIZ_RESULTS_KEY, '1')
+  } catch {
+    // As above.
+  }
+}
+
+export function quizResultsOpen(): boolean {
+  try {
+    return tab()?.getItem(QUIZ_RESULTS_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
 /**
  * "Change my answers" on the results page, for a customer: the home page
  * reopens the consult on its review. A plain hash so a click fires
  * `hashchange` on the page that is already open.
  */
 export const CHANGE_ANSWERS_HASH = '#change-answers'
+
+/** Where "Change my answers" goes for a consult: here where the home page offers one, the founders' /quizv2 where it doesn't. */
+export function changeConsultAnswersHref(heroOffer: string): string {
+  return heroOffer === 'quiz-only' ? '/quizv2?review=1' : CHANGE_ANSWERS_HASH
+}

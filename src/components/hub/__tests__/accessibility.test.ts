@@ -102,8 +102,9 @@ describe('anything that moves', () => {
       return /\bconfetti\(|gsap\.(from|to|fromTo)\(/.test(source)
     })
 
-    // A guard on the guard: if the imports move, this silently checks nothing.
-    expect(animators.length).toBeGreaterThan(0)
+    // A guard on the guard: if the folders move, this silently checks nothing. (No screen in them needs to move, and today none does.)
+    expect(FILES.length).toBeGreaterThan(0)
+    expect(UI.length).toBeGreaterThan(0)
 
     for (const path of animators) {
       expect(readFileSync(path, 'utf8')).toMatch(/reduced|prefers-reduced-motion/)

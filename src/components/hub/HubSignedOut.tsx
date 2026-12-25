@@ -29,5 +29,5 @@ export function HubSignedOut() {
       </HubShell>
     )
   }
-  return <HubLogin onAuthenticate={authenticate} providers={providers} canResetPassword={canResetPassword} />
+  return <HubLogin onAuthenticate={authenticate} providers={providers} canResetPassword={canResetPassword} onSignedIn={hydrate} />
 }

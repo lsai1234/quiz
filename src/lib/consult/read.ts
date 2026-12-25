@@ -30,8 +30,7 @@ import { gpChecksFor, type GpLine } from './gp-check'
 import { habitForGoal, habitsFor, type HabitLine } from './habits'
 import type { ConsultAnswers, ConsultGoal } from './types'
 import { READ_COPY } from './read-copy'
-import { engineInput, keptFindings } from './patterns/round'
-import { verdict } from './patterns/verdict'
+import { matchesOf } from './patterns/round'
 
 export interface ReadPattern {
   id: PatternId
@@ -49,6 +48,8 @@ export interface ConsultRead {
   /** Amp's "found" line, when the AI wrote one during the round. */
   found: string | null
   words: string | null
+  /** The pattern-led consult's closest match, by name (absent on reads saved before it). */
+  closest?: string | null
   profile: ChargeProfile | null
   habits: HabitLine[]
   gp: GpLine[]
@@ -83,12 +84,14 @@ export function buildRead(input: {
   // The pattern-led consult skips the scenes the profile is drawn from: its
   // read is what Amp's questions found, as the review card has it.
   const led = a.engine === 'patterns'
+  const matches = led && a.patterns?.done ? matchesOf(a).map((m) => m.name) : []
   return {
     consultId: input.consultId,
     identity: readIdentity(patterns),
     patterns,
     found: patterns.length ? input.found ?? null : null,
-    words: patterns.length ? null : led ? roundWords(a) : profileInWords(a) || null,
+    words: patterns.length ? null : led ? (matches.length ? READ_COPY.roundFound(matches) : null) : profileInWords(a) || null,
+    closest: matches[0] ?? null,
     profile: patterns.length || led ? null : chargeProfile(a),
     habits: habitsFor(a, unmet),
     gp: gpChecksFor(a),
@@ -98,11 +101,4 @@ export function buildRead(input: {
       input.engine.ranked.map((r) => [r.id, { reason: r.reason === NEUTRAL_REASON ? null : r.reason, claim: r.reasonClaim }]),
     ),
   }
-}
-
-/** What the pattern-led consult's round found, in a line: the findings the person kept. */
-function roundWords(a: ConsultAnswers): string | null {
-  if (!a.patterns?.done) return null
-  const found = keptFindings(a, verdict(engineInput(a))).filter((f) => f.kind !== 'reassurance')
-  return found.length ? READ_COPY.roundFound(found.map((f) => f.name)) : READ_COPY.roundNothing
 }

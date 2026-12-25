@@ -45,7 +45,7 @@ beforeEach(() => {
 
 async function open(props: Partial<Parameters<typeof ShopAlaCarte>[0]> = {}) {
   render(<ShopAlaCarte lines={LINES} partnerDiscountPct={0} {...props} />)
-  await userEvent.click(screen.getByRole('button', { name: /prefer to buy these separately/i }))
+  await userEvent.click(screen.getByRole('button', { name: /buy (this one|these) separately/i }))
 }
 
 it('no longer says the stack stays saved', async () => {

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import axe from 'axe-core'
 import { initialFlow, type FlowState } from '@/lib/consult/flow'
 import { EMPTY_ANSWERS, type ConsultAnswers } from '@/lib/consult/types'
-import { answerRound, newRound, roundView, seeTurn, stopRound, toHelps } from '@/lib/consult/patterns/round'
+import { answerRound, newRound, roundView, seeTurn, stopRound } from '@/lib/consult/patterns/round'
 import { honest, plant, rng } from '@/lib/consult/patterns/simulate'
 import { resetQuizArm } from '@/lib/experiments/client'
 import { AmpConsult } from '../AmpConsult'
@@ -52,14 +52,15 @@ async function audit(container: Element) {
 const radios = () => within(screen.getByRole('radiogroup')).getAllByRole('radio')
 
 describe('the round, a question at a time', () => {
-  it('puts the question in the heading, with a bar that fills and no count', () => {
+  it('puts the question in the heading, with one sign of progress: the battery', () => {
     render(<AmpConsult initial={at()} />)
     const first = roundView(at().answers)
     if (first.kind !== 'question') throw new Error('expected a question')
     expect(heading()).toHaveTextContent(first.question.text)
-    const bar = screen.getByRole('progressbar', { name: /Amp’s read/ })
-    expect(bar).toHaveAttribute('aria-valuetext')
-    expect(screen.queryByText(/\d+ of \d+/)).toBeNull()
+    expect(screen.getByRole('group', { name: /^Charge \d+%/ })).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByText('Covered so far')).toBeNull()
+    expect(screen.queryByText('More below')).toBeNull()
     expect(screen.getByText(/Why I’m asking:/)).toBeInTheDocument()
   })
 
@@ -92,36 +93,40 @@ describe('the round, a question at a time', () => {
     expect(heading().textContent).not.toBe(before)
   })
 
-  it('offers "See my results" from the eighth answer, and shows the read', () => {
-    render(<AmpConsult initial={at({ patterns: { ...played(8).patterns!, turned: true } })} />)
+  it('offers "See my results" from the twelfth answer, and shows the closest match', () => {
+    render(<AmpConsult initial={at({ patterns: { ...played(12).patterns!, turned: true } })} />)
     fireEvent.click(screen.getByRole('button', { name: 'See my results' }))
-    expect(screen.getByRole('button', { name: 'What helps' })).toBeInTheDocument()
+    expect(screen.getByText('Most like you')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Carry on' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Keep going/ })).toBeInTheDocument()
   })
 })
 
-describe('the reveal and what helps', () => {
-  const finished = () => played(60)
-
-  it('says what stands out, this not that, and takes the person’s say', () => {
-    const a = finished()
+describe('the reveal', () => {
+  it('names the closest match, how sure, what they said, and takes "Not me"', () => {
+    const a = played(60)
     const v = roundView(a)
     if (v.kind !== 'reveal') throw new Error('expected the reveal')
     render(<AmpConsult initial={at({ patterns: a.patterns })} />)
-    const found = v.verdict.findings.find((f) => f.kind === 'cause')!
-    expect(screen.getByRole('heading', { level: 2, name: new RegExp(found.name) })).toBeInTheDocument()
-    const right = screen.getAllByRole('button', { name: 'Sounds right' })[0]
-    fireEvent.click(right)
-    expect(right).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getAllByRole('button', { name: 'Not quite' })[0])
-    expect(screen.getByText(/leave it out of your stack/)).toBeInTheDocument()
+    const [top, next] = v.matches
+    expect(heading()).toHaveTextContent(top.name)
+    expect(screen.getByText('Most like you')).toBeInTheDocument()
+    expect(screen.getByText(/^(Pretty|Fairly) sure$/)).toBeInTheDocument()
+    expect(screen.getByText(top.told[0])).toBeInTheDocument()
+    if (next) {
+      const also = screen.getByRole('button', { name: new RegExp(`Also possible: ${next.name}`) })
+      fireEvent.click(also)
+      expect(also).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByText(next.line)).toBeVisible()
+    }
+    fireEvent.click(screen.getByRole('button', { name: `Not me: ${top.name}` }))
+    expect(heading()).not.toHaveTextContent(top.name)
+    fireEvent.click(screen.getByRole('button', { name: 'Put it back' }))
+    expect(heading()).toHaveTextContent(top.name)
   })
 
-  it('goes on to what helps, then to what they already take', () => {
-    const a = finished()
-    render(<AmpConsult initial={at({ patterns: a.patterns })} />)
-    fireEvent.click(screen.getByRole('button', { name: 'What helps' }))
-    expect(heading()).toHaveTextContent('What helps')
+  it('goes straight on to what they already take', () => {
+    render(<AmpConsult initial={at({ patterns: played(60).patterns })} />)
     fireEvent.click(screen.getByRole('button', { name: 'Carry on' }))
     expect(heading()).toHaveTextContent('Taking any supplements already?')
   })
@@ -136,7 +141,7 @@ describe.each([
     ['a question with leads', () => ({ patterns: played(12).patterns })],
     ['the turn', () => ({ patterns: { ...played(8).patterns!, turned: false } })],
     ['the reveal', () => ({ patterns: stopRound(played(14)) })],
-    ['what helps', () => ({ patterns: toHelps(played(60)) })],
+    ['the reveal, finished', () => ({ patterns: played(60).patterns })],
   ] as [string, () => Partial<ConsultAnswers>][])('%s', async (_what, answers) => {
     const { container } = render(<AmpConsult initial={at({ comfort, ...answers() })} />)
     expect(await audit(container)).toEqual([])

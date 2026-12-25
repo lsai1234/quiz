@@ -1,7 +1,5 @@
 import type { CatalogueProduct, SwapGroup } from '@/lib/catalogue/types'
-import { GOAL_AFFINITY } from '@/lib/quiz-core/goal-map'
-import { activeSteps } from '@/lib/quiz-flow'
-import { pickWellbeingQuestions } from '@/lib/quiz-followups'
+import { quickSteps } from '@/lib/quick-quiz/quiz'
 import type { Goal } from '@/lib/types'
 import { goalLabelOf, type GoalSetup, type GoalTrack } from './setup'
 
@@ -21,8 +19,8 @@ export interface GoalLandingData {
   amp: GoalSetup['amp']
   /** Up to three product types eligible for the goal, as plain product names. */
   often: string[]
-  /** The quick quiz's question count on each track, the goal question skipped. */
-  questions: Record<GoalTrack, number>
+  /** How many questions the Quick quiz asks from here. */
+  questions: number
   /** The member hub line's parts: its price on its own (null while not sold on its own), and the training plan. */
   hub: { price: number | null; trainingPlan: boolean }
   /** The Amp Consult is offered (Founders Hub → Consult rollout is not off). */
@@ -70,38 +68,48 @@ const TYPE_NAMES: Partial<Record<SwapGroup, string>> = {
 const inStock = (p: CatalogueProduct) => p.variants.length === 0 || p.variants.some((v) => v.available)
 
 /**
- * "Often in this stack": up to three product types the rules make eligible
- * for the goal. The rules' own preferences for the goal come first
- * (`GOAL_AFFINITY`), then the kinds the shop stocks most of for it. Only kinds
- * with something in stock tagged with the goal, so the screen never names a
- * product the stack can't hold. With no catalogue to hand, the rules alone.
+ * What a goal is mostly met with, first to last: the kinds someone after it
+ * would expect to see named. A kind only shows with something in stock tagged
+ * with the goal, and nothing outside this list is ever shown as an example
+ * (protein bars for "Get lean" were true to the tags and still wrong).
+ */
+const EXAMPLES: Partial<Record<Goal, SwapGroup[]>> = {
+  muscle: ['protein-whey', 'protein-plant', 'creatine', 'pre-workout-stim'],
+  cutting: ['protein-whey', 'protein-clear', 'protein-plant', 'creatine', 'multivitamin', 'omega-3'],
+  bulking: ['protein-mass', 'protein-whey', 'creatine'],
+  energy: ['vitamin-b', 'pre-workout-stim', 'pre-workout-stim-free', 'energy-gel'],
+  performance: ['creatine', 'pre-workout-stim', 'energy-gel', 'electrolytes'],
+  recovery: ['protein-whey', 'aminos', 'zma', 'collagen'],
+  hydration: ['electrolytes'],
+  health: ['multivitamin', 'omega-3', 'vitamin-d'],
+  'sleep-better': ['magnesium', 'sleep-support', 'zma'],
+  'less-stress': ['magnesium', 'adaptogen', 'sleep-support'],
+  focus: ['nootropic', 'omega-3', 'vitamin-b'],
+  immune: ['vitamin-d', 'vitamin-c', 'multivitamin'],
+  'skin-hair-nails': ['collagen', 'vitamin-c'],
+  'gut-health': ['probiotic', 'greens', 'fibre'],
+  menopause: ['menopause', 'adaptogen'],
+}
+
+/**
+ * Up to three product types for the goal. Only kinds with something in stock
+ * tagged with it, so the screen never names a product the box can't hold. With
+ * no catalogue to hand, the list alone.
  */
 export function oftenInStack(goal: Goal, products: CatalogueProduct[]): string[] {
-  const eligible = products.filter((p) => p.goals.includes(goal) && inStock(p))
-  const counts = new Map<SwapGroup, number>()
-  for (const p of eligible) counts.set(p.swapGroup, (counts.get(p.swapGroup) ?? 0) + 1)
-  const preferred = Object.entries(GOAL_AFFINITY[goal] ?? {})
-    .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
-    .map(([g]) => g as SwapGroup)
-  const stocked = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g)
-  const order = products.length > 0 ? [...preferred.filter((g) => counts.has(g)), ...stocked] : preferred
+  const stocked = new Set(products.filter((p) => p.goals.includes(goal) && inStock(p)).map((p) => p.swapGroup))
   const names: string[] = []
-  for (const g of order) {
+  for (const g of EXAMPLES[goal] ?? []) {
     const name = TYPE_NAMES[g]
-    if (name && !names.includes(name)) names.push(name)
+    if (name && !names.includes(name) && (products.length === 0 || stocked.has(g))) names.push(name)
     if (names.length === 3) break
   }
   return names
 }
 
-/**
- * The quick quiz's questions on a track when started from the goal's screen:
- * the goal question skipped, the review screens left out. A goal with
- * follow-ups keeps the goals step, as just those (`Act2Quiz`), so it counts.
- */
-export function questionCount(track: GoalTrack, goal: Goal): number {
-  const followUps = pickWellbeingQuestions([goal]).length > 0
-  return activeSteps(track, { track }).filter((s) => (followUps || s.id !== 'goals') && s.id !== 'review' && s.id !== 'deepDive').length
+/** The Quick quiz's questions from here: the goal is already answered. */
+export function questionCount(goal: Goal): number {
+  return quickSteps([goal]).length - 1
 }
 
 export async function goalLandingData(setup: GoalSetup): Promise<GoalLandingData> {
@@ -146,7 +154,7 @@ export async function goalLandingData(setup: GoalSetup): Promise<GoalLandingData
     track: setup.track,
     amp: setup.amp,
     often: oftenInStack(setup.goal, products),
-    questions: { performance: questionCount('performance', setup.goal), wellbeing: questionCount('wellbeing', setup.goal) },
+    questions: questionCount(setup.goal),
     hub: { price: hubOnSale(settings) ? settings.hubPrice.monthly : null, trainingPlan: settings.services.training },
     consult: rollout.mode !== 'off',
     bundle,

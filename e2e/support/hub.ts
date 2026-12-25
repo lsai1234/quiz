@@ -46,7 +46,9 @@ export async function putPlan(page: Page, subscription: unknown) {
 
 /** Open the swap flow on the first line and get as far as the alternatives. */
 export async function openSwapAlternatives(page: Page) {
-  await page.getByRole('button', { name: 'Swap' }).first().click()
+  // A product's row opens its sheet, and swapping is in there.
+  await page.locator('[data-stack-line] button').first().click()
+  await page.locator('[data-line-swap]').click()
   await page.getByRole('button', { name: /Just exploring options/ }).click()
   const alternatives = page.getByRole('button').filter({ hasText: /\/mo/ })
   await expect(alternatives.first()).toBeVisible({ timeout: 15_000 })

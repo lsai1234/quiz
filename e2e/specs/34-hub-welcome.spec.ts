@@ -131,7 +131,7 @@ test('after an order, four short screens make a training week', async ({ page })
   await page.goto('/myhub/training')
   await expect(page.locator('[data-session-type="strength"]').first()).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('[data-running]')).toContainText('Just keep it going')
-  await expect(page.locator('main')).toContainText('Sam checks your plan')
+  await expect(page.locator('main')).toContainText('Sam is checking your plan')
 })
 
 test('"Do this later": the hub offers the rest, and "I’ll do it myself" puts it away', async ({ page }) => {

@@ -81,6 +81,7 @@ test('a shop basket every month: the plan saving, each product’s rhythm, and t
 test('“Your routine” in the hub re-times the plan in one confirm, saying what changes first', async ({ page }) => {
   await openHub(page)
   const before = await stored(page)
+  await page.getByRole('button', { name: 'Billing and card' }).click()
   await page.getByRole('button', { name: 'Change your routine' }).click()
   const sheet = page.getByRole('dialog', { name: 'Your routine' })
   await expect(sheet).toBeVisible({ timeout: 15_000 })
@@ -100,6 +101,7 @@ test('“Your routine” in the hub re-times the plan in one confirm, saying wha
 
 test('try something new: one product at a first-time price, into the next box', async ({ page }) => {
   await openHub(page)
+  await page.getByRole('button', { name: 'Add product' }).click()
   const card = page.locator('[data-try-new]')
   await expect(card).toBeVisible({ timeout: 20_000 })
   await expect(card).toContainText(/in your box on .* for £[\d.]+ \(usually £[\d.]+\)/)

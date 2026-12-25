@@ -1,7 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { SceneRail, SCENE_RAIL_HEIGHT, SCENE_RAIL_RESERVE } from '../SceneRail'
-import { Act4Reveal } from '@/components/scroll/Act4Reveal'
-import { useQuizStore } from '@/lib/store'
 
 /*
  * The page under Act4Reveal is the whole results page; only the anchors and
@@ -146,49 +144,5 @@ describe('SceneRail', () => {
     // The anchors' margin is 4.5rem past the inset; the bar must stay shorter.
     expect(4.5 - rem(SCENE_RAIL_HEIGHT)).toBeGreaterThanOrEqual(0.5)
     expect(SCENE_RAIL_RESERVE).toBe(`calc(env(safe-area-inset-top, 0px) + ${SCENE_RAIL_HEIGHT})`)
-  })
-})
-
-describe('Act4Reveal and the bar', () => {
-  /*
-   * Act4Reveal is the shell now: the bar and the page the scenes sit on. The
-   * scenes, the You scene included, are StackReviewPage's, and their anchors
-   * are checked against the real page in `you-scene.test.tsx`.
-   */
-  afterEach(() => act(() => useQuizStore.setState({ identity: null })))
-
-  it('reserves the bar at the top and the checkout bar at the bottom, on the dark panel', () => {
-    render(<Act4Reveal reducedMotion />)
-    const root = document.querySelector('[data-reveal-shell]')!
-    expect(root.getAttribute('style')).toContain('safe-area-inset-top')
-    expect(root.getAttribute('style')).toContain(SCENE_RAIL_HEIGHT)
-    // On the light shell it showed as a light strip under the dark panel; the
-    // panel carries it now (checked against the real page in you-scene.test).
-    expect(root.className).not.toMatch(/\bpb-/)
-  })
-
-  it('renders without an AI identity', () => {
-    // It used to render nothing until /api/generate-identity had answered.
-    act(() => useQuizStore.setState({ identity: null }))
-    render(<Act4Reveal reducedMotion />)
-    expect(document.querySelector('[data-reveal-shell]')).not.toBeNull()
-    expect(screen.getByText('plan')).toBeInTheDocument()
-  })
-
-  it('shows nothing from an identity that is still in the store', () => {
-    // A consult still sets one. The reveal does not read it.
-    act(() => useQuizStore.setState({
-      identity: {
-        name: 'Test Identity',
-        archetype: 'Test archetype',
-        description: 'Test description.',
-        focusAreas: ['Sleep'],
-        routineFitScore: 80,
-      },
-    }))
-    render(<Act4Reveal reducedMotion />)
-    for (const text of ['Test Identity', 'Test archetype', 'Test description.', 'Routine fit', 'Fully charged']) {
-      expect(screen.queryByText(text)).not.toBeInTheDocument()
-    }
   })
 })

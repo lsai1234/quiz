@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from 'react'
 import { Button, Input, Note } from '@/components/system'
+import { CodeSignIn } from '@/components/auth/CodeSignIn'
 import { ForgotPassword } from '@/components/auth/ForgotPassword'
 import { ProviderButtons } from '@/components/auth/ProviderButtons'
 import { CHRGDMark } from '@/components/brand/CHRGDLogo'
-import type { SignInExtra } from '@/lib/auth-client'
+import type { CodeTo, SignInExtra } from '@/lib/auth-client'
+import { SIGN_IN_COPY as C } from '@/lib/auth/copy'
 
 interface Props {
   /** Sign in or create an account. Resolves to an error message, or null on success. */
@@ -20,10 +22,15 @@ interface Props {
    * coming.
    */
   canResetPassword?: boolean
+  /** Signed in with an emailed code: the session is there to read. */
+  onSignedIn?: () => void | Promise<void>
 }
 
-export function HubLogin({ onAuthenticate, loading, providers = [], canResetPassword = false }: Props) {
-  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login')
+export function HubLogin({ onAuthenticate, loading, providers = [], canResetPassword = false, onSignedIn = () => window.location.reload() }: Props) {
+  /** `open`: from an order, one button. `code`: a code to an address they type. */
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot' | 'open' | 'code'>('login')
+  /** The order they came from, and its address as it may be shown. */
+  const [from, setFrom] = useState<{ to: CodeTo; shown: string } | null>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
@@ -58,7 +65,30 @@ export function HubLogin({ onAuthenticate, loading, providers = [], canResetPass
     setKey(params.get('key') ?? undefined)
     if (prefill && /\S+@\S+\.\S+/.test(prefill) && prefill.length < 200) {
       setEmail(prefill)
-      if (params.get('new') === '1') setMode('signup')
+      if (params.get('new') === '1') {
+        // They've bought and have no account: a code to that inbox is the whole of it.
+        if (canResetPassword) {
+          setFrom({ to: { email: prefill }, shown: prefill })
+          setMode('open')
+        } else setMode('signup')
+      }
+    }
+    // From an order's own page, which never carries the whole address: the order's id stands for it.
+    const order = params.get('order')
+    const session = params.get('session_id')
+    if (order || session) {
+      if (!canResetPassword) setMode('signup')
+      else {
+        const to: CodeTo = session ? { session_id: session } : { order: order! }
+        void fetch(`/api/auth/code?${new URLSearchParams({ ...to })}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d: { to: string | null } | null) => {
+            if (!d?.to) return
+            setFrom({ to, shown: d.to })
+            setMode('open')
+          })
+          .catch(() => {})
+      }
     }
     if (!failed && !forgot) return
     if (failed) setFailedProviderId(failed)
@@ -67,6 +97,7 @@ export function HubLogin({ onAuthenticate, loading, providers = [], canResetPass
     url.searchParams.delete('auth_error')
     url.searchParams.delete('forgot')
     window.history.replaceState({}, '', `${url.pathname}${url.search}`)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the address they arrived on, read once
   }, [])
 
   // Named only when it's a provider we actually offer, so the query parameter
@@ -79,7 +110,7 @@ export function HubLogin({ onAuthenticate, loading, providers = [], canResetPass
   const valid = /\S+@\S+\.\S+/.test(email) && password.length >= (mode === 'signup' ? 8 : 1) && (mode !== 'signup' || name.trim().length > 0)
 
   const submit = async () => {
-    if (!valid || submitting || mode === 'forgot') return
+    if (!valid || submitting || (mode !== 'login' && mode !== 'signup')) return
     setSubmitting(true)
     setError(null)
     const err = await onAuthenticate(mode, email.trim(), password, { ...(mode === 'signup' ? { name: name.trim() } : {}), ...(key ? { key } : {}) })
@@ -102,7 +133,9 @@ export function HubLogin({ onAuthenticate, loading, providers = [], canResetPass
       <p className="text-sm text-[var(--ink-2)] leading-relaxed mb-7">
         {mode === 'forgot'
           ? 'Happens to everyone. We’ll email you a link and you’ll be back in a minute.'
-          : mode === 'login'
+          : mode === 'open' && from
+            ? C.openLine(from.shown)
+            : mode !== 'signup'
             ? 'Sign in with the email you ordered with: your guide, member prices, training plan and, on a monthly plan, your deliveries.'
             : 'Use the email you ordered with, so we can find your orders.'}
       </p>
@@ -117,7 +150,30 @@ export function HubLogin({ onAuthenticate, loading, providers = [], canResetPass
         />
       )}
 
-      {mode !== 'forgot' && (
+      {mode === 'open' && from && (
+        <div style={{ display: 'grid', gap: 'var(--space-3)' }}>
+          <CodeSignIn to={from.to} shown={from.shown} cta={C.openCta} onDone={onSignedIn} />
+          <div>
+            <Button variant="ghost" size="sm" className="underline" onClick={() => setMode('login')}>
+              {C.passwordInstead}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {mode === 'code' && (
+        <div style={{ display: 'grid', gap: 'var(--space-3)' }}>
+          <Input label="Email address" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <CodeSignIn key={email} to={{ email: email.trim() }} shown={email.trim()} before={() => /\S+@\S+\.\S+/.test(email)} onDone={onSignedIn} />
+          <div>
+            <Button variant="ghost" size="sm" className="underline" onClick={() => setMode('login')}>
+              {C.passwordInstead}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {(mode === 'login' || mode === 'signup') && (
         <>
           {ssoError && (
             <Note icon="alert-triangle" tone="critical" live="assertive" className="w-full mb-4 text-left">
@@ -182,6 +238,11 @@ export function HubLogin({ onAuthenticate, loading, providers = [], canResetPass
               className="mt-3 underline"
             >
               Forgotten your password?
+            </Button>
+          )}
+          {mode === 'login' && canResetPassword && (
+            <Button variant="secondary" fullWidth onClick={() => { setMode('code'); setError(null) }} className="mt-3">
+              {C.codeInstead}
             </Button>
           )}
 

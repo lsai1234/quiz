@@ -19,6 +19,7 @@
  * monthly box has more in it). `whyPricesDiffer` says which, from the plan's
  * own figures (`planComparison`), never from a sentence written in advance.
  */
+import { packLengthLabel } from '@/lib/product-facts'
 import { formatGBP, type PlanComparison } from '@/lib/stack-blueprint/pricing'
 
 export const PLAN_COPY = {
@@ -38,14 +39,8 @@ export const PLAN_COPY = {
   summaryOnce: (oneOff: number) => `or ${formatGBP(oneOff)} for one pack of each`,
 } as const
 
-/** "about a month", "about six weeks", "about three months". */
-export function aboutMonths(n: number): string {
-  if (n < 1.25) return 'about a month'
-  if (n < 1.75) return 'about six weeks'
-  const whole = Math.round(n)
-  const word = ['', '', 'two', 'three', 'four', 'five', 'six'][whole] ?? String(whole)
-  return `about ${word} months`
-}
+/** "about 2 weeks", "about a month", "about three months": the same words as on every product. */
+export const aboutMonths = packLengthLabel
 
 /**
  * Why "a month" and "once" are different numbers, for this stack: what one

@@ -153,10 +153,8 @@ describe('buildSharePayload', () => {
     }
   })
 
-  it('leads with the engine’s stack name, the one the results page shows', () => {
-    // One stack, one name: the You scene, the Stack scene and the card agree.
-    const blueprint = buildStackBlueprint(PERSONAS.wellbeing, MOCK_CATALOGUE)
-    expect(build(PERSONAS.wellbeing).stackName).toBe(blueprint.stackName)
+  it('is “My box”, never a name of theirs', () => {
+    expect(build(PERSONAS.wellbeing).stackName).toBe('My box')
   })
 
   it('ignores an AI identity passed the old way', () => {
@@ -168,7 +166,7 @@ describe('buildSharePayload', () => {
       showFirstName: true,
       code: 'sarah20',
     })
-    expect(payload.stackName).toBe(blueprint.stackName)
+    expect(payload.stackName).toBe('My box')
     expect(payload.archetype).toBe('')
     expect(payload.focusAreas).toEqual([])
     expect(payload.fitScore).toBeNull()

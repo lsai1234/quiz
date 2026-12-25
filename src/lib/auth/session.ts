@@ -9,7 +9,7 @@
  */
 import { cookies } from 'next/headers'
 import { createSession, deleteSession, getUserForSession } from '@/lib/db/sessions'
-import { toPublicUser, type PublicUser, type UserRecord } from '@/lib/db/users'
+import type { UserRecord } from '@/lib/db/users'
 
 export const HUB_COOKIE = 'hub_session'
 
@@ -30,12 +30,6 @@ export async function startHubSession(userId: string): Promise<void> {
 export async function getHubUser(): Promise<UserRecord | null> {
   const jar = await cookies()
   return getUserForSession(jar.get(HUB_COOKIE)?.value)
-}
-
-/** Same, in browser-safe shape. */
-export async function getHubPublicUser(): Promise<PublicUser | null> {
-  const user = await getHubUser()
-  return user ? toPublicUser(user) : null
 }
 
 /** Revoke the DB session and clear the cookie. */

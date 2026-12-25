@@ -60,15 +60,6 @@ export async function saveHubStart(userId: string, raw: unknown, now = new Date(
   return start
 }
 
-/** They have answered the quiz somewhere we can read it: an order, a plan, or the hub's own setup. */
-export async function hasAnswers(user: Pick<UserRecord, 'id' | 'email'>): Promise<boolean> {
-  if (await getHubStart(user.id)) return true
-  const { getSubscription } = await import('@/lib/db/hub-data')
-  if ((await getSubscription(user.id))?.guideSeed) return true
-  const { latestPaidOrderFor } = await import('@/lib/orders/repo')
-  return Boolean((await latestPaidOrderFor(await (await import('@/lib/hub/email-proof')).ordersWho(user)))?.guideSeed)
-}
-
 /* ── Joining ──────────────────────────────────────────────────────────── */
 
 export interface JoinState {
@@ -99,8 +90,8 @@ export async function joinState(user: Pick<UserRecord, 'id' | 'email'> | null, n
 
 /**
  * Start a membership: a Stripe checkout, or under mock payments the
- * membership itself. Where they land after paying: the quiz in hub mode when
- * we don't have their answers yet, else the hub.
+ * membership itself. They land in the hub, which opens on its own four-screen
+ * setup: no supplement quiz first.
  */
 export async function startHubPlan(
   user: Who,
@@ -110,7 +101,7 @@ export async function startHubPlan(
 ): Promise<{ checkoutUrl: string; mock: boolean }> {
   const state = await joinState(user, now)
   if (state.refusal) throw new HubPlanRefused(state.refusal)
-  const next = (await hasAnswers(user)) ? '/myhub?joined=1' : '/quiz?then=hub'
+  const next = '/myhub?joined=1'
   const had = await getHubPlan(user.id)
   const plan: HubPlan = {
     ...newHubPlan({ userId: user.id, email: user.email, monthly: state.monthly }, now),

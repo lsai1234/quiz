@@ -21,7 +21,8 @@
 export const GUIDE_COPY = {
   eyebrow: 'Your stack guide',
   title: (first: string | null) => (first ? `${first}’s day, charged` : 'Your day, charged'),
-  madeFor: (stackName: string) => `Made for your ${stackName}`,
+  // "Alex's box" and "The Builder" already say whose or which; "My box" is theirs to say, so ours is "your box".
+  madeFor: (stackName: string) => (/^my box$/i.test(stackName.trim()) ? 'Made for your box' : `Made for ${stackName}`),
   intro: 'Everything in your box, placed on your day: when to take each one, how much, and what the approved science says about it.',
 
   routineHeading: 'Your day',

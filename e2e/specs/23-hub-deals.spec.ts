@@ -32,17 +32,17 @@ test('the reveal shows the hub; the hub keeps the member prices', async ({ page 
   await completeQuiz(page)
   const box = page.locator('[data-box]')
   await box.getByRole('radio', { name: /Just this once/ }).click()
+  await box.locator('[data-hub-card-more]').click()
   const preview = box.locator('[data-hub-preview]')
   await expect(preview).toBeVisible({ timeout: 20_000 })
   await expect(preview.locator('[data-hub-preview-training] li').first()).toBeVisible()
   await expect(preview.locator('[data-hub-preview-deals] li').first()).toBeVisible()
-  await expect(box.locator('[data-box-services] [data-service="deals"]')).toBeVisible()
   await preview.scrollIntoViewIfNeeded()
   await shot(preview, '8-reveal-hub')
 
   // Monthly: the plan ships its products at the monthly price, so no member prices for them.
   const monthly = box.getByRole('radio', { name: /Keep me stocked/ })
-  if (await monthly.isEnabled()) {
+  if (await monthly.count()) {
     await monthly.click()
     await expect(preview.locator('[data-hub-preview-deals]')).toBeHidden()
     await box.getByRole('radio', { name: /Just this once/ }).click()
@@ -53,11 +53,8 @@ test('the reveal shows the hub; the hub keeps the member prices', async ({ page 
   await expect(page.locator('[data-guide-link]')).toBeVisible({ timeout: 30_000 })
 
   await page.goto('/myhub/stack')
-  const deals = page.locator('[data-deals]')
-  await expect(deals).toBeVisible({ timeout: 20_000 })
-  // Just bought: each opens when it's due to run out.
-  await expect(deals.locator('[data-deal-state="upcoming"]').first()).toBeVisible()
-  await expect(deals.getByText(/^Opens in \d+ days/).first()).toBeVisible()
-  await deals.scrollIntoViewIfNeeded()
-  await shot(deals, '9-hub-deals')
+  // Just bought: the products say how long they last, and member prices wait until something's close to running out.
+  await expect(page.locator('[data-stack-rows]')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/\d+ days left/).first()).toBeVisible()
+  await expect(page.locator('[data-deal-state="upcoming"]')).toHaveCount(0)
 })

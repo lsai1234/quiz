@@ -95,8 +95,8 @@ test.describe('swapping a product', () => {
     const quoted = monthlyTransition(await page.locator('body').innerText())!
     await page.getByRole('button', { name: /^Confirm change$/ }).click()
 
-    await page.goto('/myhub/stack')
-    await expect(page.locator('[data-plan]')).toBeVisible({ timeout: 20_000 })
+    await page.goto('/myhub/stack?billing=1')
+    await expect(page.locator('[data-billing-settings]')).toBeVisible({ timeout: 20_000 })
     const body = await page.locator('body').innerText()
     // The breakdown row shows only when something rides with the plan (postage
     // under £20 a month, extras, a credit); otherwise the headline is the plan.

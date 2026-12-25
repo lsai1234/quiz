@@ -7,7 +7,7 @@ import { stopReason } from '@/lib/consult/circuit'
 import { DURATION } from '@/lib/consult/motion'
 import { forgetFinished } from '@/lib/consult/session'
 import { handoffToRestore, restoreResultsPage } from '@/lib/consult/results'
-import { CHANGE_ANSWERS_HASH } from '@/lib/consult/results-tab'
+import { CHANGE_ANSWERS_HASH, changeConsultAnswersHref } from '@/lib/consult/results-tab'
 import { resetQuizArm, setQuizArm } from '@/lib/experiments/client'
 import { useQuizStore } from '@/lib/store'
 import { Act1Hero } from '@/components/scroll/Act1Hero'
@@ -74,9 +74,8 @@ describe('H9 exclusions carry into extras', () => {
 })
 
 describe('H10 change my answers', () => {
-  it('links from the results page back to the review', () => {
+  it('says nothing in the note’s place when there is nothing to say', () => {
     render(<ConsultNote exclusions={{ consultId: 'c_x00001', excluded: [], pharmacistNote: false }} />)
-    expect(screen.getByRole('link', { name: 'Change my answers' })).toHaveAttribute('href', '/quizv2?review=1')
     expect(screen.queryByRole('note')).toBeNull()
   })
 
@@ -148,9 +147,8 @@ describe('Phase 1: the note and the link, for customers', () => {
   })
 
   it('sends a customer back into the consult on this page, never to the founder-gated /quizv2', () => {
-    setQuizArm({ arm: 'v1', heroOffer: 'both', resolved: true })
-    render(<ConsultNote exclusions={{ consultId: 'c_x00001', excluded: [], pharmacistNote: false }} />)
-    expect(screen.getByRole('link', { name: 'Change my answers' })).toHaveAttribute('href', CHANGE_ANSWERS_HASH)
+    expect(changeConsultAnswersHref('both')).toBe(CHANGE_ANSWERS_HASH)
+    expect(changeConsultAnswersHref('quiz-only')).toBe('/quizv2?review=1')
   })
 })
 
@@ -206,43 +204,41 @@ describe('Phase 1: a hard reload on the results page', () => {
 
 describe('H11 the hero honours the rollout', () => {
   const hero = (offer: 'quiz-only' | 'both' | 'consult-only') =>
-    render(<Act1Hero onStart={jest.fn()} onEnterConsult={jest.fn()} offer={offer} reducedMotion />)
+    render(<Act1Hero onStart={jest.fn()} onEnterConsult={jest.fn()} offer={offer}/>)
 
-  it('offers the quiz only by default, as the home page did before the consult', () => {
-    render(<Act1Hero onStart={jest.fn()} onEnterConsult={jest.fn()} reducedMotion />)
-    expect(screen.getByText('I know my goals')).toBeInTheDocument()
-    expect(screen.queryByTestId('enter-consult')).toBeNull()
-    expect(screen.getByText('How do you want to build your stack?')).toBeInTheDocument()
-    expect(screen.getByText('Quick quiz · about 1 minute')).toBeInTheDocument()
-  })
-
-  it('offers both when the rollout says so', () => {
-    hero('both')
-    expect(screen.getByText('I know my goals')).toBeInTheDocument()
-    expect(screen.getByTestId('enter-consult')).toHaveTextContent('Amp Consult · 1 to 6 minutes')
-  })
-
-  it('hides the consult when switched off', () => {
-    hero('quiz-only')
+  it('opens on the first question, and offers the quiz only by default', () => {
+    render(<Act1Hero onStart={jest.fn()} onEnterConsult={jest.fn()} />)
+    expect(screen.getByRole('heading', { name: 'What do you want?' })).toBeInTheDocument()
     expect(screen.queryByTestId('enter-consult')).toBeNull()
     expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(15)
   })
 
-  it('starts the quiz with every goal picked, in the order they were picked', () => {
+  it('offers the consult under it when the rollout says so', () => {
+    hero('both')
+    expect(screen.getByRole('heading', { name: 'What do you want?' })).toBeInTheDocument()
+    expect(screen.getByTestId('enter-consult')).toHaveTextContent('Go deeper with Amp')
+  })
+
+  it('takes three goals, numbered in the order they were picked, and starts the quiz with them', () => {
     const onStart = jest.fn()
-    render(<Act1Hero onStart={onStart} reducedMotion />)
-    expect(screen.getByRole('button', { name: 'Pick at least one goal' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Sleep better' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Build muscle' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Focus' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Focus' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Continue with 2 goals' }))
-    expect(onStart).toHaveBeenCalledWith(['sleep-better', 'muscle'])
+    render(<Act1Hero onStart={onStart} />)
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+    for (const goal of ['Sleep better', 'Focus', 'Build muscle', 'Focus']) fireEvent.click(screen.getByRole('button', { name: new RegExp(goal) }))
+    expect(screen.getByRole('button', { name: 'Number 2 Build muscle' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'More energy' }))
+    expect(screen.getByRole('button', { name: 'Recover faster' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(onStart).toHaveBeenCalledWith(['sleep-better', 'muscle', 'energy'])
+  })
+
+  it('leaves off a goal too few products are for', () => {
+    render(<Act1Hero onStart={jest.fn()} hidden={['menopause']} />)
+    expect(screen.queryByRole('button', { name: 'Menopause support' })).toBeNull()
   })
 
   it('shows the consult alone on its side of a split', () => {
     hero('consult-only')
     expect(screen.getByTestId('enter-consult')).toBeInTheDocument()
-    expect(screen.queryByText('I know my goals')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'What do you want?' })).toBeNull()
   })
 })

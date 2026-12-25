@@ -21,6 +21,7 @@ const TEMPLATE_LABEL: Record<string, string> = {
   'exit-scheduled': 'Exit scheduled',
   'exit-return-requested': 'Return requested',
   'password-reset': 'Password reset link',
+  'sign-in-code': 'Sign-in code',
   'password-changed': 'Password changed',
 }
 

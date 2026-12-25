@@ -90,6 +90,7 @@ const STREAM_FOR_TEMPLATE: Record<TemplateId, MailStream> = {
   'trainer-question': 'orders',
   'training-day': 'orders',
   'training-recap': 'orders',
+  'box-by-email': 'orders',
   'hub-plan-welcome': 'subscriptions',
   'hub-plan-moved': 'subscriptions',
   'hub-plan-cancelled': 'subscriptions',
@@ -105,6 +106,7 @@ const STREAM_FOR_TEMPLATE: Record<TemplateId, MailStream> = {
   'payment-failed': 'billing',
   'exit-charge-failed': 'billing',
   'password-reset': 'account',
+  'sign-in-code': 'account',
   'password-changed': 'account',
 }
 

@@ -27,6 +27,7 @@ const LABELS: Record<TemplateId, string> = {
   'trainer-question': 'To the trainer: a question is waiting',
   'training-day': 'Training day (opt-in)',
   'training-recap': 'First-week recap (opt-in)',
+  'box-by-email': 'Email me this box',
   'hub-plan-welcome': 'Hub membership started',
   'hub-plan-moved': 'Hub membership: payment moved',
   'hub-plan-cancelled': 'Hub membership cancelled',
@@ -41,6 +42,7 @@ const LABELS: Record<TemplateId, string> = {
   'exit-scheduled': 'Leaving on the next free date',
   'exit-return-requested': 'Cancelled in 14 days: send it back',
   'password-reset': 'Password reset',
+  'sign-in-code': 'Sign-in code',
   'password-changed': 'Password changed',
 }
 
@@ -116,6 +118,9 @@ export async function sampleEmails(now = new Date()): Promise<SampleEmail[]> {
   }
   const plan = { monthly: 10, nextChargeAt: new Date(now.getTime() + 30 * 86_400_000).toISOString(), freeUntil: null, endsAt: new Date(now.getTime() + 20 * 86_400_000).toISOString() }
   add('hub-plan-welcome', hubPlan.welcomeEmail(plan, 'Alex', { hub: `${base}/myhub`, base }, now))
+  const { boxEmail } = await import('@/lib/stack-emails/send-box')
+  const { getPublicCatalogue } = await import('@/lib/catalogue/resolve')
+  add('box-by-email', boxEmail((await getPublicCatalogue()).products.slice(0, 3), base))
   add('hub-plan-moved', hubPlan.movedEmail(plan, new Date(now.getTime() + 100 * 86_400_000).toISOString(), { hub: `${base}/myhub`, base }))
   add('hub-plan-cancelled', hubPlan.cancelledEmail(plan, false, { hub: `${base}/myhub`, base }))
   const soon = new Date(now.getTime() + 30 * 86_400_000).toISOString()
@@ -125,6 +130,7 @@ export async function sampleEmails(now = new Date()): Promise<SampleEmail[]> {
   add('price-change-notice', templates.priceChangeNotice({ productTitle: title, monthlyBefore: 34.5, monthlyAfter: 36, effectiveFrom: soon, noticeDays: 30, hubUrl: `${base}/myhub` }))
   add('terms-updated', templates.termsUpdated({ summary: 'We’ve made the cancellation section clearer. Nothing about your plan or price changes.', effectiveFrom: soon, termsUrl: `${base}/legal/terms` }))
   add('password-reset', templates.passwordReset({ resetUrl: `${base}/myhub/reset-password?token=sample`, firstName: 'Alex', expiresIn: '1 hour' }))
+  add('sign-in-code', templates.signInCode({ code: '123456' }))
   add('password-changed', templates.passwordChanged({ signInUrl: `${base}/myhub`, firstName: 'Alex' }))
 
   const order_ = Object.keys(LABELS) as TemplateId[]

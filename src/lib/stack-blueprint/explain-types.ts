@@ -63,6 +63,9 @@ export type ExclusionReason =
   | 'stimulant'
   | 'vegan'
   | 'gluten-free'
+  | 'dairy-free'
+  | 'vegetarian'
+  | 'not-training'
   | 'already-taking'
   | 'collagen-veggie'
 

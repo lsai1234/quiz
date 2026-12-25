@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { completeQuiz } from '../support/quiz'
+import { checkoutFromStack, choosePlan, completeQuiz } from '../support/quiz'
 import { inspect, report } from '../support/inspect'
 import { founderSessionViaApi } from '../support/accounts'
 
@@ -12,8 +12,10 @@ import { founderSessionViaApi } from '../support/accounts'
  */
 
 test.describe('sharing a stack', () => {
-  test('a finished stack offers a share card, and the sheet opens', async ({ page }) => {
+  test('the page after the order offers a share card, and the sheet opens', async ({ page }) => {
     await completeQuiz(page)
+    await choosePlan(page, 'oneoff')
+    await checkoutFromStack(page)
     const share = page.getByRole('button', { name: /Share your stack/ })
     await share.scrollIntoViewIfNeeded()
     await share.click()
@@ -31,6 +33,8 @@ test.describe('sharing a stack', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL! })
 
     await completeQuiz(page)
+    await choosePlan(page, 'oneoff')
+    await checkoutFromStack(page)
     const share = page.getByRole('button', { name: /Share your stack/ })
     await share.scrollIntoViewIfNeeded()
     await share.click()

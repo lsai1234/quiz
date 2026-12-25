@@ -5,8 +5,8 @@ import { formatGBP } from '@/lib/stack-blueprint/pricing'
 import type { RedeemChannel } from '@/lib/partners/redeem'
 import type { FounderCodeKind } from '@/lib/founder-codes/types'
 
-const GREEN = '#34d399'
-const ACCENT = '#00D4FF'
+const GREEN = 'var(--tone-positive)'
+const ACCENT = 'var(--color-accent)'
 
 /** Set by `middleware.ts` when someone arrives on a partner's `?ref=` link. */
 const REFERRAL_COOKIE = 'partner_ref'

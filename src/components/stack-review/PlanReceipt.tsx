@@ -15,6 +15,7 @@ import { Icon } from '@/components/ui/Icon'
 import type { CodeKind } from '@/components/checkout/PartnerCodeBox'
 import { ProductTile } from './ProductTile'
 import { ShopAlaCarte } from './ShopAlaCarte'
+import { aboutMonths } from '@/lib/offer/plan-copy'
 import { customerDeliveryCharge } from '@/lib/pricing/delivery'
 import { costDeliveryFor } from '@/lib/recharge/plan-terms'
 import { FREE_GIFT_TERMS_PATH, OFFER_COPY } from '@/lib/offer/copy'
@@ -95,13 +96,7 @@ interface Props {
 }
 
 /** Months, said the way a person would say them. */
-function months(n: number): string {
-  if (n < 1.25) return 'about a month'
-  if (n < 1.75) return 'about six weeks'
-  const whole = Math.round(n)
-  const word = ['', '', 'two', 'three', 'four', 'five', 'six'][whole] ?? String(whole)
-  return `about ${word} months`
-}
+const months = aboutMonths
 
 /**
  * What the two columns actually mean, on a unit you can compare.

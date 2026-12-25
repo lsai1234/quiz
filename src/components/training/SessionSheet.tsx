@@ -3,7 +3,7 @@
 import { CooldownBlock, RampNote } from './ProgrammeBits'
 import { useEffect, useRef, useState } from 'react'
 import { Badge, Button, Input, Modal, ModalBody, ModalFooter, ModalHeader, Note, OptionRow, Select, buttonSurface } from '@/components/system'
-import { INTENSITY_COPY, MUSCLE_COPY, TRAINING_COPY as C, WEEKDAY_LONG, areasPhrase } from '@/lib/training/copy'
+import { INTENSITY_COPY, MUSCLE_COPY, TRAINING_COPY as C, WARMUP_DOSE, WEEKDAY_LONG, areasPhrase } from '@/lib/training/copy'
 import { activityConflicts, alternativesFor } from '@/lib/training/generate'
 import { ACTIVITIES, exerciseById, exerciseOf } from '@/lib/training/library'
 import type { TrainingAction } from '@/lib/training/state'
@@ -219,7 +219,7 @@ function StrengthBody({
           <p style={{ ...meta, marginTop: 'var(--space-1)', marginBottom: 'var(--space-2)' }}>{C.warmupBody}</p>
           <div style={stack('var(--space-2)')}>
             {session.warmup.map((id) => (
-              <OptionRow key={id} label={exerciseById(id)?.name ?? id} navigates onClick={() => onOpen(id, false)} />
+              <OptionRow key={id} label={[exerciseById(id)?.name ?? id, WARMUP_DOSE[id]].filter(Boolean).join(', ')} navigates onClick={() => onOpen(id, false)} />
             ))}
           </div>
         </section>

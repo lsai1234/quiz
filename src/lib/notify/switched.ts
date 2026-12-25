@@ -21,7 +21,7 @@ import type { TemplateId } from './types'
  *                  swapped or taken off a plan: the terms say we email these
  *   Their money    a declined card, a settlement not taken, a payment date
  *                  that moved
- *   Asked for      the code to join an order, "your password changed" (a
+ *   Asked for      "Email me this box", the code to join an order, "your password changed" (a
  *                  reset doesn't come through here at all, so it always works)
  *   Answers        the trainer has replied to something they asked or told
  *   To the team    a member's message waiting for the trainer

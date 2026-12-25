@@ -10,6 +10,26 @@ The acquisition funnel: `ScrollExperience` → `Act1Hero` → **`Act2Quiz`** →
 `Act3Analysis` → `Act4Reveal` (`StackReviewPage`) → `Act5Bundle`. Quiz state lives
 in `src/lib/store.tsx`.
 
+## The Quick quiz (what customers take now)
+
+`src/components/quiz/quick/` with its questions and words in
+`src/lib/quick-quiz/`: seven short screens in the member hub's look, ending on
+the results page. It feeds the same `QuizAnswers` and the same recommendation
+engine as the longer versions below, so scoring isn't repeated anywhere.
+
+- **One quiz at a time.** The shop and home page offer the Quick quiz alone.
+  Amp Consult is "Go deeper" on the start page, when the founders' hub offers it.
+- **Pregnancy stops it.** Anyone pregnant or breastfeeding is shown a page with
+  no products, and nothing goes in a basket.
+- A goal with fewer than three products in stock isn't offered.
+- `/quiz?quizArm=v1` and `v2` still open the longer versions for comparison.
+
+## Amp Consult's ending
+
+It always names a closest match, with how sure it is, and up to two "Also
+possible". 12 to 18 questions (`LIMITS` in `src/lib/consult/patterns/engine.ts`).
+`src/lib/consult/patterns/__tests__/engine.test.ts` holds the accuracy floors.
+
 ## Flow model (the questionnaire backbone)
 
 `Act2Quiz` is driven by a single ordered, id-based step sequence in

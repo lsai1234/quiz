@@ -101,11 +101,6 @@ export const COACHING_COPY = {
   changedBy: (name: string) => `Updated by ${name}`,
   changedWhy: (reason: string) => `Why: ${reason}`,
   changedAsk: 'Why?',
-  metTitle: (name: string) => `Meet ${name}`,
-  metLine: (name: string) => `${name} checks your plan and makes any change you ask for. A real person, not a bot.`,
-  metFirst: (day: string, time: string) => `Your first session is on ${day} at ${time}.`,
-  metFirstNoTime: (day: string) => `Your first session is on ${day}.`,
-  metCta: 'Got it',
 
   /* ── Easing back in ── */
   gapTitle: 'Pick up where you left off',

@@ -174,6 +174,18 @@ async function dropPassword(userId: string): Promise<void> {
   await db.run('UPDATE users SET password_hash = NULL WHERE id = ?', [userId])
 }
 
+/**
+ * Someone has just shown they hold the inbox: the account is theirs. Whoever
+ * made it without proving that loses their password and sessions, so an
+ * account set up on somebody else's address never stays open to its maker.
+ */
+export async function claimByInbox(user: UserRecord): Promise<void> {
+  if (await emailProven(user)) return
+  await dropPassword(user.id)
+  await deleteSessionsForUser(user.id)
+  await markEmailProven(user)
+}
+
 /** Update the stored avatar if the provider supplied a newer one. */
 export async function updatePicture(userId: string, picture: string | null): Promise<void> {
   if (!picture) return
@@ -209,13 +221,7 @@ export async function upsertOAuthUser(profile: OAuthProfile): Promise<UserRecord
   if (profile.email && profile.emailVerified) {
     const existing = await getUserByEmail(profile.email)
     if (existing) {
-      // Whoever made this account never proved the address was theirs, and the
-      // person who can has just arrived: their password and sessions go.
-      if (!(await emailProven(existing))) {
-        await dropPassword(existing.id)
-        await deleteSessionsForUser(existing.id)
-        await markEmailProven(existing)
-      }
+      await claimByInbox(existing)
       await addIdentity(existing.id, profile.provider, profile.sub)
       await updatePicture(existing.id, profile.picture ?? null)
       return existing

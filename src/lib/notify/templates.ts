@@ -721,6 +721,20 @@ export function passwordReset(ctx: PasswordResetContext, brand: BrandContext = {
   }
 }
 
+/** The code that opens their hub, asked for a moment ago (`lib/auth/code`). The code is in the subject, so it can be read from the notification. */
+export function signInCode(ctx: { code: string }, brand: BrandContext = {}): RenderedEmail {
+  return {
+    subject: `${ctx.code} is your getCHRGD code`,
+    ...layout(ctx.code, {
+      preheader: 'It works for 15 minutes.',
+      intro: 'Type this code on the page you were on, and your hub opens.',
+      paragraphs: ['It works once, for the next 15 minutes.', 'If you didn’t ask for this, you can ignore it. Nobody can get in without the code.'],
+      footnote: 'We’ll never ask you to send us a code.',
+      marketing: false,
+    }, brand),
+  }
+}
+
 export interface PasswordChangedContext {
   /** Where to sign in with it. */
   signInUrl: string

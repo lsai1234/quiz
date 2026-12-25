@@ -1,12 +1,13 @@
 /** The member hub's own words: rows for the review pack. */
 import type { ReviewRow } from '@/lib/consult/review-pack'
 import { copyRows } from '@/lib/consult/copy-rows'
+import { SIGN_IN_COPY } from '@/lib/auth/copy'
 import { HUB_COPY } from './copy'
 
 const line = '15% off and free UK delivery'
 
 export function hubCopyRows(): ReviewRow[] {
-  return copyRows('Member hub wording', 'My Hub (/myhub), the order confirmation and the hub emails', HUB_COPY, {
+  return [...copyRows('Signing in wording', 'My Hub’s sign-in page, the order confirmation and the monthly checkout', SIGN_IN_COPY, { openLine: ['a•••@example.com'], codeSent: ['a•••@example.com'] }), ...copyRows('Member hub wording', 'My Hub (/myhub), the order confirmation and the hub emails', HUB_COPY, {
       trackingNumber: ['AB123456789GB'],
       hello: [9, 'Alex'],
       weekSoFar: [3, 6],
@@ -21,7 +22,10 @@ export function hubCopyRows(): ReviewRow[] {
       rowDeal: ['Creatine'],
       signedInAs: ['alex@example.com'],
       billingLine: ['£55.97'],
-    readyLine: ['alex@example.com'],
+    readyLine: ['a•••@example.com'],
+    nextExtras: [2],
+    daysLeft: [12],
+    firstBox: ['Monday 25 January'],
     emailSubject: ['Alex'],
     greeting: [8, 'Alex'],
     memberFor: [63],
@@ -49,5 +53,5 @@ export function hubCopyRows(): ReviewRow[] {
     codeEmailIntro: ['482913'],
     confirmEmailIntro: ['482913'],
     confirmBody: ['alex@example.com'],
-  })
+  })]
 }

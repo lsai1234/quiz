@@ -1,216 +1,140 @@
 import { expect, type Page } from '@playwright/test'
 
 /**
- * Driving the quiz.
+ * Driving the Quick quiz: seven short screens on one route, with no URL of
+ * their own, so a spec that needs a finished box walks the whole thing.
  *
- * The quiz is five acts on one route with no URL of its own, so there is no way
- * to deep-link into the middle of it — every spec that needs a finished stack
- * has to walk the whole thing. That is what this file is for.
- *
- * Answers are chosen by the label a visitor reads, not by position, so a
- * reordered options grid does not silently change what the suite tested. Steps
- * the map does not name fall through to "first option", which keeps the driver
- * working when a new question appears and makes the new question's own spec the
- * place that pins it down.
+ * Answers are chosen by the label a visitor reads. A goal's link
+ * (`?goal=…&start=quiz`) opens after the goals, with that goal in.
  */
 
-/** Which option to take on each question, keyed by the question as displayed. */
-const ANSWERS: Record<string, string[]> = {
-  "What's the main goal?": ['Recover faster'],   // Build muscle is already picked: the walk starts from it
-  'Anything we should factor in?': ['None of these'],
-  'How often do you train?': ['3–4× a week'],
-  "What's your main training style?": ['Weights / Lifting'],
-  'Primary goal with weights?': ['Build size'],
-  'Tell us about yourself': ['Desk job / sedentary'],
-  'How do most of your meals happen?': ['Decent but rushed'],
-  'Already using any of these?': [],           // deliberately none — "Starting fresh"
-  'How do you handle caffeine?': ['Daily coffee'],
-  'When do you usually train?': ['Evening'],
-}
-
-/** The name typed on the "A little about you" step, asserted later in the hub. */
+/** The name typed on "About you", asserted later on the box and in the hub. */
 export const QUIZ_NAME = 'Alex'
 
 export type Track = 'performance' | 'wellbeing'
 
-/**
- * Act 1 — into the quick quiz from a goal.
- *
- * `/quiz` opens on the chooser, and a goal opens its own screen; the link the
- * shop and the goal screens use (`?goal=…&start=quiz`) starts the questions at
- * once with the goal already answered. Performance then adds "Recover faster"
- * through the chip's "Add another goal", so the walk keeps the same two goals
- * it always answered.
- */
+const NEXT = '[data-quick-next]'
+
+/** Into the quiz from a goal, and wait for its first question. */
 export async function startQuiz(page: Page, track: Track = 'performance'): Promise<void> {
-  const goal = track === 'performance' ? 'muscle' : 'sleep'
-  await page.goto(`/quiz?goal=${goal}&start=quiz`)
-  const firstStep = page.getByRole('button', { name: /^Continue|^Pick at least|^Skip/ })
-  await expect(firstStep.first()).toBeVisible({ timeout: 30_000 })
-  if (track === 'performance') {
-    /* Server-rendered before React attaches its handlers: press until the
-       goals step actually opens rather than sleeping a guessed interval. */
-    const add = page.getByRole('button', { name: 'Add another goal' })
-    const recover = page.getByRole('button', { name: /Recover faster/ })
-    await expect
-      .poll(
-        async () => {
-          if (await recover.count()) return true
-          await add.click({ timeout: 5_000 }).catch(() => {})
-          return (await recover.count()) > 0
-        },
-        { timeout: 30_000, intervals: [250, 500, 1000] },
-      )
-      .toBe(true)
-  }
+  await page.goto(`/quiz?goal=${track === 'performance' ? 'muscle' : 'sleep'}&start=quiz`)
+  await expect(page.locator('[data-quick-step]')).toBeVisible({ timeout: 30_000 })
 }
 
-/** The question currently on screen, or null once the questions are done. */
-export async function currentQuestion(page: Page): Promise<string | null> {
-  const h2 = page.locator('h2').first()
-  if (!(await h2.count())) return null
-  return (await h2.innerText()).trim()
+/** Which screen is up (`week`, `avoid`, …), or null once the questions are done. */
+export async function currentStep(page: Page): Promise<string | null> {
+  const step = page.locator('[data-quick-step]')
+  return (await step.count()) ? step.getAttribute('data-quick-step') : null
 }
 
-/**
- * Answer whatever step is showing and move on.
- *
- * Returns false once the review step's "Build my stack" is up, which is the
- * caller's cue to stop.
- */
-export async function answerStep(page: Page): Promise<boolean> {
-  const build = page.getByRole('button', { name: 'Build my stack' })
-  if (await build.count()) return false
-
-  const question = (await currentQuestion(page)) ?? ''
-
-  // The "about you" step is a form: a name field plus three option grids.
-  const nameField = page.getByPlaceholder('Your first name')
-  if (await nameField.count()) {
-    await nameField.fill(QUIZ_NAME)
-    await page.getByRole('button', { name: 'Under 25', exact: true }).click()
-    await page.getByRole('button', { name: 'Female', exact: true }).click()
-    await page.getByRole('button', { name: '60–75kg', exact: true }).click()
-    await continueOn(page)
-    return true
-  }
-
-  // The safety screen asks for health-data consent before it shows a single
-  // option, so the walk has to answer that first or there is nothing to click.
-  // The default path consents — it is what most people do and it is the only
-  // one that exercises the exclusions. The decline path has its own spec.
-  await acceptHealthDataConsent(page)
-
-  const wanted = ANSWERS[question]
-  if (wanted && wanted.length) {
-    for (const label of wanted) {
-      const option = page.getByRole('button', { name: label, exact: false }).first()
-      if (await option.count()) await option.click()
-    }
-  } else if (!wanted) {
-    // Unmapped question — take the first real option so the walk continues.
-    await clickFirstOption(page)
-  }
-
-  await continueOn(page)
-  return true
-}
-
-/**
- * Press whatever moves the step on.
- *
- * Single-choice steps advance themselves; the rest carry a button whose label
- * changes with the answer ("Continue with 2 goals", "Continue, Alex"), so it is
- * matched on the stem.
- */
-async function continueOn(page: Page): Promise<void> {
-  const before = await currentQuestion(page)
-  const cont = page.getByRole('button', { name: /^Continue/ })
-  if (await cont.count()) {
-    await cont.first().click()
-  }
-  // Either way, wait for the question to actually change before returning.
+/** One answer, by its label: a tick, a choice or a button. Server-rendered, so press until it takes. */
+async function pick(page: Page, name: string): Promise<void> {
+  const step = page.locator('[data-quick-step]')
+  const option = step.getByRole('button', { name, exact: true }).or(step.getByRole('radio', { name, exact: true })).first()
+  const taken = async () => (await option.getAttribute('aria-pressed')) === 'true' || (await option.getAttribute('aria-checked')) === 'true'
   await expect
-    .poll(async () => (await currentQuestion(page)) !== before, { timeout: 10_000 })
+    .poll(
+      async () => {
+        if (await taken()) return true
+        await option.click({ timeout: 5_000 }).catch(() => {})
+        return taken()
+      },
+      { timeout: 30_000, intervals: [250, 500, 1000] },
+    )
     .toBe(true)
 }
 
-async function clickFirstOption(page: Page): Promise<void> {
-  const buttons = page.getByRole('button')
-  const count = await buttons.count()
-  for (let i = 0; i < count; i++) {
-    const label = (await buttons.nth(i).innerText().catch(() => '')).trim()
-    if (!label) continue
-    if (/^(Continue|Back|Skip|Edit|Pick |←|Switch to)/i.test(label)) continue
-    if (/OPTIONAL · 30 SECONDS/i.test(label)) continue
-    await buttons.nth(i).click()
-    return
+/** Answer the screen that's up, without moving on. */
+export async function answerScreen(page: Page): Promise<void> {
+  switch (await currentStep(page)) {
+    case 'goals':
+      return pick(page, 'Build muscle')
+    case 'follow-up':
+      return pick(page, 'Getting to sleep')
+    case 'week':
+      await pick(page, 'Gym')
+      return pick(page, '4 days a week')
+    case 'avoid':
+      await pick(page, 'Nothing')
+      return pick(page, 'A mix')
+    case 'supps':
+      return pick(page, 'Nothing yet')
+    case 'personal':
+      await pick(page, '18 to 24')
+      return page.locator('[data-quick-name]').fill(QUIZ_NAME)
+    case 'safety':
+      return pick(page, 'None of these')
   }
 }
 
-/**
- * Walk every question and submit.
- *
- * Bounded rather than `while (true)`: a quiz that stops advancing should fail
- * the spec, not hang until the global timeout.
- */
+/** Answer the screen that's up and go on. False on the last one, left answered with "See my box" ready. */
+export async function answerStep(page: Page): Promise<boolean> {
+  const step = await currentStep(page)
+  if (!step) return false
+  await answerScreen(page)
+  if (step === 'safety') return false
+  await page.locator(NEXT).click()
+  await expect.poll(() => currentStep(page), { timeout: 10_000 }).not.toBe(step)
+  return true
+}
+
+/** Every question answered, "See my box" ready to press. Bounded, so a stuck quiz fails its spec. */
 export async function answerAllQuestions(page: Page): Promise<void> {
-  for (let step = 0; step < 25; step++) {
+  await expect(page.locator('[data-quick-step]')).toBeVisible({ timeout: 30_000 })
+  for (let step = 0; step < 10; step++) {
     if (!(await answerStep(page))) return
   }
-  throw new Error('quiz never reached the review step after 25 questions')
+  throw new Error('the quiz never reached its last screen')
 }
 
-/** The You scene's heading: "Alex, here’s your stack" or "Here’s your stack". */
-export const REVEAL_HEADING = /here[’']s your stack/i
+export async function seeMyBox(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'See my box' }).click()
+}
 
-/**
- * The full journey: track → questions → build → the finished stack.
- *
- * Act 3 is a scripted ~10s analysis animation, so the wait is long on purpose
- * and keyed on the reveal's own heading rather than a timeout.
- */
+/** The results page's heading: "Alex’s box", or "Your box" without a name. */
+export const REVEAL_HEADING = /(\S+[’']s|your) box$/i
+
+/** The full journey: every question, then the finished box. */
 export async function completeQuiz(page: Page, track: Track = 'performance'): Promise<void> {
   await startQuiz(page, track)
   await answerAllQuestions(page)
-  await page.getByRole('button', { name: 'Build my stack' }).click()
-  /* The reveal opens on "Alex, here’s your stack" once a name was given, or
-     "Here’s your stack" without one, so match the part that does not move. */
+  await seeMyBox(page)
   await expect(page.getByRole('heading', { name: REVEAL_HEADING })).toBeVisible({ timeout: 45_000 })
 }
 
 /* ─── The finished stack: choosing a plan and buying it ────────────────────── */
 
-/**
- * The reveal sells the same stack two ways, on a pair of tabs above the
- * receipt: a one-off bundle, or a monthly plan at the subscribe-and-save rate.
- */
+/** One-off or monthly, on the pair above the button. */
 export async function choosePlan(page: Page, plan: 'oneoff' | 'subscription'): Promise<void> {
-  const tab = plan === 'oneoff' ? /Just this once/ : /Keep me stocked/
-  const control = page.getByRole('button', { name: tab })
+  const control = page.locator('[data-box]').getByRole('radio', { name: plan === 'oneoff' ? /Just this once/ : /Keep me stocked/ })
   await control.scrollIntoViewIfNeeded()
   await control.click()
 }
 
-/**
- * "Your box" opens on a starting box (at most £50); this switches every product
- * Amp listed on, so the stack is the full one.
- */
+/** The box opens on a starting box; this switches on everything behind "Add something else" too. */
 export async function fillBox(page: Page): Promise<void> {
-  const off = page.locator('[data-box] [data-box-row][data-on="false"] [role="switch"]')
-  while (await off.count()) {
-    const before = await off.count()
-    await off.first().click()
-    await expect(off).toHaveCount(before - 1)
+  const more = page.locator('[data-add-more]')
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
+  const off = page.locator('[data-box] [data-box-row][data-on="false"]')
+  // By product, and only what's on offer now: the list tops itself up as things are added.
+  const ids = await off.evaluateAll((rows) => rows.map((r) => r.getAttribute('data-box-row')))
+  for (const id of ids) {
+    const row = page.locator(`[data-box] [data-box-row="${id}"]`).first()
+    await row.getByRole('switch').click()
+    await expect(row).toHaveAttribute('data-on', 'true')
   }
 }
 
-/** Press whatever the receipt's buy button currently is, and wait for an answer. */
+/** Open one of the page's folded rows. */
+export async function openFold(page: Page, id: string) {
+  const fold = page.locator(`[data-fold="${id}"]`)
+  await fold.getByRole('button').first().click()
+  return fold
+}
+
+/** Press the one button that pays. */
 export async function checkoutFromStack(page: Page): Promise<void> {
-  // The receipt's own button, by attribute rather than by label: the sticky bar
-  // carries the same words, so matching on text finds two and matching on case
-  // only worked while the two happened to be capitalised differently.
-  const cta = page.locator('[data-checkout-cta]')
+  const cta = page.locator('[data-box-cta]')
   await cta.scrollIntoViewIfNeeded()
   await cta.click()
 }
@@ -241,7 +165,6 @@ export async function subscribeFromQuiz(
   await expect(submit).toBeVisible({ timeout: 30_000 })
   await page.getByLabel('First name').last().fill('Sam')
   await page.locator('input[type="email"]:visible').first().fill(who.email)
-  await page.locator('input[type="password"]:visible').first().fill(who.password)
 
   // Consent is captured on the way through the gate.
   const boxes = page.locator('input[type="checkbox"]:visible')
@@ -249,41 +172,4 @@ export async function subscribeFromQuiz(
 
   await submit.click()
   await expect(page.getByText(/You’re subscribed|You're subscribed/)).toBeVisible({ timeout: 45_000 })
-}
-
-/**
- * Agree to the health-data notice, if it is on screen.
- *
- * A no-op on every step but the safety screen, so callers can invoke it
- * unconditionally rather than tracking which step they are on.
- *
- * Waits for the options to actually appear rather than returning on the click:
- * the grid renders on a state change, and a walker that carries straight on
- * looks for "None of these" a frame before it exists.
- */
-export async function acceptHealthDataConsent(page: Page): Promise<void> {
-  const tick = healthConsentTick(page)
-  if (!(await tick.count())) return
-  if ((await tick.first().getAttribute('aria-checked')) === 'true') return
-  await tick.first().click()
-  await expect(tick.first()).toHaveAttribute('aria-checked', 'true', { timeout: 10_000 })
-}
-
-/**
- * Leave it unticked — the path where no health data is collected at all.
- *
- * There is nothing to press: unticked is the default, and that is the point of
- * the control. This exists so a spec can say which path it is on, and so it
- * fails loudly if the tick ever ships pre-ticked.
- */
-export async function declineHealthDataConsent(page: Page): Promise<void> {
-  const tick = healthConsentTick(page)
-  await expect(tick.first()).toBeVisible()
-  if ((await tick.first().getAttribute('aria-checked')) === 'true') await tick.first().click()
-  await expect(tick.first()).toHaveAttribute('aria-checked', 'false')
-}
-
-/** The Article 9 checkbox on the safety screen. */
-export function healthConsentTick(page: Page) {
-  return page.getByRole('checkbox', { name: /rule products out/i })
 }

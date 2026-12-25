@@ -78,6 +78,8 @@ export async function sellBundle(page: Page, slug: string): Promise<void> {
     data: { action: 'edit', slug, patch: { productBundleSlug: STACK_SLUG, published: true } },
   })
   expect(res.ok(), `linking ${slug} failed: ${await res.text()}`).toBe(true)
+  // A page that has just read the old answer keeps it for a few seconds (`portal/persist`).
+  await expect.poll(async () => (await page.request.get(`/bundles/${slug}`)).status(), { timeout: 30_000 }).toBe(200)
 }
 
 /** Take a session stack off sale by unlinking it, the way a seed ships. */

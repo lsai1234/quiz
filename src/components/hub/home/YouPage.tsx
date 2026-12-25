@@ -7,6 +7,7 @@ import { HUB_COPY as C } from '@/lib/hub/copy'
 import type { HubHome } from '@/lib/hub/home-types'
 import { useHubStore } from '@/lib/hub-store'
 import { formatGBP } from '@/lib/stack-blueprint/pricing'
+import { ChoosePassword } from '@/components/auth/ChoosePassword'
 import { FeedbackLink } from '../feedback/FeedbackPage'
 import { HubLoadProblem } from '../HubLoadProblem'
 import { HubScreen } from '../HubScreen'
@@ -40,6 +41,7 @@ function You({ session }: { session: { name: string; email: string } }) {
           <p style={{ ...meta, marginTop: 'var(--space-3)', overflowWrap: 'anywhere' }}>{C.signedInAs(session.email)}</p>
         )}
       </section>
+      <ChoosePassword />
       {home?.confirmEmail && <LinkOrder own={home.confirmEmail} onLinked={() => void load()} />}
 
       {home && (

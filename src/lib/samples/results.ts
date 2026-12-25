@@ -87,7 +87,7 @@ export async function loadSampleResults(person: string | null, plan: string | nu
     const [{ PERSONAS }, { prepareResults, applyToResultsPage }] = await Promise.all([import('@/lib/consult/personas'), import('@/lib/consult/results')])
     const sample = PERSONAS.find((p) => p.id === 'p06')
     if (!sample) return false
-    const bundle = prepareResults({ consultId: 'sample-consult', answers: sample.answers } as unknown as Parameters<typeof prepareResults>[0], products)
+    const bundle = prepareResults({ consultId: 'c_sample0001', answers: sample.answers } as unknown as Parameters<typeof prepareResults>[0], products)
     applyToResultsPage(bundle)
   } else {
     const answers = SAMPLE_ANSWERS[(person ?? 'gym') as Exclude<SamplePerson, 'consult'>] ?? SAMPLE_ANSWERS.gym

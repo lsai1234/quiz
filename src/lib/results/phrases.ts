@@ -29,17 +29,17 @@ export const RESULTS_HEADINGS = {
 } as const
 
 /**
- * "You said ..." for a goal, shown above the product name and its claim.
+ * "You want ..." for a goal, shown above the product name and its claim.
  * Only goals the map backs are listed; the wording follows the quiz's own
  * goal labels (quiz-goals.ts).
  */
 export const GOAL_LINES: Partial<Record<Goal, string>> = {
-  muscle: 'You said you want to build muscle.',
-  bulking: 'You said you want to gain mass.',
-  performance: 'You said you’re after peak performance.',
-  energy: 'You said you want more energy.',
-  immune: 'You said you want immune support.',
-  health: 'You said you want to feel healthier.',
+  muscle: 'You want to build muscle.',
+  bulking: 'You want to gain mass.',
+  performance: 'You’re after peak performance.',
+  energy: 'You want more energy.',
+  immune: 'You want immune support.',
+  health: 'You want to feel healthier.',
 }
 
 /**
@@ -69,6 +69,8 @@ export const ANSWER_LINES = {
     rugby: 'You play rugby.',
     basketball: 'You play basketball or a court sport.',
     other: 'You play sport.',
+    running: 'You run.',
+    classes: 'You do classes or sport.',
   } as Record<string, string>,
   /** "How long at this training level?" */
   trainingExperience: {
@@ -87,6 +89,9 @@ export const ANSWER_LINES = {
 
 export type AnswerField = keyof typeof ANSWER_LINES
 
+/** A product of a kind the Quick quiz asked about, which they said they don't take. */
+export const NOT_TAKEN_YET = 'You don’t take one yet.'
+
 /**
  * "What we checked": one line per thing the engine did for this person.
  * Each says what we left out or limited, then the answer behind it.
@@ -94,25 +99,27 @@ export type AnswerField = keyof typeof ANSWER_LINES
 export const CHECK_LINES = {
   /** Keyed by the "already using" item that left a product out. */
   alreadyTaking: {
-    multivitamin: 'Left out a multivitamin: you said you already take one.',
-    'vitamin-d': 'Left out vitamin D: you said you already take it.',
-    'omega-3': 'Left out omega-3: you said you already take it.',
-    magnesium: 'Left out magnesium: you said you already take it.',
-    'vitamin-c': 'Left out vitamin C: you said you already take it.',
-    collagen: 'Left out collagen: you said you already take it.',
-    protein: 'Left out protein: you said you already use it.',
-    creatine: 'Left out creatine: you said you already take it.',
-    'pre-workout': 'Left out a pre-workout: you said you already use one.',
+    multivitamin: 'No multivitamin, you already take one.',
+    'vitamin-d': 'No vitamin D, you already take it.',
+    'omega-3': 'No omega-3, you already take it.',
+    magnesium: 'No magnesium, you already take it.',
+    'vitamin-c': 'No vitamin C, you already take it.',
+    collagen: 'No collagen, you already take it.',
+    protein: 'No protein, you already have some.',
+    creatine: 'No creatine, you already take it.',
+    'pre-workout': 'No pre-workout, you already have one.',
   } as Record<string, string>,
   /** Stimulants, by the answer that ruled them out. */
   stimulant: {
-    stimPreference: 'Left out anything with stimulants: you asked us to keep it stim-free.',
-    caffeineLevel: 'Left out anything with stimulants: you said you avoid caffeine.',
+    stimPreference: 'No stimulants, as you asked.',
+    caffeineLevel: 'No caffeine, as you asked.',
   } as Record<string, string>,
-  vegan: 'Left out anything that isn’t vegan: you said your diet is plant-based.',
-  /** Neither quiz asks this today (answers.dietary is never set), so not shown yet. */
-  glutenFree: 'Left out anything that isn’t gluten-free, as you asked.',
-  collagenVeggie: 'Left out bovine collagen: you said you’re vegetarian or vegan.',
+  vegan: 'Only products marked vegan, as you asked.',
+  glutenFree: 'Only products marked gluten-free, as you asked.',
+  dairyFree: 'Only products marked free of dairy, as you asked.',
+  vegetarian: 'Only products marked free of meat and fish, as you asked.',
+  notTraining: 'No pre-workout, as you don’t train.',
+  collagenVeggie: 'No bovine collagen: you said you’re vegetarian or vegan.',
   /** A second product sharing an active ingredient was taken out. One line for all of them. */
   dedupActive: (actives: readonly string[]) =>
     actives.length === 1

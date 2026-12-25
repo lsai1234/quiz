@@ -200,7 +200,7 @@ describe('the hero reason', () => {
   it('names a goal only where the goal-to-claim map backs the claim it was approved for', () => {
     const r = heroReason(hero('chrgd-clear-whey'), ['muscle'])
     expect(r.kind).toBe('goal')
-    expect(r.line).toBe('You said you want to build muscle.')
+    expect(r.line).toBe('You want to build muscle.')
     expect(r.claim?.id).toBe(approved('chrgd-clear-whey').claimId)
   })
 

@@ -671,7 +671,7 @@ export function screenKey(state: FlowState): string {
     state.phase === 'scenes' && state.sceneId === 'pinpoint'
       ? `:${state.answers.pinpoint?.steps.length ?? 0}`
       : state.phase === 'scenes' && state.sceneId === 'patterns' && p
-        ? `:${p.answers.length}${p.stopped ? 's' : ''}${p.helps ? 'h' : ''}${p.settling ? `t${p.settling.asked}` : ''}`
+        ? `:${p.answers.length}${p.stopped ? 's' : ''}${p.settling ? `t${p.settling.asked}` : ''}`
         : ''
   return `${state.phase}:${state.sceneId}${round}`
 }

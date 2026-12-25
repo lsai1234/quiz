@@ -52,13 +52,14 @@ describe('H6 analysis & charge-up', () => {
     expect(DURATION.chargeUp).toBeLessThan(4000)
   })
 
-  it('grows the profile and ticks off four steps, then is fully charged', async () => {
+  it('ticks off four steps, then is fully charged', async () => {
     render(<Analysis state={state} onDone={jest.fn()} onBack={jest.fn()} loadProducts={async () => MOCK_CATALOGUE} />)
     await flush()
-    expect(screen.getByRole('img', { name: /Your charge profile/ })).toBeInTheDocument()
+    // No chart of scores the consult never asked about.
+    expect(screen.queryByRole('img', { name: /charge profile/i })).toBeNull()
     const steps = () => screen.getByRole('list', { name: 'Analysis steps' }).querySelectorAll('li')
     expect(steps()).toHaveLength(4)
-    expect(screen.getByText(/Reading 13 answers/)).toBeInTheDocument()
+    expect(screen.getByText(/Reading your answers/)).toBeInTheDocument()
     act(() => {
       jest.advanceTimersByTime(DURATION.chargeUp)
     })
@@ -72,8 +73,8 @@ describe('H6 analysis & charge-up', () => {
     act(() => {
       jest.advanceTimersByTime(DURATION.chargeUp * 2)
     })
-    expect(screen.getByText('Building three stacks')).toBeInTheDocument()
-    expect(screen.getByText(/Building three stacks/).textContent).toMatch(/working/)
+    expect(screen.getByText('Building your box')).toBeInTheDocument()
+    expect(screen.getByText(/Building your box/).textContent).toMatch(/working/)
     expect(screen.queryByRole('region', { name: 'Your read' })).toBeNull()
     await act(async () => release(MOCK_CATALOGUE))
     expect(screen.getByRole('region', { name: 'Your read' })).toBeInTheDocument()

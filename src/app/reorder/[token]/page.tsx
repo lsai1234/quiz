@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
-import { Card, Ground } from '@/components/system'
-import { CHRGDLogo } from '@/components/brand/CHRGDLogo'
+import { PlainPage } from '@/components/hub/PlainPage'
+import { Card } from '@/components/system'
 import { ReorderBox, type ReorderLine } from '@/components/checkin/ReorderBox'
 import { getGuide } from '@/lib/guide/store'
 import { getResolvedCatalogue } from '@/lib/catalogue/resolve'
@@ -42,25 +42,18 @@ export default async function ReorderPage({ params, searchParams }: Props) {
   const seed = guide ? { day: guide.routine.day, goals: [], firstName: guide.firstName, stackName: guide.stackName } : null
 
   return (
-    <Ground className="my-hub">
-      <header style={{ borderBottom: '1px solid var(--edge)' }}>
-        <div className="max-w-lg mx-auto flex items-center" style={{ padding: 'var(--space-3) var(--gutter)' }}>
-          <CHRGDLogo markSize={20} wordClassName="text-base" />
-        </div>
-      </header>
-      <main className="max-w-lg mx-auto" style={{ padding: 'var(--space-6) var(--gutter) var(--space-8)' }}>
-        {!guide ? (
-          <Card padding="roomy">
-            <p style={{ color: 'var(--ink-2)', fontSize: 'var(--text-body)' }}>{GUIDE_COPY.notFound}</p>
-          </Card>
-        ) : lines.length === 0 ? (
-          <Card padding="roomy">
-            <p style={{ color: 'var(--ink-2)', fontSize: 'var(--text-body)' }}>{REORDER_COPY.empty}</p>
-          </Card>
-        ) : (
-          <ReorderBox lines={lines} without={leftOut} seed={seed} />
-        )}
-      </main>
-    </Ground>
+    <PlainPage>
+      {!guide ? (
+        <Card padding="roomy">
+          <p style={{ color: 'var(--ink-2)', fontSize: 'var(--text-body)' }}>{GUIDE_COPY.notFound}</p>
+        </Card>
+      ) : lines.length === 0 ? (
+        <Card padding="roomy">
+          <p style={{ color: 'var(--ink-2)', fontSize: 'var(--text-body)' }}>{REORDER_COPY.empty}</p>
+        </Card>
+      ) : (
+        <ReorderBox lines={lines} without={leftOut} seed={seed} />
+      )}
+    </PlainPage>
   )
 }

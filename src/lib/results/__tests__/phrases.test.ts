@@ -34,9 +34,9 @@ describe('GOAL_LINES', () => {
     expect(Object.keys(GOAL_LINES).sort()).toEqual(mappedGoals().sort())
   })
 
-  it('reads "You said ..." and follows the quiz label', () => {
+  it('says it back to them and follows the quiz label', () => {
     for (const [goal, line] of Object.entries(GOAL_LINES) as Array<[Goal, string]>) {
-      expect(line).toMatch(/^You said /)
+      expect(line).toMatch(/^You(’re after| want) /)
       // The label's key word is in the line ("Build muscle" → "build muscle").
       const label = GOAL_LABELS[goal].toLowerCase().replace('&', '').split(/\s+/).find((w) => w.length > 3) ?? ''
       const keyWord = goal === 'health' ? 'healthier' : label
@@ -50,9 +50,9 @@ describe('ANSWER_LINES', () => {
     expect(Object.keys(ANSWER_LINES.trainingFrequency).sort()).toEqual(['1-2x', '3-4x', '5-6x', 'daily'])
     expect(Object.keys(ANSWER_LINES.trainingExperience).sort()).toEqual(['experienced', 'intermediate', 'new'])
     expect(Object.keys(ANSWER_LINES.diet).sort()).toEqual(['clean', 'inconsistent', 'mostly-good', 'poor'])
-    // Act2Quiz getSubQuestion: strengthFocus + sportType options. v2 writes a subset.
+    // The old quiz's follow-ups, plus the Quick quiz's running and classes. v2 writes a subset.
     expect(Object.keys(ANSWER_LINES.trainingFocus).sort()).toEqual(
-      ['basketball', 'football', 'general', 'hypertrophy', 'other', 'powerlifting', 'rugby'],
+      ['basketball', 'classes', 'football', 'general', 'hypertrophy', 'other', 'powerlifting', 'rugby', 'running'],
     )
   })
 

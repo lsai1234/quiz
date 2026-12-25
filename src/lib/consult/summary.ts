@@ -4,8 +4,7 @@
  */
 
 import { pinpointed } from './pinpoint/effects'
-import { engineInput, keptFindings } from './patterns/round'
-import { verdict } from './patterns/verdict'
+import { matchesOf } from './patterns/round'
 import { probeSteps, stepSaid } from './pinpoint/leads'
 import { caffeineCount, sleepHours } from './reactions'
 import { proteinIntake } from './protein'
@@ -262,8 +261,8 @@ export function summarise(scene: SceneId, a: ConsultAnswers): string {
     }
     case 'patterns': {
       if (!a.patterns?.done) return ''
-      const found = keptFindings(a, verdict(engineInput(a))).filter((f) => f.kind !== 'reassurance')
-      return found.length ? found.map((f) => f.name).join(', ') : 'Nothing stands out'
+      // The same leads as the reveal, closest first.
+      return matchesOf(a).map((m) => m.name).join(', ') || 'Answered'
     }
     case 'circuit': {
       if (!a.circuit) return ''

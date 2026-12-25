@@ -9,7 +9,7 @@ import { MOBILITY_MINUTES, goalsOf, mobilityAfterRuns } from './goal-picks'
 import { neverPlanned } from './missed'
 import { isRun } from './run'
 import { runSummary, runTitle } from './run-view'
-import { ACTIVITY_LABEL, BALANCED, EQUIPMENT_COPY, EXPERIENCE_COPY, GOAL_COPY, INTENSITY_COPY, TEMPLATE_COPY, TRAINING_COPY as C, WEEKDAY_LONG, WEEKDAY_SHORT, areasPhrase } from './copy'
+import { ACTIVITY_LABEL, BALANCED, EXPERIENCE_COPY, GOAL_COPY, INTENSITY_COPY, KIT_SHORT, TEMPLATE_COPY, TRAINING_COPY as C, WEEKDAY_LONG, WEEKDAY_SHORT, areasPhrase } from './copy'
 import type { GoalPick, PlannedExercise, Session, TrainingPlan, TrainingPrefs, Weekday } from './types'
 
 export function sessionTitle(s: Session): string {
@@ -84,14 +84,13 @@ export function planGoals(plan: Pick<TrainingPlan, 'prefs' | 'run'>): GoalPick[]
 }
 
 type Days = Pick<TrainingPrefs, 'days' | 'minutes' | 'minutesOn' | 'equipment' | 'experience' | 'avoid'>
-/** "3 days (Mon, Wed, Fri) · 45 min · A gym · Some · working around knees". */
+/** "3 days (Mon, Wed, Fri) · 45 min · Gym, some experience · working around knees". */
 export function daysLine(prefs: Days): string {
   const days = [...prefs.days].sort((a, b) => a - b)
   return [
     `${days.length} day${days.length === 1 ? '' : 's'}${days.length ? ` (${days.map((d) => WEEKDAY_SHORT[d]).join(', ')})` : ''}`,
     prefs.minutesOn ? C.minutesVary(prefs.minutes) : `${prefs.minutes} min`,
-    EQUIPMENT_COPY[prefs.equipment]?.label ?? prefs.equipment,
-    EXPERIENCE_COPY[prefs.experience]?.label ?? prefs.experience,
+    `${KIT_SHORT[prefs.equipment] ?? prefs.equipment}, ${(EXPERIENCE_COPY[prefs.experience]?.label ?? prefs.experience).toLowerCase()}`,
     prefs.avoid.length ? `working around ${areasPhrase(prefs.avoid)}` : null,
   ]
     .filter(Boolean)

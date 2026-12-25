@@ -35,24 +35,24 @@ test('a goal on the quiz strip opens the choice for that goal', async ({ page })
   const tile = page.locator('[data-shop-quiz-tile]')
   await tile.getByRole('link', { name: 'Build muscle' }).click()
   await expect(page).toHaveURL(/\/quiz\?goal=muscle/)
-  await expect(page.locator('[data-goal-selected]')).toContainText('Build muscle')
+  await expect(page.locator('[data-goal-landing]')).toContainText('Build muscle')
   await expect(page.getByTestId('goal-start')).toBeVisible()
   await expect(page.getByTestId('goal-consult')).toHaveAttribute('href', '/consult?goal=muscle')
 })
 
-test('the strip names both quizzes and how long each takes', async ({ page }) => {
+test('the strip names one quiz and how long it takes', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   const tile = page.locator('[data-shop-quiz-tile]')
   await expect(tile).toContainText('Quick quiz · about 1 minute', { timeout: 20_000 })
-  await expect(tile).toContainText('Amp Consult · 1 to 6 minutes')
+  await expect(tile).not.toContainText('Amp')
 })
 
-test('the quiz homepage offers the consult as a third way in', async ({ page }) => {
+test('the quiz homepage offers the consult as the way to go deeper', async ({ page }) => {
   await page.goto('/quiz')
   await expect(page.getByTestId('enter-consult')).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByRole('heading', { name: 'I know my goal' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Shop', exact: true }).last()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What do you want?' })).toBeVisible()
+  await expect(page.locator('[data-chooser-shop]')).toBeVisible()
 })
 
 test('the quiz strip plays once, then rests on the first question', async ({ page }) => {

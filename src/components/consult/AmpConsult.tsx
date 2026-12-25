@@ -580,6 +580,7 @@ export function AmpConsult({ onExit, onComplete, onHandoff, initial, loadProduct
           }
           align={(pView && pView.kind !== 'intro') || rView ? 'start' : 'center'}
           question={pView ? pView.heading : rHead ? rHead.heading : scene.copy.question}
+          kicker={rHead?.kicker}
           hint={pView ? pView.hint : rHead ? rHead.hint : hintFor(scene.copy, state.answers.comfort)}
           headingRef={headingRef}
           action={

@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Button, Input, Modal, ModalBody, ModalFooter, ModalHeader, Note } from '@/components/system'
+import { CodeSignIn } from './CodeSignIn'
 import { ForgotPassword } from './ForgotPassword'
 import { ProviderButtons } from './ProviderButtons'
 import { fetchAuthContext, authenticateAccount } from '@/lib/auth-client'
+import { SIGN_IN_COPY } from '@/lib/auth/copy'
 import { CheckoutConsent } from '@/components/legal/CheckoutConsent'
 import { CheckoutSteps } from '@/components/checkout/CheckoutSteps'
 import { PlanBeingBought } from '@/components/checkout/PlanBeingBought'
@@ -15,8 +17,10 @@ import type { CheckoutPayload } from '@/lib/checkout/types'
 const CONSENT_REQUIRED = 'Please confirm you’ve read and agree to the terms and health information.'
 
 /**
- * Account gate shown before subscription checkout. Email/password signs in
- * inline (no redirect) then resumes checkout via `onAuthenticated`. OAuth
+ * Account gate shown before subscription checkout. Someone new gives a first
+ * name and an email, and chooses a password after paying (`ChoosePassword`),
+ * if they want one; someone with an account signs in with their password or an
+ * emailed code. Both resume checkout inline via `onAuthenticated`. OAuth
  * stashes the pending order (`/api/checkout/pending`) and redirects to the
  * provider, returning to `/api/checkout/continue` which finalizes server-side.
  *
@@ -62,7 +66,7 @@ export function AccountGate({
 }) {
   const [providers, setProviders] = useState<{ id: string; label: string }[]>([])
   const [canResetPassword, setCanResetPassword] = useState(false)
-  const [mode, setMode] = useState<'signup' | 'login' | 'forgot'>('signup')
+  const [mode, setMode] = useState<'signup' | 'login' | 'code' | 'forgot'>('signup')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
@@ -86,7 +90,7 @@ export function AccountGate({
     disclaimerVersion: DISCLAIMER_VERSION,
   }
 
-  const credentialsValid = /\S+@\S+\.\S+/.test(email) && password.length >= (mode === 'signup' ? 8 : 1) && (mode !== 'signup' || name.trim().length > 0)
+  const credentialsValid = /\S+@\S+\.\S+/.test(email) && (mode === 'signup' ? name.trim().length > 0 : password.length > 0)
   const valid = credentialsValid && consented
 
   /**
@@ -103,14 +107,16 @@ export function AccountGate({
   }
 
   const submit = async () => {
-    if (busy || !credentialsValid || mode === 'forgot') return
+    if (busy || !credentialsValid || (mode !== 'signup' && mode !== 'login')) return
     if (!requireConsent()) return
     setBusy(true)
     setError(null)
-    const err = await authenticateAccount(mode, email.trim(), password, mode === 'signup' ? { name: name.trim() } : {})
+    const err = await authenticateAccount(mode, email.trim(), mode === 'signup' ? '' : password, mode === 'signup' ? { name: name.trim(), later: true } : {})
     if (err) {
       setError(err)
       setBusy(false)
+      // They have an account: the next thing to do is sign in to it, with the email already typed.
+      if (mode === 'signup' && /already exists/i.test(err)) setMode('login')
       return
     }
     onAuthenticated(consent) // resume checkout with the now-signed-in account
@@ -193,7 +199,7 @@ export function AccountGate({
     <Modal onClose={onCancel} presentation="sheet" label="Create your account to subscribe">
       <ModalHeader
         eyebrow="One last step"
-        title={mode === 'signup' ? 'Create your account' : 'Welcome back'}
+        title={mode === 'signup' ? 'Who’s it for?' : 'Welcome back'}
       >
         <CheckoutSteps current="account" />
       </ModalHeader>
@@ -230,21 +236,38 @@ export function AccountGate({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-          <Input
-            label="Password"
-            hideLabel
-            type="password"
-            autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-            placeholder={mode === 'signup' ? 'Choose a password (8+ characters)' : 'Password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          {mode === 'login' && (
+            <Input
+              label="Password"
+              hideLabel
+              type="password"
+              autoComplete="current-password"
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          )}
+          {mode === 'signup' && (
+            <p style={{ color: 'var(--ink-2)', fontSize: 'var(--text-body-sm)' }}>{SIGN_IN_COPY.passwordAfter}</p>
+          )}
           {error && (
             <Note icon="alert-triangle" tone="critical" live="assertive">
               {error}
             </Note>
           )}
         </form>
+
+        {/* Signing in with no password to hand, or none chosen yet. */}
+        {mode === 'code' && (
+          <CodeSignIn
+            key={email}
+            to={{ email: email.trim() }}
+            shown={email.trim()}
+            enterCta="Continue to payment"
+            before={() => /\S+@\S+\.\S+/.test(email) && requireConsent()}
+            onDone={() => onAuthenticated(consent)}
+          />
+        )}
 
         {providers.length > 0 && (
           <>
@@ -278,7 +301,7 @@ export function AccountGate({
           Card details are taken on Stripe’s secure page — nothing is charged until you finish there.
         </Note>
 
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <Button
             variant="ghost"
             size="sm"
@@ -296,20 +319,27 @@ export function AccountGate({
               Forgotten it?
             </Button>
           )}
+          {mode === 'login' && canResetPassword && (
+            <Button variant="ghost" size="sm" onClick={() => { setMode('code'); setError(null) }}>
+              {SIGN_IN_COPY.codeInstead}
+            </Button>
+          )}
         </div>
       </ModalBody>
 
       <ModalFooter>
         <Button variant="secondary" onClick={onCancel}>Cancel</Button>
-        <Button
-          type="submit"
-          form="account-gate-form"
-          variant="primary"
-          iconRight="arrow-right"
-          disabled={!valid || busy}
-        >
-          {busy ? 'One sec…' : 'Continue to payment'}
-        </Button>
+        {mode !== 'code' && (
+          <Button
+            type="submit"
+            form="account-gate-form"
+            variant="primary"
+            iconRight="arrow-right"
+            disabled={!valid || busy}
+          >
+            {busy ? 'One sec…' : 'Continue to payment'}
+          </Button>
+        )}
       </ModalFooter>
     </Modal>
   )

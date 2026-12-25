@@ -39,6 +39,40 @@ async function setup() {
 const submitButton = () => screen.getByRole('button', { name: /continue to payment/i })
 const consentBox = () => screen.getByRole('checkbox')
 
+describe('AccountGate, paying before choosing a password', () => {
+  it('asks a new member for a name and an email, and says the password can wait', async () => {
+    const { user } = await setup()
+    expect(screen.queryByPlaceholderText(/password/i)).toBeNull()
+    expect(screen.getByText(/choose one after you’ve paid/i)).toBeInTheDocument()
+    await user.type(screen.getByPlaceholderText(/your first name/i), 'Sam')
+    await user.type(screen.getByPlaceholderText(/you@email.com/i), 'sam@example.com')
+    await user.click(consentBox())
+    await user.click(submitButton())
+    const { authenticateAccount } = jest.requireMock('@/lib/auth-client')
+    await waitFor(() => expect(authenticateAccount).toHaveBeenLastCalledWith('signup', 'sam@example.com', '', { name: 'Sam', later: true }))
+  })
+
+  it('takes someone with an account to signing in, with their email still there', async () => {
+    const { authenticateAccount } = jest.requireMock('@/lib/auth-client')
+    authenticateAccount.mockResolvedValueOnce('An account with that email already exists — sign in instead')
+    const { user, onAuthenticated } = await setup()
+    await user.type(screen.getByPlaceholderText(/your first name/i), 'Sam')
+    await user.type(screen.getByPlaceholderText(/you@email.com/i), 'sam@example.com')
+    await user.click(consentBox())
+    await user.click(submitButton())
+    expect(await screen.findByPlaceholderText('Password')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/you@email.com/i)).toHaveValue('sam@example.com')
+    expect(onAuthenticated).not.toHaveBeenCalled()
+  })
+
+  it('puts the short version of the terms above the full ones', async () => {
+    await setup()
+    const short = screen.getByRole('heading', { name: 'In short' })
+    const full = screen.getByText(/one flat amount every month/i)
+    expect(short.compareDocumentPosition(full) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
 describe('AccountGate consent', () => {
   it('shows the health disclaimer before the member can subscribe', async () => {
     await setup()
@@ -60,7 +94,6 @@ describe('AccountGate consent', () => {
     const { user } = await setup()
     await user.type(screen.getByPlaceholderText(/your first name/i), 'Sam')
     await user.type(screen.getByPlaceholderText(/you@email.com/i), 'sam@example.com')
-    await user.type(screen.getByPlaceholderText(/choose a password/i), 'password123')
 
     expect(submitButton()).toBeDisabled()
 
@@ -72,7 +105,6 @@ describe('AccountGate consent', () => {
     const { user, onAuthenticated } = await setup()
     await user.type(screen.getByPlaceholderText(/your first name/i), 'Sam')
     await user.type(screen.getByPlaceholderText(/you@email.com/i), 'sam@example.com')
-    await user.type(screen.getByPlaceholderText(/choose a password/i), 'password123')
     await user.click(consentBox())
     await user.click(submitButton())
 
@@ -89,7 +121,6 @@ describe('AccountGate consent', () => {
     const { user, onAuthenticated } = await setup()
     await user.type(screen.getByPlaceholderText(/your first name/i), 'Sam')
     await user.type(screen.getByPlaceholderText(/you@email.com/i), 'sam@example.com')
-    await user.type(screen.getByPlaceholderText(/choose a password/i), 'password123')
 
     await user.click(submitButton()) // disabled, but click it anyway
     expect(onAuthenticated).not.toHaveBeenCalled()

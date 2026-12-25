@@ -10,35 +10,76 @@
 import { formatGBP } from '@/lib/stack-blueprint/pricing'
 
 export const BOX_COPY = {
+  /** The list's name for a screen reader; the page's own heading is the box's name. */
   heading: 'Your box',
-  sub: 'Amp picked these for you. Switch any off, or add more.',
-  countOn: (on: number, all: number) => `${on} of ${all} on`,
+  /** Under the box's name: their goals, as they picked them. */
+  youPicked: (goals: readonly string[]) => `You picked: ${goals.map((g) => g.charAt(0).toLowerCase() + g.slice(1)).join(', ')}.`,
   /** A row's reason when no approved line may be said beside the product. */
-  picked: 'Picked from your answers',
+  picked: 'Picked from your answers.',
   /** A row they added themselves. */
-  added: 'You added this',
+  added: 'You added this.',
   /** The switch's name for a screen reader. */
   switchLabel: (product: string) => `${product} in your box`,
   details: 'Details',
+  flavour: (product: string) => `Flavour of ${product}`,
+  soldOut: 'sold out',
   empty: 'Switch on at least one product to make your box.',
+  /** The products that are off, in one row. */
+  addMore: 'Add something else',
+  add: (product: string) => `Add ${product}`,
+  /** Under it, once the box has a saving. */
+  saving: (label: string) => `You’ve got ${label}.`,
+  onceSub: 'One pack of each',
+  monthlySub: 'Sent as you run out',
+  noMinimum: 'No minimum term.',
+  sameMonth: (oneOff: number) => `The same month as one-offs would be ${formatGBP(oneOff)}.`,
   ctaOnce: (total: number) => `Get my box · ${formatGBP(total)}`,
   ctaMonthly: (monthly: number) => `Start monthly · ${formatGBP(monthly)} a month`,
+  ctaFree: 'Place my free order',
   going: 'Taking you to secure checkout…',
-  /** Under the button: the button's price is the goods, as the receipt's total is. */
+  /** Under the button: the button's price is the goods, as checkout's total is. */
   delivery: (charge: number) => (charge > 0 ? `+${formatGBP(charge)} delivery` : 'Free delivery included'),
-  justOne: (product: string, total: number) => `Just want one? Start with the ${product} · ${formatGBP(total)} delivered`,
-  /** The monthly option's badge: the same rate the line under the choice says. */
+  /** The monthly option's badge. */
   monthlyBadge: (pct: number) => `${pct}% off`,
-  /** Monthly, while the box is under the subscription minimum (the option, then the line under it). */
-  monthlyFrom: (min: number) => `From ${formatGBP(min)} a month`,
-  monthlyMin: (min: number, now: number) =>
-    `Monthly starts at ${formatGBP(min)} a month, and this box comes to ${formatGBP(now)}. Switch on another product to choose it.`,
-  /** The receipt's subscribe-and-save row. */
+  /** Why there's no monthly option: the box is under the minimum, or nothing in it comes monthly, or a code. */
+  monthlyMin: (min: number, now: number) => `Monthly starts at ${formatGBP(min)} a month, and this box comes to ${formatGBP(now)}, so it’s a one-off.`,
+  monthlyNone: 'Nothing in this box comes monthly, so it’s a one-off.',
+  monthlyCode: 'Your code is for a one-off order, so there’s no monthly option with it.',
+  /** The folded rows. */
+  rows: {
+    ampFound: 'What Amp found',
+    contents: 'What’s in each one',
+    when: 'When to take them',
+    monthly: 'How monthly works',
+    one: 'Just want one?',
+    email: 'Email me this box',
+  },
+  lands: 'What lands each month',
+  quantities: 'Change quantities',
+  justOneLine: (product: string, total: number) => `Start with the ${product}. ${formatGBP(total)}, delivered, one-off.`,
+  justOneCta: (product: string) => `Get the ${product}`,
+  /** The receipt's subscribe-and-save row (a partner's free box). */
   receiptSave: (n: number) => `Your box · ${n} product${n === 1 ? '' : 's'} · Subscribe & Save`,
-  /** The sticky bar, following the box. */
+  /** The dark bar, following the box. It goes to the choice of one-off or monthly; it never pays. */
   stickyOnce: 'Your box · one-off',
   stickyMonthly: 'Your box · monthly',
-  /** The rest of their read, folded under the box. */
-  more: 'More from your answers',
-  less: 'Show less',
+  products: (n: number) => `${n} product${n === 1 ? '' : 's'}`,
+  continue: 'Continue',
+  changeAnswers: 'Change my answers',
+  /** The page's small print. */
+  gp: 'Food supplements are not a substitute for a varied diet or medical care. Consult your GP before use if you are pregnant, breastfeeding, or taking prescribed medication (including HRT).',
+  hubTerms: 'Member hub terms',
+} as const
+
+/** "Email me this box": sent once, when they ask. */
+export const EMAIL_BOX_COPY = {
+  label: 'Email',
+  note: 'We’ll send this box once. Nothing else unless you tick below.',
+  marketing: 'Send me news and offers too. I can stop them any time.',
+  button: 'Send it',
+  sending: 'Sending…',
+  sent: 'Sent. It’s in your inbox.',
+  invalid: 'That doesn’t look like an email address. Check it and try again.',
+  failed: 'We couldn’t send that just now. Try again in a moment.',
+  privacyLink: 'Privacy notice',
 } as const

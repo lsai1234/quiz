@@ -226,7 +226,10 @@ the panel. Opt in.
 ## My Hub: the shop's look, four tabs
 
 `/myhub` is built from the same primitives as the other hubs and looks like the
-shop. `app/hub.css`, imported by `app/myhub/layout.tsx` only, gives the tokens
+shop. The pages around it wear the same look: anything inside `PlainPage` (stack
+guide, check-in, reorder, order confirmation, the hub's sales page), the Quick quiz
+and ad pages (`quiz/quick/Frame`), and Amp Consult (its own tokens in
+`consult.css`, set to the hub's values). `app/hub.css` gives the tokens
 other values on `body:has(.hub-app)` (the body, because sheets are drawn there):
 opaque surfaces from the storefront palette, no bloom, grain, glass, gradient or
 glow, no uppercase labels, nothing under 13px. Never on `:root`: the Founders

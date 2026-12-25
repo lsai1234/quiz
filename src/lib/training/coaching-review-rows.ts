@@ -36,10 +36,6 @@ export function coachingCopyRows(): ReviewRow[] {
       todaySession: ['6pm', 'Full body A', 45],
       changedBy: ['[Name]'],
       changedWhy: ['Fewer sets while your knee settles.'],
-      metTitle: ['[Name]'],
-      metLine: ['[Name]'],
-      metFirst: ['Wednesday', '6pm'],
-      metFirstNoTime: ['Wednesday'],
     },
   )
 }
@@ -121,7 +117,8 @@ export function runCopyRows(): ReviewRow[] {
       thisWeek: [3, '24 km'],
       weekRow: [6, '8 Feb'],
       weekKm: ['24 km'],
-      weekLong: ['14 km'],
+      aheadRun: ['Tue', 'Tempo run', '6 km'],
+      firstFaster: [3],
       finishedTitle: ['Half marathon'],
       finishedOn: ['Sunday 11 April', '1:54:12'],
       perKm: ['5:05 to 5:20'],

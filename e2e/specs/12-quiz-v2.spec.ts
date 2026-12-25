@@ -204,7 +204,7 @@ test.describe('when the AI steer fails', () => {
 test.describe('the experiment switch', () => {
   test('the homepage serves v1 while the experiment is off', async ({ page }) => {
     await page.goto('/quiz?goal=energy&start=quiz')
-    await expect(page.locator('[data-goal-chip]')).toContainText('More energy')
+    await expect(page.locator('[data-quick-step]')).toBeVisible({ timeout: 20_000 })
     // v2's opening line is not reachable on this arm.
     await expect(page.getByText('and they change based on what you say')).toHaveCount(0)
   })
@@ -489,23 +489,15 @@ test.describe('the protein check', () => {
     await expect(heading(page)).toHaveText(/Here is what we heard/)
   })
 
-  test('is never put to someone who is pregnant or breastfeeding', async ({ page }) => {
+  test('is never put to someone who is pregnant or breastfeeding: the quiz stops, with no box', async ({ page }) => {
     await startV2(page, 'Build muscle')
     await giveConsent(page)
     await page.getByRole('button', { name: 'Pregnant or breastfeeding' }).click()
     await page.getByRole('button', { name: /^Continue/ }).click()
 
-    await page.locator('input[autocomplete="given-name"]').fill('Alex')
-    await page.getByRole('button', { name: '35–44' }).click()
-    await page.getByRole('button', { name: '75–90kg' }).click()
-    await page.getByRole('button', { name: /^Continue/ }).click()
-
-    for (let i = 0; i < 20; i++) {
-      const h = await heading(page).innerText()
-      if (/Here is what we heard/i.test(h)) break
-      expect(h).not.toMatch(/normal day of eating/i)
-      await answerOne(page)
-    }
-    await expect(heading(page)).toHaveText(/Here is what we heard/)
+    await expect(page.locator('[data-quiz-stop="pregnancy"]')).toContainText('Let’s pause here')
+    await expect(page.getByText(/£\d/)).toHaveCount(0)
+    await page.getByRole('button', { name: /change/i }).click()
+    await expect(page.getByRole('button', { name: 'Pregnant or breastfeeding' })).toBeVisible()
   })
 })

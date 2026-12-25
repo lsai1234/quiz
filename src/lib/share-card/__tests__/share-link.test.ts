@@ -69,7 +69,7 @@ describe('cardShareText', () => {
     // The card is the most public surface we own; the text beside it is held to
     // the same line. See §6.1 — no verbs about what a supplement does.
     const text = cardShareText(complete.payload)
-    expect(text).toBe(`My CHRGD stack: ${complete.payload.stackName}.`)
+    expect(text).toBe('My getCHRGD box.')
     expect(text).not.toMatch(/boost|improve|increase|cure|treat|burn/i)
   })
 })

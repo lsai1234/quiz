@@ -7,6 +7,7 @@ import {
 } from '@/lib/portal/store'
 import { applyTopRanks } from '@/lib/portal/top-products'
 import { isPendingReview } from './review'
+import { tidyProduct } from './tidy'
 import type { CatalogueProduct } from './types'
 
 /**
@@ -31,7 +32,7 @@ async function composeCatalogue(base: CatalogueProduct[]): Promise<CatalogueProd
   const visible = removed.size === 0 ? sellable : sellable.filter((p) => !removed.has(p.id))
   // Last, so the Top 25 is stamped only onto products that actually survived —
   // a roster entry for a removed product simply doesn't apply.
-  return applyTopRanks(visible, topProductIds ?? [])
+  return applyTopRanks(visible.map(tidyProduct), topProductIds ?? [])
 }
 
 /**

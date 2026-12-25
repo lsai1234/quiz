@@ -161,9 +161,9 @@ function SkyMarks({ nodes, answers, probe, size }: { nodes: StarNode[]; answers:
             {shape.label && labelled.has(n.id) && (
               <text
                 x={side ? (right ? r + 5 : -(r + 5)) : 0}
-                y={side ? (lines.length > 1 ? -2 : 3) : Math.sin(n.angle) > 0 ? r + 11 : -(r + 5) - (lines.length - 1) * 10}
+                y={side ? (lines.length > 1 ? -2 : 3) : Math.sin(n.angle) > 0 ? r + 14 : -(r + 5) - (lines.length - 1) * 14}
                 textAnchor={side ? (right ? 'start' : 'end') : 'middle'}
-                style={{ ...mono, fontSize: 'var(--amp-star-text)', textTransform: 'uppercase', fill: isPinnedNode(n) ? 'var(--amp-go)' : 'var(--amp-ink-2)' }}
+                style={{ ...mono, fontSize: 'var(--amp-star-text)', fill: isPinnedNode(n) ? 'var(--amp-go)' : 'var(--amp-ink-2)' }}
               >
                 {lines.map((line, i) => (
                   <tspan key={i} x={side ? (right ? r + 5 : -(r + 5)) : 0} dy={i ? '1.15em' : undefined}>

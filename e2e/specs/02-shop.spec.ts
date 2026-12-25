@@ -1,8 +1,16 @@
 import { test, expect, type Page } from '@playwright/test'
 import { openShop, addProductToBasket, openBasket, basketCount, openProductSheet } from '../support/shop'
 import { inspect, report } from '../support/inspect'
+import { sellBundle } from '../support/bundles'
 
 test.describe('the shop', () => {
+  // The seeds ship with nothing chosen to sell, so put one session stack on sale, as a founder would.
+  test.beforeAll(async ({ browser }) => {
+    const page = await browser.newPage()
+    await sellBundle(page, 'game-day')
+    await page.close()
+  })
+
   test('lists products, categories and session stacks', async ({ page }) => {
     await openShop(page)
     await expect(page.getByRole('button', { name: 'Protein', exact: true })).toBeVisible()

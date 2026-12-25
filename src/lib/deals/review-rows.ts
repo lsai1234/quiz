@@ -57,6 +57,7 @@ export function dealCopyRows(): ReviewRow[] {
     ...copyRows(s, reveal, H, {
       sessionsCount: [4],
       fromWeek: [3],
+      cardLine: [true, '[Name]'],
       cardTrainer: ['[Name]'],
       cardTrainingChecked: ['[Name]'],
       cardValue: [10],

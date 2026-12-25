@@ -8,12 +8,17 @@
 import { GOAL_LABEL } from './summary'
 import type { ConsultGoal } from './types'
 
+/** Mid-sentence, a name drops its capital. */
+const lower = (x: string) => (x ? x[0].toLowerCase() + x.slice(1) : x)
+
 export const READ_COPY = {
   heading: 'Your read',
   pinpointed: 'Pinpointed',
   partly: 'Partly',
   youSaid: 'You said',
   seeMyStack: 'See my stack',
+  /** At the top of the results, in place of their goals: the closest pattern. */
+  mostLikeYou: (name: string) => `Most like you: ${name}.`,
   tryThisWeek: 'Try this week',
   tryThisWeekNote: 'Free, and worked out from your answers.',
   gpCheck: 'Worth a GP check',
@@ -23,12 +28,6 @@ export const READ_COPY = {
   unmetWithFix: (goal: ConsultGoal) => `Nothing we stock is right for ${GOAL_LABEL[goal].toLowerCase()}, so here’s what to try instead.`,
   /** An unmet goal with no approved fix yet: said honestly, with no promise of one. */
   unmet: (goal: ConsultGoal) => `Nothing we stock is right for ${GOAL_LABEL[goal].toLowerCase()}.`,
-  /** The pattern-led consult: what Amp's questions found, by name (pattern engine phase 4). */
-  roundFound: (names: string[]) => {
-    // Mid-sentence, so the names drop their capital.
-    const n = names.map((x) => (x ? x[0].toLowerCase() + x.slice(1) : x))
-    return `From Amp’s questions: ${n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0] ?? ''}.`
-  },
-  /** The pattern-led consult, when the round found nothing to act on. */
-  roundNothing: 'Amp’s questions didn’t turn up anything that needs fixing.',
+  /** The pattern-led consult: what Amp's questions pointed to, by name, closest first. */
+  roundFound: ([top, ...rest]: string[]) => `From Amp’s questions: ${lower(top)} is the closest match.${rest.length ? ` Also possible: ${rest.map(lower).join(' and ')}.` : ''}`,
 } as const

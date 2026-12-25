@@ -52,16 +52,13 @@ afterEach(() => {
 })
 
 async function oneOff() {
-  await userEvent.click(await screen.findByRole('button', { name: /just this once/i }))
+  await userEvent.click(await screen.findByRole('radio', { name: /just this once/i }))
 }
 
-/** The receipt's total row, as text. */
-function receiptTotal(): string {
-  const label = screen.getByText('Total', { selector: 'span' })
-  return label.closest('div.flex')?.parentElement?.textContent ?? ''
-}
+/** The button's price. */
+const buttonPrice = () => document.querySelector('[data-box-cta]')!.textContent!
 
-it('applies the advertised code, and the receipt comes to the price the card promised', async () => {
+it('applies the advertised code, and the button comes to the price the card promised', async () => {
   render(<StackReviewPage />)
   await oneOff()
 
@@ -73,8 +70,7 @@ it('applies the advertised code, and the receipt comes to the price the card pro
   // The visible line, not the live region announcing the same words.
   const now = await screen.findByText(/your total is now/i, { selector: 'p:not([role="status"])' })
   const promised = now.textContent!.match(/£\d[\d,]*\.\d{2}/)![0]
-  expect(receiptTotal()).toContain(promised)
-  expect(screen.getByText(/LAUNCH25 · 25% off/)).toBeInTheDocument()
+  expect(buttonPrice()).toContain(promised)
   // The card carries the applied state, so the box steps aside rather than repeat it.
   expect(screen.queryByRole('button', { name: /got a different code/i })).not.toBeInTheDocument()
   // Focus lands on the control that undoes it, not on <body>.
@@ -104,7 +100,6 @@ it('does not advertise a code beside a partner’s, and leaves the partner’s l
   render(<StackReviewPage />)
   await oneOff()
 
-  // Named in the code box and on the receipt's discount line.
   expect((await screen.findAllByText(/SARAH20 · 20% off/)).length).toBeGreaterThan(0)
   await waitFor(() => expect(codeChecks).toContain('SARAH20'))
   expect(screen.queryByRole('region', { name: /LAUNCH25/ })).not.toBeInTheDocument()

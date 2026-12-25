@@ -324,7 +324,7 @@ test('the claim flag alone buys nothing, and promises nothing on screen', async 
   await expect(page.getByRole('button', { name: /place my free order/i })).toHaveCount(0)
   await expect(page.getByText(/your free starter stack/i)).toHaveCount(0)
 
-  const cta = page.getByRole('button', { name: /continue to checkout|start subscription/i }).first()
+  const cta = page.locator('[data-box-cta]')
   await cta.scrollIntoViewIfNeeded()
   await cta.click()
 

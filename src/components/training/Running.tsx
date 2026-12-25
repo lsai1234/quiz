@@ -3,11 +3,11 @@
 import { useState } from 'react'
 import { Badge, Button, Card, Disclosure, Input, Modal, ModalBody, ModalFooter, ModalHeader, Note } from '@/components/system'
 import { Icon } from '@/components/ui/Icon'
-import { INTENSITY_COPY, TRAINING_COPY as C, areasPhrase } from '@/lib/training/copy'
+import { INTENSITY_COPY, TRAINING_COPY as C, WEEKDAY_SHORT, areasPhrase } from '@/lib/training/copy'
 import { COACHING_COPY as W } from '@/lib/training/coaching-copy'
-import { entryFor, isOngoing, isRun, runMilestones, runMinutes, runPaces, runStatus, runTotals, runWeeks, timedRuns } from '@/lib/training/run'
+import { entryFor, firstFasterIn, isOngoing, isRun, runMilestones, runMinutes, runPaces, runStatus, runTotals, timedRuns } from '@/lib/training/run'
 import { DISTANCE_COPY, RUN_COPY as R, RUN_KIND_COPY, RUN_WEEK_COPY } from '@/lib/training/run-copy'
-import { bandText, dayText, goalText, kmText, paceFor, shortDay, stepText, timeText } from '@/lib/training/run-view'
+import { bandText, dayText, goalText, kmText, paceFor, runTitle, shortDay, stepText, timeText } from '@/lib/training/run-view'
 import type { TrainingAction } from '@/lib/training/state'
 import type { ActivitySession, RunPlan, RunWorkout, TrainingPlan, TrainingPrefs } from '@/lib/training/types'
 import { exerciseById } from '@/lib/training/library'
@@ -60,6 +60,7 @@ export function RunningCard({ plan, act, busy, onSet }: { plan: TrainingPlan; ac
   const runs = plan.sessions.filter(isRun).filter((s) => !s.skipped)
   const km = Math.round(runs.reduce((t, s) => t + s.run.km, 0) * 10) / 10
   const ongoing = isOngoing(run)
+  const faster = firstFasterIn(plan, run)
   const day = st.raceOn ? dayText(st.raceOn, plan.weekOf) : null
   return (
     <div data-running={st.kind ?? 'soon'}>
@@ -78,6 +79,11 @@ export function RunningCard({ plan, act, busy, onSet }: { plan: TrainingPlan; ac
             {st.startsOn ? R.startsOn(dayText(st.startsOn, plan.weekOf)) : ongoing && st.kind === 'build' ? R.rollsOn : st.kind ? RUN_WEEK_COPY[st.kind].line : ''}
             {runs.length > 0 && st.kind !== 'race' ? ` ${R.thisWeek(runs.length, kmText(km))}` : ''}
           </p>
+          {faster !== null && (
+            <p style={strong} data-run-first-faster={faster}>
+              {R.firstFaster(faster)}
+            </p>
+          )}
           <NowBetter plan={plan} run={run} />
           <Disclosure summary={ongoing ? R.seeAhead : R.see}>
             <div style={{ ...stack('var(--space-5)'), paddingTop: 'var(--space-3)' }}>
@@ -170,16 +176,20 @@ export function OwnRun({ act, busy }: { act: Act; busy: string | null }) {
 
 function WeekList({ plan, run, week }: { plan: TrainingPlan; run: RunPlan; week: number | null }) {
   const rows = runTotals(plan, run)
-  const long = new Map(runWeeks(run, isOngoing(run) ? rows[rows.length - 1].n : undefined).map((w) => [w.n, w.longKm]))
   return (
     <ol style={stack('var(--space-2)')} data-run-weeks>
       {rows.map((r) => {
-        const km = long.get(r.n) ?? 0
         return (
           <li key={r.n} className="flex items-baseline justify-between" style={{ gap: 'var(--space-3)' }} aria-current={r.n === week ? 'step' : undefined}>
             <span className="min-w-0">
               <span style={{ ...body, display: 'block', color: r.n === week ? 'var(--accent)' : 'var(--ink-1)', fontWeight: r.n === week ? 'var(--weight-strong)' : undefined }}>{R.weekRow(r.n, shortDay(r.weekOf))}</span>
-              <span style={meta}>{km ? `${RUN_WEEK_COPY[r.kind].label}, ${R.weekLong(kmText(km))}` : RUN_WEEK_COPY[r.kind].label}</span>
+              <span style={{ ...meta, display: 'block' }}>{RUN_WEEK_COPY[r.kind].label}</span>
+              {/* Every run that week, not only the long one. */}
+              {r.runs.map((x) => (
+                <span key={x.day} style={{ ...meta, display: 'block' }} data-run-ahead={x.workout.kind}>
+                  {R.aheadRun(WEEKDAY_SHORT[x.day], runTitle(x.workout), kmText(x.workout.km))}
+                </span>
+              ))}
             </span>
             <span style={{ ...meta, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{R.weekKm(kmText(r.planned))}</span>
           </li>

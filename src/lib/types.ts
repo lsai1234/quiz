@@ -1,4 +1,5 @@
-import type { AsNeededTrigger, SafetyFlag } from '@/lib/catalogue/types'
+import type { AsNeededTrigger, DietaryTag, SafetyFlag } from '@/lib/catalogue/types'
+import type { QuickAnswers } from '@/lib/quick-quiz/quiz'
 import type { DriverWeights } from '@/lib/quiz-v2/drivers'
 import type { Ingredient } from '@/lib/consult/circuit'
 export type { SafetyFlag } from '@/lib/catalogue/types'
@@ -145,6 +146,10 @@ export interface QuizAnswers {
    * swapped in months later still clears them.
    */
   consultExcluded?: Ingredient[]
+  /** What the Quick quiz was tapped with, as tapped; the fields above and below are worked out from it. */
+  quick?: QuickAnswers
+  /** Diets every product must be marked for: "Anything you avoid?" in the Quick quiz (vegan stays in `lifestyle`). */
+  dietary?: DietaryTag[]
   /** Bodyweight band for weight-sensitive dosing (protein). Optional. */
   weightBand?: WeightBand | null
   /**

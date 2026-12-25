@@ -1,12 +1,10 @@
 /**
  * The Amp Consult token set (build S1).
  *
- * The consult wears the quiz's clothes (2026-11-29): the same near-black
- * ground, the same cyan, the same quiet grey cards, Space Grotesk for the
- * question and Inter for the words, sentence case, 12px corners and the white
- * Next button. It used to be its own surface (teal glass, Big Shoulders in
- * capitals, IBM Plex), which read as a different product from the two quizzes
- * beside it. The values below are the quiz's (`globals.css`, `AnswerOption`),
+ * The consult wears the member hub's look (`hub.css`), as the Quick quiz and
+ * the ad pages do: the shop's near-black, flat surfaces, thin lines, one cyan
+ * button, Big Shoulders for the question and Inter for the words, in sentence
+ * case at 13px or more. The values below are the hub's,
  * restated as roles, so every scene changed by changing this file. Every colour, surface, glow,
  * radius, space and type size its scenes use is decided here and read through
  * `var()`. Nothing under `src/components/consult` may carry a colour of its own
@@ -36,7 +34,7 @@
      Cyan is for actions and progress. Warm colours only appear when they carry
      meaning: sun on the daylight scene, caution on sore spots and pharmacist
      notes, go on sport days and confirmations. */
-  --amp-ground: #0a0a0a;
+  --amp-ground: #050608;
   --amp-volt: #00d4ff;
   --amp-calm: #7dd3fc;
   --amp-ink: #fafafa;
@@ -49,7 +47,7 @@
   --amp-ink-2: #a1a1aa;
   --amp-ink-3: #8b8b94;
   /* Text on a volt fill (the Next button, a picked tile's badge). */
-  --amp-ink-on-accent: #0a0a0a;
+  --amp-ink-on-accent: #050608;
 
   /* ══ Tints ════════════════════════════════════════════════════════════════
      Three strengths, the same three the hub system uses: a 12% fill, a 35%
@@ -77,9 +75,9 @@
      anything that scrolls — thirty blurred rows is thirty backdrop filters
      recompositing per frame. */
   --amp-glass: rgba(255, 255, 255, 0.03);
-  --amp-glass-solid: #111111;
+  --amp-glass-solid: #0b0d10;
   --amp-glass-raised: rgba(255, 255, 255, 0.06);
-  --amp-glass-blur: 14px;
+  --amp-glass-blur: 0px;
   --amp-glass-saturate: 1.4;
   --amp-scrim: rgba(0, 0, 0, 0.72);
 
@@ -91,11 +89,11 @@
      Shapes only; the colour comes from `--amp-glow-tone`, set by whoever wants
      one. */
   --amp-glow-tone: var(--amp-accent-glow);
-  --amp-glow-soft: 0 0 18px -4px var(--amp-glow-tone);
-  --amp-glow: 0 0 28px -6px var(--amp-glow-tone);
-  --amp-glow-strong: 0 0 48px -4px var(--amp-glow-tone);
-  /* The quiz's question screens are flat near-black: a breath of cyan, no more. */
-  --amp-bloom-alpha: 0.05;
+  --amp-glow-soft: 0 0 transparent;
+  --amp-glow: 0 0 transparent;
+  --amp-glow-strong: 0 0 transparent;
+  /* No light on anything, as in the hub. */
+  --amp-bloom-alpha: 0;
 
   /* ══ Amp's body ═══════════════════════════════════════════════════════════
      A lit glass orb: a deep teal core falling off to the ground, lit from
@@ -112,39 +110,36 @@
   --amp-accent-glow: var(--amp-volt-glow);
 
   /* ══ Type ═════════════════════════════════════════════════════════════════
-     The quiz's two faces, loaded by the root layout: Space Grotesk for the
-     question, the big numbers and the answers' titles, Inter for everything
-     else. Labels are Inter in small caps, with tabular figures so numbers
-     still line up. */
-  --amp-font-display: var(--font-display), 'Space Grotesk', system-ui, sans-serif;
+     The hub's two faces: Big Shoulders for the question and the big numbers
+     (`hub.css` loads it), Inter for everything else, with tabular figures so
+     numbers still line up. */
+  --amp-font-display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
   --amp-font-body: var(--font-body), 'Inter', system-ui, sans-serif;
   --amp-font-label: var(--amp-font-body);
 
-  /* The quiz's question: 1.7rem, semibold, tight. */
-  --amp-text-question: 1.7rem;
+  --amp-text-question: 2.375rem;
   --amp-text-hero: clamp(2.5rem, 12vw, 3.5rem);
   --amp-text-title: 1.375rem;
   --amp-text-lead: 1.0625rem;
   --amp-text-body: 0.9375rem;
   --amp-text-meta: 0.8125rem;
-  --amp-text-data: 0.6875rem;
+  --amp-text-data: 0.8125rem;
 
-  --amp-leading-question: 1.12;
+  --amp-leading-question: 1;
   --amp-leading-body: 1.5;
   --amp-leading-tight: 1.2;
-  --amp-tracking-question: -0.02em;
+  --amp-tracking-question: 0;
   /* The Next button, as the quiz's Continue. */
-  --amp-tracking-button: 0.025em;
-  --amp-tracking-data: 0.16em;
+  --amp-tracking-button: 0;
+  --amp-tracking-data: 0;
   /* The data line in the top bar, where it shares a 360px row with Back and
      the battery. */
-  --amp-tracking-data-tight: 0.06em;
+  --amp-tracking-data-tight: 0;
 
   --amp-weight-regular: 400;
   --amp-weight-medium: 500;
   --amp-weight-bold: 600;
-  /* Space Grotesk's semibold, as the quiz's question. */
-  --amp-weight-heavy: 600;
+  --amp-weight-heavy: 800;
 
   /* ══ Shape & space ════════════════════════════════════════════════════════ */
   --amp-radius-chip: 10px;
@@ -184,7 +179,6 @@
   --amp-accent-fill: var(--amp-calm-fill);
   --amp-accent-line: var(--amp-calm-line);
   --amp-accent-glow: var(--amp-calm-glow);
-  --amp-bloom-alpha: 0.02;
 }
 
 /* Comfort mode (C14): bigger type, bigger targets. The scene decides what to
@@ -202,16 +196,16 @@
   .amp-consult:not([data-comfort='true']) {
     --amp-shell-gap: var(--amp-space-4);
     --amp-shell-lead: var(--amp-space-3);
-    --amp-text-question: 1.55rem;
+    --amp-text-question: 2.125rem;
   }
 }
 
 .amp-consult[data-comfort='true'] {
   --amp-target: 64px;
-  --amp-text-question: 2rem;
+  --amp-text-question: 2.625rem;
   --amp-text-body: 1.0625rem;
   --amp-text-meta: 0.9375rem;
-  --amp-text-data: 0.8125rem;
+  --amp-text-data: 0.9375rem;
 }
 
 /* A scroller whose position is the control (the age wheel): no scrollbar. */
@@ -234,6 +228,18 @@
   .amp-day-label {
     display: none;
   }
+}
+
+/* White for whatever's picked, as in the hub: cyan is the thing to press. */
+.amp-consult:not([data-mode='calm']) :is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true']) {
+  --amp-accent: var(--amp-ink);
+  --amp-accent-fill: var(--amp-glass-raised);
+  --amp-accent-line: var(--amp-ink);
+}
+
+/* No labels in capitals, as in the hub. */
+.amp-consult .uppercase {
+  text-transform: none;
 }
 
 /* A control never falls back to the device's own face. */
@@ -530,11 +536,11 @@
 
 /* The constellation's names, in its own units; a size up in comfort mode. */
 .amp-consult [data-constellation] {
-  --amp-star-text: 9px;
+  --amp-star-text: 12px;
 }
 
 .amp-consult[data-comfort="true"] [data-constellation] {
-  --amp-star-text: 11px;
+  --amp-star-text: 13px;
 }
 
 /* Tap feedback: a short press, no bounce back. */

@@ -46,14 +46,14 @@ export async function POST(req: Request) {
   }
 
   const user = email ? await getUserByEmail(email) : null
-  // Generic error for wrong email / wrong password; the one exception is a
-  // Google-only account, where "wrong password" would strand the member.
+  // Generic error for wrong email / wrong password; the one exception is an
+  // account with no password (Google, or not chosen yet), where "wrong password" would strand the member.
   if (!user || !verifyPassword(password, user.passwordHash)) {
     if (founder) recordFailure(ip, email)
     // A founder's account has no password of its own until they set one: their founder login is the way in.
     const hint =
       user && !user.passwordHash && !founder
-        ? 'This account uses Google sign-in — use "Continue with Google"'
+        ? 'This account has no password yet. Sign in with a code, or the way you first joined.'
         : 'Incorrect email or password'
     return NextResponse.json({ error: hint }, { status: 401 })
   }

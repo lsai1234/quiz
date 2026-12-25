@@ -10,7 +10,7 @@ import type { SwapGroup } from '@/lib/catalogue/types'
 import { body, col, eyebrow, meta, Plate, SectionHead, strong } from './ui'
 
 /** A glyph for a product with no photo, from its type and kind. */
-function glyphFor(type: string, kind: string | null): IconName {
+export function glyphFor(type: string, kind: string | null): IconName {
   const of = `${type} ${kind ?? ''}`
   if (/capsule|tablet|softgel|gumm|vitamin|omega|fish oil|magnesium|zinc|mineral|iron|zma|adaptogen|probiotic|joint|sleep|menopause/i.test(of)) return 'capsule'
   if (/powder|drink|shot|liquid|gel|protein|creatine|workout|electrolyte|hydration|bcaa|amino|greens|collagen|fibre/i.test(of)) return 'shaker'
@@ -53,6 +53,7 @@ export function StackSection({ guide }: { guide: NonNullable<HubHome['guide']> }
                 <span style={{ ...strong, display: 'block' }}>{p.short}</span>
                 <span style={{ ...meta, display: 'block' }}>{[p.time ?? p.moment, p.amount].filter(Boolean).join(', ')}</span>
               </span>
+              {p.daysLeft !== null && <span style={{ ...meta, whiteSpace: 'nowrap' }}>{C.daysLeft(p.daysLeft)}</span>}
               <span aria-hidden className="shrink-0" style={{ color: 'var(--ink-3)' }}>
                 <Icon name="chevron-right" size={16} />
               </span>
@@ -66,12 +67,21 @@ export function StackSection({ guide }: { guide: NonNullable<HubHome['guide']> }
 }
 
 function ProductSheet({ product: p, onClose }: { product: GuideProductLite; onClose: () => void }) {
-  const care = careTipsFor(p.kind as SwapGroup | null)
-  const faqs = faqsFor(p.kind as SwapGroup | null)
   return (
     <Modal onClose={onClose} presentation="sheet" size="md" label={p.title}>
       <ModalHeader eyebrow={p.type} title={p.short} subtitle={[p.time, p.moment, p.daysLabel].filter(Boolean).join(' · ')} />
       <ModalBody>
+        <ProductInfo product={p} />
+      </ModalBody>
+    </Modal>
+  )
+}
+
+/** Everything about taking one product: its time, a serving, storing it, common questions and the label. */
+export function ProductInfo({ product: p }: { product: GuideProductLite }) {
+  const care = careTipsFor(p.kind as SwapGroup | null)
+  const faqs = faqsFor(p.kind as SwapGroup | null)
+  return (
         <div style={col('var(--space-5)')} data-product-sheet={p.id}>
           <section>
             <h3 style={eyebrow}>{C.productOn}</h3>
@@ -140,7 +150,5 @@ function ProductSheet({ product: p, onClose }: { product: GuideProductLite; onCl
             <Badge tone="neutral">{p.type}</Badge>
           </div>
         </div>
-      </ModalBody>
-    </Modal>
   )
 }

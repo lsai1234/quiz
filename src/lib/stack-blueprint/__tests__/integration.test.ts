@@ -57,19 +57,11 @@ describe('Feature 3: buildStackBlueprint', () => {
     expect(bp.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}/)
   })
 
-  it('muscle archetype produces muscle-themed stack name', () => {
-    const bp = buildStackBlueprint({ ...BASE_ANSWERS, goals: ['muscle'] }, MOCK_CATALOGUE)
-    expect(['Performance Core Stack', 'Strength Engine Stack']).toContain(bp.stackName)
-  })
-
-  it('fat-loss archetype produces fat-loss-themed stack name', () => {
-    const bp = buildStackBlueprint({ ...BASE_ANSWERS, goals: ['cutting'] }, MOCK_CATALOGUE)
-    expect(['Lean Power Stack', 'Fat Loss Protocol']).toContain(bp.stackName)
-  })
-
-  it('health archetype is used when no specific goal is set', () => {
-    const bp = buildStackBlueprint({ ...BASE_ANSWERS, goals: ['health'] }, MOCK_CATALOGUE)
-    expect(['Daily Charge Stack', 'Foundation Health Stack']).toContain(bp.stackName)
+  it('names the box after them, whatever the goal, with nothing that sounds like a promise', () => {
+    for (const goal of ['muscle', 'cutting', 'health'] as const) {
+      expect(buildStackBlueprint({ ...BASE_ANSWERS, goals: [goal], name: 'Alex' }, MOCK_CATALOGUE).stackName).toBe('Alex’s box')
+      expect(buildStackBlueprint({ ...BASE_ANSWERS, goals: [goal], name: '' }, MOCK_CATALOGUE).stackName).toBe('Your box')
+    }
   })
 
   it('stim-free preference excludes stimulant products from energy slot', () => {

@@ -61,10 +61,16 @@ const PLANES: [string, RGB][] = [
 ]
 
 describe('the consult palette', () => {
-  // The quiz's own colours (2026-11-29): the consult wears the same clothes as
-  // the two quizzes beside it — `globals.css` and `AnswerOption`.
-  it('matches the quiz it sits beside', () => {
-    expect(decl('amp-ground')).toBe('#0a0a0a')
+  it('matches the member hub, as the Quick quiz does', () => {
+    const hub = readFileSync('src/app/hub.css', 'utf8')
+    expect(decl('amp-ground')).toBe(hub.match(/--ground-base:\s*([^;]+);/)![1])
+    expect(decl('amp-glass-solid')).toBe(hub.match(/--surface-1:\s*([^;]+);/)![1])
+    expect(decl('amp-font-display')).toMatch(/^'Big Shoulders Display'/)
+    // No light, no capitals, nothing under 13px.
+    for (const g of ['amp-glow-soft', 'amp-glow', 'amp-glow-strong']) expect(decl(g)).toBe('0 0 transparent')
+    expect(decl('amp-bloom-alpha')).toBe('0')
+    expect(CSS).toMatch(/\.amp-consult \.uppercase \{\s*text-transform: none/)
+    for (const m of CSS.matchAll(/--amp-text-[a-z]+:\s*([\d.]+)rem/g)) expect(Number(m[1])).toBeGreaterThanOrEqual(0.8125)
     expect(decl('amp-volt')).toBe('#00d4ff')
     expect(decl('amp-calm')).toBe('#7dd3fc')
     expect(decl('amp-ink')).toBe('#fafafa')
@@ -72,7 +78,6 @@ describe('the consult palette', () => {
     expect(decl('amp-caution')).toBe('#ffc857')
     expect(decl('amp-go')).toBe('#3ddc97')
     expect(rgba('amp-glass')).toEqual([[255, 255, 255], 0.03])
-    expect(decl('amp-font-display')).toMatch(/^var\(--font-display\)/)
     expect(decl('amp-font-body')).toMatch(/^var\(--font-body\)/)
     expect(decl('amp-radius-tile')).toBe('12px')
   })

@@ -80,7 +80,7 @@ export function rewardLadder(input: {
     if (rate.maxOrderValue == null || !after) return
     const per = sub ? ' a month' : ''
     if (after.price === 0) add('free-delivery', rate.maxOrderValue, 'Free delivery', `from ${formatGBP(rate.maxOrderValue)}${per}`, deliveryBasis)
-    else add('delivery', rate.maxOrderValue, `Delivery ${formatGBP(after.price)}, not ${formatGBP(rate.price)}`, `from ${formatGBP(rate.maxOrderValue)}${per}`, deliveryBasis)
+    else add('delivery', rate.maxOrderValue, `${formatGBP(after.price)} delivery, not ${formatGBP(rate.price)}`, `from ${formatGBP(rate.maxOrderValue)}${per}`, deliveryBasis)
   })
 
   if (!sub) {

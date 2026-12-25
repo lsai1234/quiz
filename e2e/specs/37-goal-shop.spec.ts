@@ -4,8 +4,7 @@ import { founderSessionViaApi } from '../support/accounts'
 
 /**
  * Goal ads send people to the shop (`/shop?goal=…`). The top of the shop is
- * about their goal, "Build my stack" opens the choice between the two quizzes
- * with the goal picked, and the order says where the visit started (the shop)
+ * about their goal, "Build my box" opens that goal's own page, and the order says where the visit started (the shop)
  * apart from which quiz built it.
  */
 
@@ -23,25 +22,18 @@ async function follow(page: Page, link: ReturnType<Page['locator']>, to: RegExp)
     .toBe(true)
 }
 
-test('a goal link opens the shop on that goal, and Build my stack opens the choice with it picked', async ({ page }) => {
+test('a goal link opens the shop on that goal, and Build my box opens that goal’s own page', async ({ page }) => {
   await page.goto('/shop?goal=sleep&utm_source=meta&utm_content=test-shop')
   const banner = page.locator('[data-shop-goal-banner="sleep"]')
-  await expect(banner.getByRole('heading', { name: 'A stack built around your sleep goal' })).toBeVisible({ timeout: 20_000 })
-  await expect(banner).toContainText('Answer a few questions, or let Amp work it out.')
+  await expect(banner.getByRole('heading', { name: /^Sleep better\? We’ll build your box$/ })).toBeVisible({ timeout: 20_000 })
+  await expect(banner).toContainText('Answer a few quick questions and we’ll pick what fits.')
   await expect(banner.getByRole('button', { name: 'Clear the Sleep better filter' })).toBeVisible()
 
-  await follow(page, banner.getByRole('link', { name: /Build my stack/ }), /\/quiz\?goal=sleep/)
-  await expect(page.locator('[data-goal-selected]')).toHaveText(/Sleep better/)
-  const quick = page.getByTestId('goal-start')
-  const consult = page.getByTestId('goal-consult')
-  await expect(quick).toContainText('Quick quiz · about 1 minute')
-  await expect(consult).toContainText('Amp Consult · 1 to 6 minutes')
-  await expect(consult).toHaveAttribute('href', '/consult?goal=sleep')
-  // Equals: the same size, neither bigger.
-  const [a, b] = [await quick.boundingBox(), await consult.boundingBox()]
-  expect(a!.width).toBe(b!.width)
-  expect(a!.height).toBe(b!.height)
-  await expect(page.locator('[data-goal-browse]')).toHaveAttribute('href', '/shop?goal=sleep')
+  await follow(page, banner.locator('[data-shop-goal-build]'), /\/quiz\?goal=sleep/)
+  await expect(page.locator('[data-goal-landing="sleep"]')).toBeVisible()
+  await expect(page.getByTestId('goal-start')).toBeVisible()
+  await expect(page.getByTestId('goal-consult')).toHaveAttribute('href', '/consult?goal=sleep')
+  await expect(page.getByTestId('goal-browse')).toHaveAttribute('href', '/shop?goal=sleep')
 })
 
 test('clearing the goal chip drops the filter and puts the usual banner back', async ({ page }) => {
@@ -64,7 +56,8 @@ test('a goal chip on the home page banner opens the choice for that goal, not th
   await page.goto('/')
   const tile = page.locator('[data-shop-quiz-tile]')
   await expect(tile).toContainText('Quick quiz · about 1 minute')
-  await expect(tile).toContainText('Amp Consult · 1 to 6 minutes')
+  // One quiz at a time: the consult waits on the goal's own screen.
+  await expect(tile).not.toContainText('Amp')
   await follow(page, tile.getByRole('link', { name: 'Build muscle' }), /\/quiz\?goal=muscle/)
   await expect(page.getByTestId('goal-start')).toBeVisible()
   await expect(page.getByTestId('goal-consult')).toBeVisible()
@@ -72,7 +65,7 @@ test('a goal chip on the home page banner opens the choice for that goal, not th
 
 test('an order from a shop goal link, built with the Amp Consult, says so', async ({ page }) => {
   await page.goto('/shop?goal=muscle&utm_source=meta&utm_medium=paid&utm_content=test-shop')
-  await follow(page, page.locator('[data-shop-goal-banner]').getByRole('link', { name: /Build my stack/ }), /\/quiz\?goal=muscle/)
+  await follow(page, page.locator('[data-shop-goal-build]'), /\/quiz\?goal=muscle/)
   await follow(page, page.getByTestId('goal-consult'), /\/consult\?goal=muscle/)
 
   // The consult's goals are broader: Build muscle is its Performance, already picked.
@@ -83,14 +76,13 @@ test('an order from a shop goal link, built with the Amp Consult, says so', asyn
   await page.getByRole('radio', { name: /^Female/ }).click()
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   for (let i = 0; i < 40; i++) {
-    if (await page.getByRole('button', { name: 'What helps' }).count()) break
+    if (await page.locator('[data-reveal-match]').count()) break
     const stop = page.getByRole('button', { name: 'See my results' })
     if (await stop.count()) { await stop.click(); continue }
     const turn = page.getByRole('button', { name: 'Work it out' })
     if (await turn.count()) { await turn.click(); continue }
     await page.getByRole('radiogroup').getByRole('radio').first().click()
   }
-  await page.getByRole('button', { name: 'What helps' }).click()
   await page.getByRole('button', { name: 'Carry on' }).click()
   await page.getByRole('button', { name: /^Nothing yet/ }).click()
   await page.getByRole('button', { name: 'Next', exact: true }).click()

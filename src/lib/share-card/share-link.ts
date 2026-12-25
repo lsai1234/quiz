@@ -1,3 +1,4 @@
+import { SHARED_BOX_NAME } from '@/lib/box-name'
 import { encodeSharePayload } from './codec'
 import type { ShareCardPayload } from './types'
 import type { ShareFormat } from './format'
@@ -95,5 +96,6 @@ export function cardFileName(payload: ShareCardPayload, format: ShareFormat): st
  * than a line anyway.
  */
 export function cardShareText(payload: ShareCardPayload): string {
-  return `My CHRGD stack: ${payload.stackName}.`
+  // Cards made before the plain names still carry one of their own.
+  return payload.stackName === SHARED_BOX_NAME ? 'My getCHRGD box.' : `My getCHRGD box: ${payload.stackName}.`
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   answerRound,
   finishRound,
@@ -12,16 +12,13 @@ import {
   seeTurn,
   settle,
   stopRound,
-  toHelps,
-  type AreaCell,
-  type HeadToHead,
   type Lead,
+  type Match,
   type PatternRound as Round,
+  type RoundView,
+  type Sure,
   type Why,
-  SETTLE_IN,
 } from '@/lib/consult/patterns/round'
-import { SIGNPOSTS } from '@/lib/consult/patterns/sources'
-import type { Finding, Verdict } from '@/lib/consult/patterns/verdict'
 import type { PatternId } from '@/lib/consult/patterns/patterns'
 import { haptic, stateTransition } from '@/lib/consult/motion'
 import { NextButton, QuietLink, Tile, radioArrows } from '../controls'
@@ -45,7 +42,6 @@ const label = {
   fontFamily: 'var(--amp-font-label)',
   fontSize: 'var(--amp-text-data)',
   letterSpacing: 'var(--amp-tracking-data)',
-  textTransform: 'uppercase',
 } as const
 
 export function PatternRound({ answers, onAnswer, comfort, onNext }: SceneProps) {
@@ -77,9 +73,6 @@ export function PatternRound({ answers, onAnswer, comfort, onNext }: SceneProps)
       }
       return (
         <div className="flex flex-col" style={{ gap: 'var(--amp-space-4)' }}>
-          <ReadBar value={view.progress} settling={view.settling} />
-          {view.leads.length > 0 && <Leads leads={view.leads} compact />}
-          {view.headToHead && <HeadToHeadBar pair={view.headToHead} />}
           <div
             role="radiogroup"
             aria-label={q.text}
@@ -106,7 +99,6 @@ export function PatternRound({ answers, onAnswer, comfort, onNext }: SceneProps)
             </NextButton>
           )}
           {view.why && <WhyLine why={view.why} />}
-          <AreaMap areas={view.areas} />
           {view.canStop && (
             <div className="flex justify-center">
               <QuietLink icon="bolt" onClick={() => write(stopRound(answers))}>
@@ -121,7 +113,6 @@ export function PatternRound({ answers, onAnswer, comfort, onNext }: SceneProps)
     case 'turn':
       return (
         <div className="flex flex-col" style={{ gap: 'var(--amp-space-5)' }}>
-          <ReadBar value={view.progress} settling={null} />
           <Leads leads={view.leads} />
           {view.steady.length > 0 && <p style={{ color: 'var(--amp-ink-2)', fontSize: 'var(--amp-text-meta)' }}>{fillCopy(C.turn.steady, { a: andList(view.steady) })}</p>}
           <NextButton onClick={() => write(seeTurn(answers))}>{C.turn.button}</NextButton>
@@ -131,101 +122,38 @@ export function PatternRound({ answers, onAnswer, comfort, onNext }: SceneProps)
     case 'reveal':
       return (
         <Reveal
-          verdict={view.verdict}
-          feedback={view.feedback}
-          canKeepGoing={view.canKeepGoing}
-          onSay={(id, said) => write(sayOf(answers, id, said))}
+          view={view}
+          onSay={(id) => write(sayOf(answers, id, 'not-quite'))}
           onSettle={(id) => write(settle(answers, id))}
           onKeepGoing={() => write(keepGoing(answers))}
-          onNext={() => write(toHelps(answers))}
+          onNext={() => {
+            write(finishRound(answers))
+            onNext?.()
+          }}
         />
-      )
-
-    case 'helps':
-      return (
-        <div className="flex flex-col" style={{ gap: 'var(--amp-space-5)' }}>
-          {view.signposts.length > 0 && <Signposts ids={view.signposts.map((s) => s.id)} />}
-          {view.habits.length > 0 && (
-            <Section title={C.helps.habits}>
-              <ul className="flex flex-col" style={{ gap: 'var(--amp-space-2)' }}>
-                {view.habits.map((h) => (
-                  <li key={h.id} className="flex" style={{ gap: 'var(--amp-space-2)', alignItems: 'flex-start' }}>
-                    <span aria-hidden style={{ color: 'var(--amp-go)', paddingTop: 'var(--amp-space-1)' }}>
-                      <Glyph name="check" size={14} />
-                    </span>
-                    <span>{h.text}</span>
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          )}
-          {view.tests.map((t) => (
-            <Card key={`${t.a}-${t.b}`} tone="sun">
-              <p style={{ ...label, color: 'var(--amp-sun)' }}>{C.helps.testTitle}</p>
-              <p style={{ marginTop: 'var(--amp-space-2)' }}>
-                <Filled line={C.helps.test} a={t.a} b={t.b} habit={lowerFirst(t.habit)} />
-              </p>
-            </Card>
-          ))}
-          <p style={{ color: 'var(--amp-ink-2)', fontSize: 'var(--amp-text-meta)' }}>{C.helps.next}</p>
-          <NextButton
-            onClick={() => {
-              write(finishRound(answers))
-              onNext?.()
-            }}
-          >
-            Carry on
-          </NextButton>
-        </div>
       )
   }
 }
 
 /* ── The parts ──────────────────────────────────────────────────────────── */
 
-/** How far along Amp's read is: a bar that fills as Amp gets surer. No numbers, never backwards. */
-function ReadBar({ value, settling }: { value: number; settling: { name: string; asked: number; of: number } | null }) {
-  const pct = Math.round(Math.max(0, Math.min(1, value)) * 100)
-  const words = pct < 25 ? 'Getting the big picture' : pct < 55 ? 'Taking shape' : pct < 85 ? 'Getting clearer' : 'Nearly there'
-  return (
-    <div className="flex flex-col" style={{ gap: 'var(--amp-space-1)' }}>
-      <div className="flex items-baseline justify-between" style={{ gap: 'var(--amp-space-2)' }}>
-        <span style={{ ...label, color: 'var(--amp-accent)' }}>{settling ? `Settling: ${settling.name}` : 'Amp’s read'}</span>
-        <span style={{ ...label, color: 'var(--amp-ink-2)' }}>{settling ? `${Math.min(settling.asked + 1, settling.of)} of ${settling.of}` : words}</span>
-      </div>
-      <div
-        role="progressbar"
-        aria-label="How far along Amp’s read is"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={pct}
-        aria-valuetext={words}
-        style={{ height: 'var(--amp-space-1)', borderRadius: 'var(--amp-radius-pill)', background: 'var(--amp-edge-strong)', overflow: 'hidden' }}
-      >
-        <div style={{ width: `${pct}%`, height: '100%', borderRadius: 'var(--amp-radius-pill)', background: 'var(--amp-accent)', boxShadow: '0 0 var(--amp-space-2) var(--amp-accent-glow)', transition: stateTransition('width') }} />
-      </div>
-    </div>
-  )
-}
-
 /** The leads: names and dots for how sure Amp is. */
-function Leads({ leads, compact = false }: { leads: Lead[]; compact?: boolean }) {
+function Leads({ leads }: { leads: Lead[] }) {
   return (
     <div
       className="flex flex-col"
       style={{
-        gap: compact ? 'var(--amp-space-1)' : 'var(--amp-space-2)',
-        padding: compact ? 'var(--amp-space-2) var(--amp-space-3)' : 'var(--amp-space-3) var(--amp-space-4)',
+        gap: 'var(--amp-space-2)',
+        padding: 'var(--amp-space-3) var(--amp-space-4)',
         border: 'var(--amp-hairline) solid var(--amp-edge-strong)',
         borderRadius: 'var(--amp-radius-tile)',
         background: 'var(--amp-glass)',
       }}
     >
-      <p style={{ ...label, color: 'var(--amp-ink-2)' }}>Leads</p>
-      <ul className="flex flex-col" style={{ gap: compact ? 'var(--amp-space-1)' : 'var(--amp-space-2)' }}>
+      <ul className="flex flex-col" style={{ gap: 'var(--amp-space-2)' }}>
         {leads.map((l) => (
           <li key={l.id} className="flex items-center justify-between" style={{ gap: 'var(--amp-space-3)' }}>
-            <span style={{ fontFamily: 'var(--amp-font-display)', fontWeight: 'var(--amp-weight-medium)', fontSize: compact ? 'var(--amp-text-meta)' : 'var(--amp-text-body)' }}>{l.name}</span>
+            <span style={{ fontWeight: 'var(--amp-weight-medium)', fontSize: 'var(--amp-text-body)' }}>{l.name}</span>
             <Dots n={l.dots} name={l.name} />
           </li>
         ))}
@@ -251,24 +179,6 @@ function Dots({ n, name }: { n: number; name: string }) {
         />
       ))}
     </span>
-  )
-}
-
-/** Two lookalikes, and which way the answers lean between them. */
-function HeadToHeadBar({ pair }: { pair: HeadToHead }) {
-  const a = Math.round(pair.share * 100)
-  return (
-    <div className="flex flex-col" style={{ gap: 'var(--amp-space-1)' }}>
-      <p style={{ ...label, color: 'var(--amp-ink-2)' }}>Head to head</p>
-      <div role="img" aria-label={`${pair.a.name} against ${pair.b.name}: leaning ${a >= 50 ? pair.a.name : pair.b.name}`} className="flex" style={{ height: 'var(--amp-space-2)', gap: 'var(--amp-hairline)', borderRadius: 'var(--amp-radius-pill)', overflow: 'hidden' }}>
-        <span aria-hidden style={{ width: `${a}%`, background: 'var(--amp-sun)', transition: stateTransition('width') }} />
-        <span aria-hidden style={{ flex: 1, background: 'var(--amp-accent)' }} />
-      </div>
-      <div className="flex justify-between" style={{ gap: 'var(--amp-space-2)', fontSize: 'var(--amp-text-meta)', fontWeight: 'var(--amp-weight-medium)' }}>
-        <span style={{ color: 'var(--amp-sun)' }}>{pair.a.name}</span>
-        <span style={{ color: 'var(--amp-accent)', textAlign: 'right' }}>{pair.b.name}</span>
-      </div>
-    </div>
   )
 }
 
@@ -303,239 +213,155 @@ function Filled({ line, a, b, habit }: { line: string; a?: string; b?: string; h
   )
 }
 
-/** The twelve areas of life, filling in as they're asked about. */
-function AreaMap({ areas }: { areas: AreaCell[] }) {
-  return (
-    <div className="flex flex-col" style={{ gap: 'var(--amp-space-1)' }}>
-      <p style={{ ...label, color: 'var(--amp-ink-2)' }}>Covered so far</p>
-      <ul className="grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 'var(--amp-space-1)' }}>
-        {areas.map((c) => {
-          const tone = c.state === 'stands-out' ? 'var(--amp-accent)' : c.state === 'steady' ? 'var(--amp-go)' : 'var(--amp-ink-2)'
-          const words = c.state === 'stands-out' ? 'something stands out' : c.state === 'steady' ? 'looks steady' : 'not asked yet'
-          return (
-            <li
-              key={c.id}
-              aria-label={`${c.label}: ${words}`}
-              className="text-center"
-              style={{
-                padding: 'var(--amp-space-1)',
-                fontSize: 'var(--amp-text-data)',
-                lineHeight: 'var(--amp-leading-tight)',
-                color: tone,
-                border: `var(--amp-hairline) solid ${c.state === 'stands-out' ? 'var(--amp-accent-line)' : c.state === 'steady' ? 'var(--amp-go-line)' : 'var(--amp-edge)'}`,
-                background: c.state === 'stands-out' ? 'var(--amp-accent-fill)' : c.state === 'steady' ? 'var(--amp-go-fill)' : 'transparent',
-                borderRadius: 'var(--amp-radius-chip)',
-                transition: stateTransition('background-color', 'border-color', 'color'),
-              }}
-            >
-              {c.label}
-            </li>
-          )
-        })}
-      </ul>
-    </div>
-  )
-}
-
 /* ── The reveal ─────────────────────────────────────────────────────────── */
 
+type RevealView = Extract<RoundView, { kind: 'reveal' }>
+
+/**
+ * The end of the round: always the closest match (the frame above names it),
+ * how sure Amp is, what they said that points to it, and the first thing to
+ * try. The other leads are a tap away.
+ */
 function Reveal({
-  verdict,
-  feedback,
-  canKeepGoing,
+  view,
   onSay,
   onSettle,
   onKeepGoing,
   onNext,
 }: {
-  verdict: Verdict
-  feedback: Round['feedback']
-  canKeepGoing: boolean
-  onSay: (id: PatternId, said: 'right' | 'not-quite') => void
+  view: RevealView
+  /** "Not me", or taking that back. */
+  onSay: (id: PatternId) => void
   onSettle: (id: PatternId) => void
   onKeepGoing: () => void
   onNext: () => void
 }) {
-  const causes = verdict.findings.filter((f) => f.kind !== 'reassurance')
-  const reassure = verdict.findings.filter((f) => f.kind === 'reassurance')
+  const [top, ...also] = view.matches
   return (
-    <div className="flex flex-col" style={{ gap: 'var(--amp-space-5)' }}>
-      {verdict.signposts.length > 0 && <Signposts ids={verdict.signposts} />}
-      {causes.map((f) => (
-        <FindingCard key={f.id} finding={f} said={feedback[f.id]} onSay={(s) => onSay(f.id, s)} />
-      ))}
-      {reassure.map((f) => (
-        <Card key={f.id} tone="go">
-          <p style={{ ...label, color: 'var(--amp-go)' }}>{C.reveal.reassurance}</p>
-          <h2 style={{ fontFamily: 'var(--amp-font-display)', fontWeight: 'var(--amp-weight-bold)', fontSize: 'var(--amp-text-lead)', marginTop: 'var(--amp-space-1)' }}>{f.name}</h2>
-          <p style={{ color: 'var(--amp-ink-2)', marginTop: 'var(--amp-space-1)' }}>{f.line}</p>
+    <div className="flex flex-col" style={{ gap: 'var(--amp-space-5)' }} data-reveal-match={top?.id ?? 'none'}>
+      {/* Professional help first, and nothing is sold on the strength of it. */}
+      {view.signposts.map((s) => (
+        <Card key={s.id} tone="caution">
+          <p style={{ color: 'var(--amp-caution)', fontWeight: 'var(--amp-weight-medium)' }}>{C.reveal.signpost}</p>
+          <p style={{ marginTop: 'var(--amp-space-1)' }}>{s.text}</p>
         </Card>
       ))}
-      {verdict.possible.length > 0 && (
-        <Section title={C.reveal.closerLook}>
-          <ul className="flex flex-col" style={{ gap: 'var(--amp-space-3)' }}>
-            {verdict.possible.map((p) => (
-              <li key={p.id} className="flex flex-col" style={{ gap: 'var(--amp-space-1)' }}>
-                <span style={{ fontFamily: 'var(--amp-font-display)', fontWeight: 'var(--amp-weight-medium)' }}>{p.name}</span>
-                <span style={{ color: 'var(--amp-ink-2)', fontSize: 'var(--amp-text-meta)' }}>{p.line}</span>
-                {p.settle.length > 0 && (
-                  <div>
-                    <QuietLink icon="bolt" onClick={() => onSettle(p.id)}>
-                      {fillCopy(C.reveal.settle, { n: Math.min(SETTLE_IN, p.settle.length) })}
-                    </QuietLink>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Section>
+      {top && (
+        <>
+          <div className="flex flex-col" style={{ gap: 'var(--amp-space-2)' }}>
+            <SureBars sure={top.sure} />
+            {top.sure === 1 && <p style={{ color: 'var(--amp-ink-2)', fontSize: 'var(--amp-text-meta)' }}>{view.verdict.hungTogether ? C.reveal.nothingStrong : C.reveal.pulled}</p>}
+          </div>
+          <Told items={top.told} />
+          {top.tryFirst && (
+            <Card tone="accent">
+              <h2 style={{ fontWeight: 'var(--amp-weight-bold)' }}>{C.reveal.tryFirst}</h2>
+              <p style={{ color: 'var(--amp-ink-2)', marginTop: 'var(--amp-space-1)' }}>{top.tryFirst}</p>
+            </Card>
+          )}
+          <MatchLinks match={top} onSay={onSay} onSettle={onSettle} />
+        </>
       )}
-      {verdict.unsure.length > 0 && (
-        <Section title={C.reveal.cantTell}>
-          {verdict.unsure.map((u) => (
-            <p key={`${u.a}-${u.b}`} style={{ color: 'var(--amp-ink-2)' }}>
-              <Filled line={C.reveal.cantTellLine} a={patternName(verdict, u.a)} b={patternName(verdict, u.b)} />
-            </p>
+      {also.length > 0 && (
+        <ul className="flex flex-col">
+          {also.map((m) => (
+            <AlsoPossible key={m.id} match={m} onSay={onSay} onSettle={onSettle} />
           ))}
-        </Section>
+        </ul>
       )}
-      {verdict.ruledOut.length > 0 && (
-        <p style={{ color: 'var(--amp-ink-2)', fontSize: 'var(--amp-text-meta)' }}>
-          <span style={{ ...label, color: 'var(--amp-ink-2)' }}>{C.reveal.alsoChecked} · </span>
-          {fillCopy(C.reveal.setAside, { a: andList(verdict.ruledOut.map((r) => r.name)) })}
+      {view.dismissed.map((d) => (
+        <p key={d.id} style={{ color: 'var(--amp-ink-2)', fontSize: 'var(--amp-text-meta)' }}>
+          {fillCopy(C.reveal.notMeDone, { a: d.name })} <QuietLink onClick={() => onSay(d.id)}>{C.reveal.putBack}</QuietLink>
         </p>
-      )}
+      ))}
       <div className="flex flex-col" style={{ gap: 'var(--amp-space-2)' }}>
-        <NextButton onClick={onNext}>{C.helps.heading}</NextButton>
-        {canKeepGoing && <Plain onClick={onKeepGoing}>{C.reveal.keepGoing}</Plain>}
+        <NextButton onClick={onNext}>{C.reveal.button}</NextButton>
+        <p style={{ color: 'var(--amp-ink-2)', fontSize: 'var(--amp-text-meta)', textAlign: 'center' }}>{C.reveal.next}</p>
+        {view.canKeepGoing && <Plain onClick={onKeepGoing}>{C.reveal.keepGoing}</Plain>}
       </div>
     </div>
   )
 }
 
-function patternName(v: Verdict, id: string): string {
-  return v.findings.find((f) => f.id === id)?.name ?? v.possible.find((p) => p.id === id)?.name ?? id
-}
-
-/** One finding: "this, not that, because…", and the person's say. */
-function FindingCard({ finding: f, said, onSay }: { finding: Finding; said: 'right' | 'not-quite' | undefined; onSay: (said: 'right' | 'not-quite') => void }) {
-  const signpost = f.kind === 'signpost'
-  const lookalikes = contrastsShown(f)
+/** How sure Amp is: three bars, and the words for it. */
+function SureBars({ sure }: { sure: Sure }) {
   return (
-    <Card tone={signpost ? 'caution' : 'accent'}>
-      <p style={{ ...label, color: signpost ? 'var(--amp-caution)' : 'var(--amp-accent)' }}>{signpost ? C.reveal.gp : f.sureness === 'Measured' ? C.reveal.measured : C.reveal.likely}</p>
-      <h2 style={{ fontFamily: 'var(--amp-font-display)', fontWeight: 'var(--amp-weight-bold)', fontSize: 'var(--amp-text-lead)', marginTop: 'var(--amp-space-1)' }}>
-        {f.name}
-        {lookalikes[0] && <span style={{ color: 'var(--amp-ink-2)', fontWeight: 'var(--amp-weight-medium)' }}>, not {lowerFirst(lookalikes[0].rivalName)}</span>}
-      </h2>
-      <p style={{ color: 'var(--amp-ink-2)', marginTop: 'var(--amp-space-1)' }}>{f.line}</p>
-      {f.because.length > 0 && (
-        <Reasons title={C.reveal.because} items={f.because.map((r) => r.text)} mark="yes" />
-      )}
-      {lookalikes.map((c) => (
-        <Reasons key={c.rival} title={fillCopy(C.reveal.notBecause, { a: lowerFirst(c.rivalName) })} items={c.items} mark="no" />
-      ))}
-      <div className="flex" role="group" aria-label={`Does ${f.name} sound like you?`} style={{ gap: 'var(--amp-space-2)', marginTop: 'var(--amp-space-3)' }}>
-        <Say on={said === 'right'} onClick={() => onSay('right')}>
-          Sounds right
-        </Say>
-        <Say on={said === 'not-quite'} onClick={() => onSay('not-quite')}>
-          Not quite
-        </Say>
-      </div>
-      {said === 'not-quite' && (
-        <p style={{ color: 'var(--amp-ink-2)', fontSize: 'var(--amp-text-meta)', marginTop: 'var(--amp-space-2)' }}>{C.reveal.notQuite}</p>
-      )}
-    </Card>
+    <p className="flex items-center" style={{ gap: 'var(--amp-space-2)', fontWeight: 'var(--amp-weight-medium)' }} data-sure={sure}>
+      <span aria-hidden className="inline-flex" style={{ gap: 'var(--amp-space-1)' }}>
+        {[1, 2, 3].map((i) => (
+          <span key={i} style={{ width: 'var(--amp-space-6)', height: 'var(--amp-space-1)', borderRadius: 'var(--amp-radius-pill)', background: i <= sure ? 'var(--amp-ink)' : 'var(--amp-edge-strong)' }} />
+        ))}
+      </span>
+      {sure === 3 ? C.reveal.sure3 : sure === 2 ? C.reveal.sure2 : C.reveal.sure1}
+    </p>
   )
 }
 
-/** Lookalikes on a finding's card: the closest two at most. */
-const CONTRASTS_SHOWN = 2
-/** Reasons under each lookalike, at most. */
-const CONTRAST_REASONS = 3
-
-/**
- * "Not that, because…" for the closest lookalikes only. The rival's own tells
- * the answers went against come first, as they say most about why not; then
- * what pointed this way, unless "Because" has already said it. A lookalike
- * with nothing new to say is left off.
- */
-function contrastsShown(f: Finding): { rival: string; rivalName: string; items: string[] }[] {
-  const said = new Set(f.because.map((r) => r.text))
-  return f.contrasts
-    .map((c) => {
-      const items = [...new Set([...c.notBecause, ...c.because].map((r) => r.text))].filter((t) => !said.has(t)).slice(0, CONTRAST_REASONS)
-      items.forEach((t) => said.add(t))
-      return { rival: c.rival, rivalName: c.rivalName, items }
-    })
-    .filter((c) => c.items.length > 0)
-    .slice(0, CONTRASTS_SHOWN)
-}
-
-function Reasons({ title, items, mark }: { title: string; items: string[]; mark: 'yes' | 'no' }) {
-  const unique = [...new Set(items)].slice(0, 4)
-  if (!unique.length) return null
+/** What they said that points to it, a line each. */
+function Told({ items }: { items: string[] }) {
+  if (!items.length) return null
   return (
-    <div className="flex flex-col" style={{ gap: 'var(--amp-space-1)', marginTop: 'var(--amp-space-3)' }}>
-      <p style={{ ...label, color: 'var(--amp-ink-2)' }}>{title}</p>
-      <ul className="flex flex-col" style={{ gap: 'var(--amp-space-1)' }}>
-        {unique.map((t) => (
-          <li key={t} className="flex" style={{ gap: 'var(--amp-space-2)', alignItems: 'flex-start', fontSize: 'var(--amp-text-meta)' }}>
-            <span aria-hidden style={{ color: mark === 'yes' ? 'var(--amp-go)' : 'var(--amp-ink-2)', paddingTop: 'var(--amp-hairline)' }}>
-              <Glyph name={mark === 'yes' ? 'check' : 'close'} size={12} />
-            </span>
-            <span>{t}</span>
+    <section>
+      <h2 style={{ fontWeight: 'var(--amp-weight-bold)' }}>{C.reveal.told}</h2>
+      <ul className="flex flex-col" style={{ marginTop: 'var(--amp-space-1)' }}>
+        {items.map((t) => (
+          <li key={t} style={{ padding: 'var(--amp-space-3) 0', borderBottom: 'var(--amp-hairline) solid var(--amp-edge-strong)' }}>
+            {t}
           </li>
         ))}
       </ul>
+    </section>
+  )
+}
+
+function MatchLinks({ match: m, onSay, onSettle }: { match: Match; onSay: (id: PatternId) => void; onSettle: (id: PatternId) => void }) {
+  return (
+    <div className="flex flex-wrap" style={{ gap: 'var(--amp-space-1) var(--amp-space-4)' }}>
+      {m.settleIn > 0 && (
+        <QuietLink icon="bolt" onClick={() => onSettle(m.id)}>
+          {fillCopy(C.reveal.settle, { n: m.settleIn })}
+        </QuietLink>
+      )}
+      <QuietLink onClick={() => onSay(m.id)} aria-label={`${C.reveal.notMe}: ${m.name}`}>
+        {C.reveal.notMe}
+      </QuietLink>
     </div>
   )
 }
 
-function Say({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+function AlsoPossible({ match: m, onSay, onSettle }: { match: Match; onSay: (id: PatternId) => void; onSettle: (id: PatternId) => void }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className="amp-press flex-1"
-      style={{
-        minHeight: 'var(--amp-target)',
-        borderRadius: 'var(--amp-radius-tile)',
-        border: `var(--amp-hairline) solid ${on ? 'var(--amp-accent)' : 'var(--amp-edge-strong)'}`,
-        background: on ? 'var(--amp-accent-fill)' : 'var(--amp-glass)',
-        color: 'var(--amp-ink)',
-        fontWeight: 'var(--amp-weight-medium)',
-        transition: stateTransition('background-color', 'border-color'),
-      }}
-    >
-      {children}
-    </button>
-  )
-}
-
-/** Professional help: shown first, and nothing is sold on the strength of it. */
-function Signposts({ ids }: { ids: string[] }) {
-  return (
-    <div className="flex flex-col" style={{ gap: 'var(--amp-space-2)' }}>
-      {ids.map((id) => {
-        const s = SIGNPOSTS.find((x) => x.id === id)
-        if (!s) return null
-        return (
-          <Card key={id} tone="caution">
-            <p style={{ ...label, color: 'var(--amp-caution)' }}>{C.helps.signpost}</p>
-            <p style={{ marginTop: 'var(--amp-space-1)' }}>{s.text}</p>
-          </Card>
-        )
-      })}
-    </div>
+    <li style={{ borderBottom: 'var(--amp-hairline) solid var(--amp-edge-strong)' }} data-also={m.id}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        className="amp-press flex w-full items-center justify-between text-left"
+        style={{ gap: 'var(--amp-space-3)', minHeight: 'var(--amp-target)', color: 'var(--amp-ink)' }}
+      >
+        <span>
+          <span style={{ color: 'var(--amp-ink-2)' }}>{C.reveal.also}: </span>
+          {m.name}
+        </span>
+        <span aria-hidden className="inline-flex shrink-0" style={{ transform: open ? 'rotate(90deg)' : undefined, transition: stateTransition('transform') }}>
+          <Glyph name="next" size={14} />
+        </span>
+      </button>
+      <div id={id} hidden={!open} style={{ paddingBottom: 'var(--amp-space-3)' }}>
+        <p style={{ color: 'var(--amp-ink-2)' }}>{m.line}</p>
+        <Told items={m.told} />
+        <MatchLinks match={m} onSay={onSay} onSettle={onSettle} />
+      </div>
+    </li>
   )
 }
 
 /* ── Small building blocks ──────────────────────────────────────────────── */
 
-function Card({ tone, children }: { tone: 'accent' | 'go' | 'caution' | 'sun'; children: ReactNode }) {
+function Card({ tone, children }: { tone: 'accent' | 'caution'; children: ReactNode }) {
   return (
     <section
       className="amp-anim-rise"
@@ -546,15 +372,6 @@ function Card({ tone, children }: { tone: 'accent' | 'go' | 'caution' | 'sun'; c
         background: `var(--amp-${tone}-fill)`,
       }}
     >
-      {children}
-    </section>
-  )
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col" style={{ gap: 'var(--amp-space-2)' }}>
-      <h2 style={{ ...label, color: 'var(--amp-ink-2)' }}>{title}</h2>
       {children}
     </section>
   )

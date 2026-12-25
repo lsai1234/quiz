@@ -1,6 +1,6 @@
 /**
  * The Christmas giveaway ends with 2026 (midnight UK time, which is UTC in
- * winter): from 1 January the results page shows "Save your stack" in the
+ * winter): from 1 January the results page shows "Save your box" in the
  * giveaway's place and the email step never blocks, whatever the campaign's
  * own closing date says. The terms page stays live. Move this for a future
  * giveaway.

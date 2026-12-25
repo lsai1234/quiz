@@ -1,5 +1,7 @@
 'use client'
 
+import { QuizStop } from '@/components/quiz/quick/QuizStop'
+import type { StopReason } from '@/lib/consult/circuit'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuizStore } from '@/lib/store'
 import { HealthDataConsent, healthDataConsentRecord } from '@/components/legal/HealthDataConsent'
@@ -256,7 +258,9 @@ export function QuizV2({ onComplete, reducedMotion }: Props) {
 
   // Local mirrors for the compound personal screen, committed on Continue.
   const [localName, setLocalName] = useState(state.form.name)
-  const [localAge, setLocalAge] = useState<AgeBracket | ''>(state.form.ageBracket ?? '')
+  /** An answer that ends the quiz without a box. */
+  const [stop, setStop] = useState<StopReason | null>(null)
+  const [localAge, setLocalAge] = useState<AgeBracket | 'under-18' | ''>(state.form.ageBracket ?? '')
   const [localGender, setLocalGender] = useState<Gender | ''>(state.form.gender ?? '')
   const [localWeight, setLocalWeight] = useState<WeightBand | ''>(state.form.weightBand ?? '')
 
@@ -654,6 +658,12 @@ export function QuizV2({ onComplete, reducedMotion }: Props) {
 
   const onContinue = () => {
     if (onReview) { finish(); return }
+    // The same stops as the Quick quiz. Nothing about the answer is kept.
+    if (isForm && localAge === 'under-18') { setStop('under-18'); return }
+    if (isSafety && (multiPicks.includes('pregnancy') || multiPicks.includes('kidney-liver'))) {
+      setStop(multiPicks.includes('pregnancy') ? 'pregnancy' : 'kidney-liver')
+      return
+    }
     if (isProtein) reportProtein()
     if (isForm) { commitPersonal(); return }
     if (isGoals) {
@@ -681,6 +691,8 @@ export function QuizV2({ onComplete, reducedMotion }: Props) {
         // the estimate anchors the estimate. See ProteinCheck.
         hint: isProtein ? BASIS_LINE[proteinBasis(state)] : current!.hint,
       }
+
+  if (stop) return <QuizStop reason={stop} onChange={() => setStop(null)} />
 
   return (
     <div
@@ -1055,8 +1067,9 @@ function GoalGrids({
 
 /** Age bands read as prose, not as their ids — "Under 25", and en-dashes in
  *  the ranges. Same labels v1 shows, so the two screens match. */
-const AGE_CHOICES: Array<[AgeBracket, string]> = [
-  ['16-24', 'Under 25'],
+const AGE_CHOICES: Array<[AgeBracket | 'under-18', string]> = [
+  ['under-18', 'Under 18'],
+  ['16-24', '18\u201324'],
   ['25-34', '25\u201334'],
   ['35-44', '35\u201344'],
   ['45+', '45+'],
@@ -1090,7 +1103,7 @@ function PersonalFields({
   name, onName, age, onAge, gender, onGender, weight, onWeight, onSubmit,
 }: {
   name: string; onName: (v: string) => void
-  age: AgeBracket | ''; onAge: (v: AgeBracket) => void
+  age: AgeBracket | 'under-18' | ''; onAge: (v: AgeBracket | 'under-18') => void
   gender: Gender | ''; onGender: (v: Gender | '') => void
   weight: WeightBand | ''; onWeight: (v: WeightBand | '') => void
   /** Enter in the name field continues, once an age is chosen. */

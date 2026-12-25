@@ -1,6 +1,7 @@
 'use client'
 
-import { useMemo } from 'react'
+import Link from 'next/link'
+import { useMemo, type ReactNode } from 'react'
 import { Eyebrow } from './Eyebrow'
 import { Button, EmptyState, Modal, ModalBody, ModalHeader } from '@/components/system'
 import { ProductTile } from '@/components/stack-review/ProductTile'
@@ -81,9 +82,11 @@ interface Props {
    * just lost, which is the opposite of the invitation the email made.
    */
   focusSwapGroup?: string | null
+  /** Shown above the list: one product at a first-time price. */
+  first?: ReactNode
 }
 
-export function AddProductSheet({ subscription, catalogue, onAdd, onClose, focusSwapGroup }: Props) {
+export function AddProductSheet({ subscription, catalogue, onAdd, onClose, focusSwapGroup, first }: Props) {
 
   const inStack = useMemo(() => new Set(subscription.lines.map((l) => l.productId)), [subscription.lines])
 
@@ -122,6 +125,13 @@ export function AddProductSheet({ subscription, catalogue, onAdd, onClose, focus
       <ModalHeader eyebrow="Add to your stack" title="What would you like to add?" />
 
       <ModalBody className="space-y-5">
+        <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+          Or put anything in the shop in your next box, once, with no delivery charge.{' '}
+          <Link href="/shop" className="underline text-[var(--ink-1)]">
+            Open the shop
+          </Link>
+        </p>
+        {first}
         {focused.length > 0 && (
           <div>
             <Eyebrow color="var(--accent)" className="mb-2">In place of what you lost</Eyebrow>

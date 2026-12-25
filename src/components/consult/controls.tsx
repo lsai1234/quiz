@@ -108,7 +108,7 @@ export function Tile({
   )
   // The quiz's answer title: Space Grotesk, medium, at body size.
   const title = (
-    <span style={{ fontFamily: 'var(--amp-font-display)', fontWeight: 'var(--amp-weight-medium)', fontSize: 'var(--amp-text-body)', lineHeight: 'var(--amp-leading-tight)' }}>
+    <span style={{ fontWeight: 'var(--amp-weight-medium)', fontSize: 'var(--amp-text-body)', lineHeight: 'var(--amp-leading-tight)' }}>
       {label}
     </span>
   )
@@ -397,13 +397,12 @@ export function NextButton({ children = 'Next', ready = true, nudge, resetKey, d
         style={{
           minHeight: 'calc(var(--amp-target) + var(--amp-space-1))',
           borderRadius: 'var(--amp-radius-tile)',
-          // The original quiz's button: a solid white face, dark type.
-          background: dim ? 'var(--amp-glass-raised)' : 'var(--amp-ink)',
+          // The hub's one button: solid cyan, dark type.
+          background: dim ? 'var(--amp-glass-raised)' : 'var(--amp-accent)',
           color: dim ? 'var(--amp-ink-3)' : 'var(--amp-ink-on-accent)',
           boxShadow: dim ? 'none' : 'var(--amp-glow-soft)',
           border: `var(--amp-hairline) solid ${dim ? 'var(--amp-edge)' : 'transparent'}`,
-          // The quiz's Continue: Space Grotesk, semibold, a little tracked.
-          fontFamily: 'var(--amp-font-display)',
+          fontFamily: 'var(--amp-font-body)',
           fontWeight: 'var(--amp-weight-bold)',
           fontSize: 'var(--amp-text-body)',
           letterSpacing: 'var(--amp-tracking-button)',

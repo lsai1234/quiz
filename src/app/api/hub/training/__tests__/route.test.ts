@@ -123,7 +123,9 @@ describe('/api/hub/training', () => {
     let state = await json(await post({ action: 'build', prefs: { ...s.draft, equipment: 'gym', experience: 'some' } }))
 
     state = await json(await post({ action: 'prefs', patch: { days: [0, 1, 3, 4], equipment: 'home' } }))
-    expect(state.plan!.sessions.filter((x) => x.type === 'strength').map((x) => x.type === 'strength' && x.template)).toEqual(['upper', 'lower', 'upper', 'lower'])
+    // In turn, upper then lower. The joining week starts at the first training day left, so the day decides where the turn begins.
+    const turns = state.plan!.sessions.flatMap((x) => (x.type === 'strength' ? [x.template] : []))
+    expect([...turns].sort()).toEqual(['lower', 'lower', 'upper', 'upper'])
 
     state = await json(await post({ action: 'add-activity', day: 6, kind: 'yoga', minutes: 60 }))
     const yoga = state.plan!.sessions.find((x) => x.type === 'activity' && x.activity === 'yoga')!

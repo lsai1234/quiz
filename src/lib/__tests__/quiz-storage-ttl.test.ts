@@ -11,11 +11,11 @@ import { QUIZ_STATE_TTL_MS, useQuizStore } from '@/lib/store'
 
 const KEY = 'chrgd-quiz'
 
-function write(savedAt: number | undefined) {
+function write(savedAt: number | undefined, version = 2) {
   window.localStorage.setItem(
     KEY,
     JSON.stringify({
-      version: 1,
+      version,
       state: {
         answers: { name: 'Sam', safetyFlags: ['pregnancy'] },
         step: 3,
@@ -42,6 +42,23 @@ describe('persisted quiz state', () => {
     await rehydrate()
     expect(useQuizStore.getState().answers.name).toBe('Sam')
     expect(useQuizStore.getState().step).toBe(3)
+  })
+
+  it('starts afresh from the quiz before this one, whose answers don’t fit', async () => {
+    write(Date.now() - 1000, 1)
+    await rehydrate()
+    expect(useQuizStore.getState().answers.name).not.toBe('Sam')
+    expect(useQuizStore.getState().step).toBe(0)
+  })
+
+  it('brings a finished box back after a reload, but never a consult’s', async () => {
+    const box = { id: 'b1', stackName: 'Your box', slots: [] } as never
+    useQuizStore.getState().setStackBlueprint(box)
+    expect(JSON.parse(window.localStorage.getItem(KEY)!).state.stackBlueprint).toEqual(box)
+    useQuizStore.getState().setConsultExclusions({ consultId: 'c1', excluded: ['omega-3'] as never, pharmacistNote: true })
+    expect(JSON.parse(window.localStorage.getItem(KEY)!).state.stackBlueprint).toBeNull()
+    expect(window.localStorage.getItem(KEY)).not.toContain('omega-3')
+    useQuizStore.getState().setConsultExclusions(null)
   })
 
   it('does not resume one past the window', async () => {

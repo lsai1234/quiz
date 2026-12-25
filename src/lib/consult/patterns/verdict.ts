@@ -112,6 +112,11 @@ function reasonOf(trait: TraitId, high: boolean, support: Support[]): Reason {
 
 const fromClue = (c: Clue) => reasonOf(c.trait, c.high, c.support)
 
+/** What someone said that points to a pattern, in words, strongest first. */
+export function reasonsFor(r: PatternReading): string[] {
+  return dedupe(r.clues.map(fromClue)).map((x) => x.text)
+}
+
 /** The answers behind a trait pointing one way. */
 function supportFor(step: Step, trait: TraitId, high: boolean): Support[] {
   return step.traits[trait].support.filter((s) => s.high === high)

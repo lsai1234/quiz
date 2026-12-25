@@ -4,11 +4,12 @@ import { CooldownBlock } from './ProgrammeBits'
 import { TellTrainer } from './TellTrainer'
 import { useEffect, useMemo, useState } from 'react'
 import { Badge, Button, Disclosure, Input, Note, Tick } from '@/components/system'
+import { WarmupArt } from './WarmupArt'
 import { ExercisePicker } from './ExercisePicker'
 import { Icon } from '@/components/ui/Icon'
 import { ChargeRing } from '@/components/hub/ChargeRing'
 import { COACHING_COPY as W } from '@/lib/training/coaching-copy'
-import { TRAINING_COPY as C } from '@/lib/training/copy'
+import { TRAINING_COPY as C, WARMUP_DOSE } from '@/lib/training/copy'
 import { exerciseById, exerciseOf } from '@/lib/training/library'
 import { bestBefore, isPersonalBest, lastTime, nextStep, todays } from '@/lib/training/progress'
 import { lastFelt } from '@/lib/training/edit'
@@ -287,8 +288,12 @@ export function WorkoutMode({
               <p style={{ ...body, fontSize: 'var(--text-body)' }}>{W.warmupLine}</p>
               <ol className="hub-list">
                 {session.warmup.map((id) => (
-                  <li key={id} style={{ ...strong, padding: 'var(--space-3) 0' }}>
-                    {exerciseById(id)?.name ?? id}
+                  <li key={id} className="flex items-center" style={{ gap: 'var(--space-4)', padding: 'var(--space-3) 0' }} data-warmup-move={id}>
+                    <WarmupArt id={id} />
+                    <span className="min-w-0">
+                      <span style={{ ...strong, display: 'block' }}>{exerciseById(id)?.name ?? id}</span>
+                      <span style={{ ...body, display: 'block' }}>{[WARMUP_DOSE[id], exerciseById(id)?.cues[0]].filter(Boolean).join('. ')}</span>
+                    </span>
                   </li>
                 ))}
               </ol>

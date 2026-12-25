@@ -1,10 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, Card, Input, Note, buttonSurface } from '@/components/system'
+import { Button, Card, Disclosure, Input, Note, buttonSurface } from '@/components/system'
 import { HUB_COPY as C } from '@/lib/hub/copy'
 import type { HubHome } from '@/lib/hub/home-types'
-import { body, col, meta, SectionHead, strong } from './ui'
+import { body, col, meta, strong } from './ui'
 import { BuyAgain } from './WhatYouHave'
 
 /** Their orders, newest first: what was in each, where it is, and buying it again. */
@@ -12,8 +12,8 @@ export function OrdersSection({ orders, hasPlan }: { orders: HubHome['orders']; 
   const track = buttonSurface('secondary', 'sm')
   const date = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
   return (
-    <section data-orders>
-      <SectionHead title={C.ordersTitle} />
+    <Disclosure summary={C.ordersTitle}>
+    <div data-orders style={{ paddingBottom: 'var(--space-4)' }}>
       {orders.length === 0 ? (
         <p style={meta}>{C.ordersEmpty}</p>
       ) : (
@@ -42,7 +42,8 @@ export function OrdersSection({ orders, hasPlan }: { orders: HubHome['orders']; 
           ))}
         </ul>
       )}
-    </section>
+    </div>
+    </Disclosure>
   )
 }
 

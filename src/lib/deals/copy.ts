@@ -11,9 +11,8 @@ import type { PublicOfferQuote } from '@/lib/last-chance/economics'
 const gbp = (n: number) => `£${n.toFixed(2)}`
 
 export const DEALS_COPY = {
-  eyebrow: 'Member prices',
   heading: 'Your member prices',
-  intro: 'A price on each product you’ve bought, here in your hub. Each opens about a week before that product is due to run out, so the next one arrives in time.',
+  intro: 'On what’s close to running out, so the next one arrives in time.',
   /** "15% off and free UK delivery": where we deliver rides beside it (`freeDeliveryCondition`), so no "free" goes out without it. */
   dealLine: (q: Pick<PublicOfferQuote, 'discountPct' | 'deliveryDeal' | 'deliveryCharge' | 'standardDelivery'>) => {
     const parts: string[] = []
@@ -87,10 +86,12 @@ export const HUB_PREVIEW_COPY = {
   guideTitle: 'Your stack guide and reminders',
   guideBody: 'When to take each product on your day, as a page, an image and calendar reminders.',
   /* The membership card in the box, straight after the products: the hub every order comes with. */
-  cardEyebrow: 'Included with every order',
+  cardEyebrow: 'Free with your box',
   cardTitle: 'Your member hub',
   cardDays: '90 days',
-  cardSub: 'Comes with your box, one-off or monthly. Sign in with the email you order with. Order again and the 90 days start again.',
+  /** What's in it, in one sentence. */
+  cardLine: (training: boolean, checkedBy: string | null) =>
+    training ? `When to take each one, and a training plan${checkedBy ? ` checked by ${checkedBy}` : ''}.` : 'When to take each one, with reminders.',
   cardTrainer: (name: string) => `Changes checked by ${name}`,
   cardTrainerLine: 'A real fitness expert, not a bot',
   cardTraining: 'Your training plan',

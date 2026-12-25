@@ -112,30 +112,6 @@ export function TrainingEmailsCard({ plan, act, busy }: { plan: TrainingPlan; ac
   )
 }
 
-/** After the first setup: who checks the plan, and when the first session is. */
-export function MeetTrainerCard({ trainer, plan, act, busy }: { trainer: PublicTrainer; plan: TrainingPlan; act: Act; busy: string | null }) {
-  const today = (new Date().getUTCDay() + 6) % 7
-  const first = [...plan.sessions].filter((s) => !s.done).sort((a, b) => ((a.day - today + 7) % 7) - ((b.day - today + 7) % 7))[0] ?? null
-  return (
-    <div data-meet-trainer>
-      <Card padding="normal">
-        <div style={stack('var(--space-2)')}>
-          <p style={eyebrow}>{W.metTitle(trainer.name)}</p>
-          <p style={strong}>{trainer.role}</p>
-          <TrainerIntro name={trainer.name} bio={trainer.bio} facts={trainer.facts} />
-          <p style={body}>{W.metLine(trainer.name)}</p>
-          {first && <p style={strong}>{plan.prefs.trainAt != null ? W.metFirst(WEEKDAY_LONG[first.day], clock(plan.prefs.trainAt)) : W.metFirstNoTime(WEEKDAY_LONG[first.day])}</p>}
-          <div>
-            <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => void act({ action: 'intro-seen' })} data-meet-done>
-              {W.metCta}
-            </Button>
-          </div>
-        </div>
-      </Card>
-    </div>
-  )
-}
-
 /** Two weeks with nothing done and none yet this week: ease back in, never a backlog. */
 export function backAfterGap(plan: TrainingPlan): boolean {
   const [a, b] = plan.history

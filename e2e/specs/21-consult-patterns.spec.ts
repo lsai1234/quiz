@@ -5,7 +5,7 @@ import { founderSessionViaApi } from '../support/accounts'
 
 /**
  * The pattern-led consult (phase 4), in a real browser: goals and about you,
- * then straight into Amp's pattern round, through the reveal and "What helps",
+ * then straight into Amp's pattern round, through the reveal,
  * and on to what they already take. axe on every round screen, colour
  * contrast included (the one rule jsdom can't run).
  *
@@ -51,8 +51,9 @@ test.describe('the pattern-led consult (phase 4)', () => {
     await page.getByRole('radio', { name: /^Female/ }).click()
     await page.getByRole('button', { name: 'Next', exact: true }).click()
 
-    // Straight into the round: a question, and the bar that fills.
-    await expect(page.getByRole('progressbar', { name: /Amp’s read/ })).toBeVisible()
+    // Straight into the round: a question, and one sign of progress.
+    await expect(page.getByRole('group', { name: /^Charge/ })).toBeVisible()
+    await expect(page.getByRole('progressbar')).toHaveCount(0)
     await expect(page.getByRole('radiogroup')).toBeVisible()
     await audit(page, 'the first question')
 
@@ -66,7 +67,7 @@ test.describe('the pattern-led consult (phase 4)', () => {
 
     let sawTurn = false
     for (let i = 0; i < 40; i++) {
-      if (await page.getByRole('button', { name: 'What helps' }).count()) break
+      if (await page.locator('[data-reveal-match]').count()) break
       const turn = page.getByRole('button', { name: 'Work it out' })
       if (await turn.count()) {
         if (!sawTurn) await audit(page, 'the turn')
@@ -78,11 +79,11 @@ test.describe('the pattern-led consult (phase 4)', () => {
       await page.getByRole('radiogroup').getByRole('radio').first().click()
     }
 
-    await expect(page.getByRole('button', { name: 'What helps' })).toBeVisible()
+    // Always the closest match, and the same one all the way through.
+    await expect(page.getByText('Most like you')).toBeVisible()
+    await expect(page.locator('[data-sure]')).toBeVisible()
+    const match = (await heading(page).textContent())!.trim()
     await audit(page, 'the reveal')
-    await page.getByRole('button', { name: 'What helps' }).click()
-    await expect(heading(page)).toHaveText('What helps')
-    await audit(page, 'what helps')
     await page.getByRole('button', { name: 'Carry on' }).click()
     await expect(heading(page)).toHaveText(/supplements already/i)
 
@@ -95,6 +96,7 @@ test.describe('the pattern-led consult (phase 4)', () => {
     // The review: the round's own row, with what it found.
     await expect(page.locator('[data-scene="review"]')).toBeVisible()
     await expect(page.locator('[data-scene="review"]')).toContainText('Amp’s questions')
+    await expect(page.locator('[data-scene="review"]')).toContainText(match)
     // Amp's round has done Pinpoint's job: no offer to pinpoint it.
     await expect(page.getByText('Want me to pinpoint it?')).toHaveCount(0)
     await audit(page, 'the review')
@@ -106,7 +108,7 @@ test.describe('the pattern-led consult (phase 4)', () => {
     await expect(page.getByRole('region', { name: 'Your read' })).toHaveCount(0)
     // The results page reads back what Amp's questions found.
     await expect(page).not.toHaveURL(/\/quizv2/, { timeout: 20_000 })
-    await expect(page.locator('[data-read]')).toContainText(/Amp’s questions/)
+    await expect(page.getByText(`Most like you: ${match}.`)).toBeVisible({ timeout: 45_000 })
     if (shots) await page.screenshot({ path: path.join(shots, 'results.png'), fullPage: true })
   })
 
@@ -119,7 +121,7 @@ test.describe('the pattern-led consult (phase 4)', () => {
     await page.getByRole('button', { name: 'Next', exact: true }).click()
     // The round, cut short as soon as it offers results.
     for (let i = 0; i < 40; i++) {
-      if (await page.getByRole('button', { name: 'What helps' }).count()) break
+      if (await page.locator('[data-reveal-match]').count()) break
       const stop = page.getByRole('button', { name: 'See my results' })
       if (await stop.count()) {
         await stop.click()
@@ -132,7 +134,6 @@ test.describe('the pattern-led consult (phase 4)', () => {
       }
       await page.getByRole('radiogroup').getByRole('radio').first().click()
     }
-    await page.getByRole('button', { name: 'What helps' }).click()
     await page.getByRole('button', { name: 'Carry on' }).click()
     await page.getByRole('button', { name: /^Nothing yet/ }).click()
     await page.getByRole('button', { name: 'Next', exact: true }).click()

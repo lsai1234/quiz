@@ -101,14 +101,14 @@ describe('joining (mock payments)', () => {
     expect(await getHubPlan(u.id)).toBeNull()
   })
 
-  it('joins, opens the hub, sends one welcome, then the quiz saves their answers for the training plan', async () => {
+  it('joins, opens the hub, sends one welcome, then saves their answers for the training plan', async () => {
     const u = await person()
     mockUser.current = u
     const res = await planPost(req('POST'))
     expect(res.status).toBe(200)
     const body = await res.json()
-    // No answers on record yet: the quiz in hub mode, not the results page.
-    expect(body).toMatchObject({ ok: true, mock: true, checkoutUrl: '/quiz?then=hub' })
+    // Straight to the hub's own set-up, not the product quiz.
+    expect(body).toMatchObject({ ok: true, mock: true, checkoutUrl: '/myhub?joined=1' })
 
     const plan = await getHubPlan(u.id)
     expect(plan).toMatchObject({ status: 'active', monthly: 10 })

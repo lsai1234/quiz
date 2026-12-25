@@ -49,7 +49,7 @@ const RULES: Rule[] = [
   { test: (t) => /pre-?workout/.test(t), result: { stackSlots: ['energy'], swapGroup: 'pre-workout-stim', goals: ['energy', 'performance'], hasStimulants: true, cadence: 'per-workout' } },
   { test: (t) => /energy water|energy drink/.test(t), result: { stackSlots: ['energy'], swapGroup: 'pre-workout-stim', goals: ['energy', 'hydration'], hasStimulants: true, cadence: 'per-workout' } },
   { test: (t) => /eaa|bcaa|amino/.test(t), result: { stackSlots: ['recovery', 'hydration'], swapGroup: 'aminos', goals: ['recovery', 'hydration'], hasStimulants: false, cadence: 'per-workout' } },
-  { test: (t) => /electrolyte|hydro|hydrate/.test(t), result: { stackSlots: ['hydration'], swapGroup: 'electrolytes', goals: ['hydration'], hasStimulants: false, cadence: 'per-workout' } },
+  { test: (t) => /electrolyte|hydro|hydrat/.test(t), result: { stackSlots: ['hydration'], swapGroup: 'electrolytes', goals: ['hydration'], hasStimulants: false, cadence: 'per-workout' } },
   // Before collagen on purpose: "Joints & Flex with collagen" is a joint
   // formula, not a collagen product, and first-match-wins would file it wrong.
   { test: (t) => /\bzma\b/.test(t), result: { stackSlots: ['sleep', 'recovery'], swapGroup: 'zma', goals: ['recovery', 'sleep-better'], hasStimulants: false, cadence: 'daily' } },

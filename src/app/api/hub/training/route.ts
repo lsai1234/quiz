@@ -149,7 +149,7 @@ export async function POST(req: Request) {
     const seed = record.plan ? record.plan.seed + 1 : 0
     // The rule-based builder, instantly: AI never writes to a member's plan
     // unreviewed. It only drafts changes for the trainer to approve.
-    const sessions = buildWeek(prefs, seed)
+    const sessions = buildWeek(prefs, seed, weekdayOf(now))
     const before = record.plan
     const fresh = withKeptLogs(newPlan(user.id, prefs, now, seed, sessions, 'rules'), record)
     let built = logChange(fresh, { by: 'you', text: CHANGES_COPY.built }, now)
