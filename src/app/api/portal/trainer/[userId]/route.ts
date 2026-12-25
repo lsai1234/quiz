@@ -1,3 +1,4 @@
+import { tellMemberOfReply } from '@/lib/push/members'
 import { NextResponse } from 'next/server'
 import { getFounder, isPortalAuthed } from '@/lib/portal/guard'
 import { logMemberAccess } from '@/lib/portal/access-log'
@@ -105,6 +106,7 @@ export async function POST(req: Request, { params }: Params) {
     if (!done) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const settings = await getLiveOfferSettings()
     await sendReplyEmail(done.thread, done.message, settings.trainer)
+    await tellMemberOfReply(userId)
     return NextResponse.json({ thread: done.thread })
   } catch (err) {
     if (err instanceof TrainerError) return NextResponse.json({ error: err.code }, { status: 400 })

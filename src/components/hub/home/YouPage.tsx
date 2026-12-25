@@ -13,6 +13,7 @@ import { HubScreen } from '../HubScreen'
 import { YourData } from '../YourData'
 import { LinkOrder } from './AccountBits'
 import { JoinOfferCard, MembershipCard } from './MembershipCard'
+import { Reminders } from './Reminders'
 import { meta, PageHead, RowLink, SectionHead, strong } from './ui'
 import { forgetHubHome, useHubHome } from './useHubHome'
 
@@ -56,6 +57,8 @@ function You({ session }: { session: { name: string; email: string } }) {
           )}
         </section>
       )}
+
+      <Reminders />
 
       <section style={{ display: 'grid', gap: 'var(--space-3)' }}>
         <Disclosure summary={C.linkTitle}>

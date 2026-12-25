@@ -830,6 +830,44 @@ opened say **New**.
   day) and lists any that disagree. It needs the daily job running
   (`CRON_SECRET`, `vercel.json`).
 
+## 12. The member hub, for founders
+
+Four tabs: **Today**, **Training** (the plan, progress and the trainer), **Stack**
+(their products and orders) and **You**. The phases it was built in are in git.
+
+**Setup** is four screens: goals in order, what they do now and any run they're
+training for, their week, then the plan. Members can start on any day.
+
+**The health questions** are a switch: Settings → Training, "Ask
+the seven health questions" (`services.healthQuestions`, on to start with). On, a
+member sees a list of seven before their first plan and says whether any apply;
+if one does, they're asked to check with their GP first. Off, they see only the
+health line. Check with the insurer before turning it off.
+
+**What members can change themselves** (`lib/training/edit.ts`): swap, add,
+remove and reorder exercises, set sets, reps and rest (1 to 8 sets, up to 120
+reps), add their own exercises, activities and sessions, and move a session for
+one week or every week. Two gym sessions a day at most. Everything that can be
+dragged also moves from the keyboard or a menu. None of these go back to the
+trainer. What does: a new plan, a rebuilt week, a programme and a new running
+goal. What they type as a name is cleaned (`own-name.ts`) and never goes to AI.
+
+**Today** (`lib/hub/my-today.ts`): they add their own daily things, hide a
+product from the list and put it in their order. Hidden products stay in the guide.
+
+**Reminders** (You → Reminders, `lib/push/members.ts`):
+- Two switches, both off until the member turns them on: training days, and when
+  the trainer replies. Members never hear about anything else this way.
+- Training reminders go at 7:30 UTC (7:30 in winter, 8:30 in summer), only on a
+  day with a session still to do, once a day, from `/api/cron/reminders`
+  (`vercel.json`). It uses the same `CRON_SECRET` as the daily job.
+- On an iPhone the hub has to be on the Home Screen first; the page says how.
+  `public/myhub.webmanifest` is what makes it open like an app.
+- A reply reminder says there's a reply, never what it says.
+- Same signing key as the founders' alerts, separate lists: neither can reach
+  the other. Turning it off on a phone removes that phone; deleting an account
+  removes them all.
+
 ## Founder logins in the member hub
 
 A founder login (`FOUNDER_n_*`) also works on the member hub's sign-in screen,

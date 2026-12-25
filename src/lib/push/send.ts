@@ -11,7 +11,7 @@
  * Screen, notifications were turned off in iOS Settings), and keeping those
  * would mean trying, and failing, on every order forever.
  */
-import { getVapidKeys, vapidSubject } from './keys'
+import { getVapidKeys, vapidSubject, type VapidKeys } from './keys'
 import {
   listDevices,
   recordDelivered,
@@ -47,6 +47,27 @@ const SEND_TIMEOUT_MS = 5000
 /** Keep an undelivered notification this long for a phone that is off. */
 const TTL_SECONDS = 24 * 60 * 60
 
+/** One message to one phone: delivered, gone for good, or refused and why. */
+export async function pushTo(
+  device: { endpoint: string; p256dh: string; auth: string },
+  message: PushMessage,
+  keys: VapidKeys,
+): Promise<{ ok: true } | { ok: false; gone: boolean; error: string }> {
+  try {
+    const { default: webpush } = await import('web-push')
+    await webpush.sendNotification({ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } }, JSON.stringify(message), {
+      vapidDetails: { subject: vapidSubject(), publicKey: keys.publicKey, privateKey: keys.privateKey },
+      TTL: TTL_SECONDS,
+      urgency: 'high',
+      timeout: SEND_TIMEOUT_MS,
+    })
+    return { ok: true }
+  } catch (err) {
+    const status = (err as { statusCode?: number }).statusCode
+    return { ok: false, gone: status === 404 || status === 410, error: describe(err, status) }
+  }
+}
+
 export async function sendToDevices(
   message: PushMessage,
   only?: (device: PushDevice) => boolean,
@@ -57,33 +78,17 @@ export async function sendToDevices(
     const devices = (await listDevices()).filter((d) => (only ? only(d) : true))
     if (!keys || devices.length === 0) return { ...result, notSetUp: true }
 
-    const { default: webpush } = await import('web-push')
-    const payload = JSON.stringify(message)
-    const options = {
-      vapidDetails: { subject: vapidSubject(), publicKey: keys.publicKey, privateKey: keys.privateKey },
-      TTL: TTL_SECONDS,
-      urgency: 'high' as const,
-      timeout: SEND_TIMEOUT_MS,
-    }
-
     await Promise.all(
       devices.map(async (device) => {
-        try {
-          await webpush.sendNotification(
-            { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
-            payload,
-            options,
-          )
+        const r = await pushTo(device, message, keys)
+        if (r.ok) {
           await recordDelivered(device.id)
           result.sent += 1
-        } catch (err) {
-          const status = (err as { statusCode?: number }).statusCode
-          if (status === 404 || status === 410) {
-            await removeDevice(device.id)
-            result.removed += 1
-            return
-          }
-          await recordFailed(device.id, describe(err, status))
+        } else if (r.gone) {
+          await removeDevice(device.id)
+          result.removed += 1
+        } else {
+          await recordFailed(device.id, r.error)
           result.failed += 1
         }
       }),

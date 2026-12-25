@@ -1,3 +1,4 @@
+import { tellMemberOfReply } from '@/lib/push/members'
 import { NextResponse } from 'next/server'
 import { getFounder, isPortalAuthed } from '@/lib/portal/guard'
 import { logMemberAccess } from '@/lib/portal/access-log'
@@ -54,6 +55,7 @@ export async function POST(req: Request, { params }: Params) {
   const exercise = exerciseById(typeof body.swapTo === 'string' && body.swapTo ? body.swapTo : body.exerciseId)?.name ?? 'an exercise'
   const firstName = user.name ? user.name.trim().split(/\s+/)[0] : null
   const { thread, message } = await noteFromTrainer({ userId, email: user.email, firstName }, { text: TRAINER_COPY.changeNote(exercise, reason), about: exercise, by: founder.email, kind: 'change' })
+  await tellMemberOfReply(userId)
   try {
     const { sendPlanNoteEmail } = await import('@/lib/trainer/emails')
     await sendPlanNoteEmail(thread, message, settings.trainer)

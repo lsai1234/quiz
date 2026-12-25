@@ -54,6 +54,10 @@ export interface AccountExport {
   checkIns: unknown[]
   /** Their training plan and its setup, and when they did the readiness check (never its answers). */
   training: unknown
+  /** What they've asked to be reminded of, and on how many phones. */
+  reminders: unknown
+  /** What they added to Today, its order and what they hid; null for none. */
+  myToday: unknown
   /** Ask your trainer: their questions and the answers. */
   trainerQuestions: unknown[]
   /** The hub on its own: their membership, and what the quiz told us when they joined. */
@@ -154,6 +158,11 @@ export async function exportAccount(userId: string): Promise<AccountExport | nul
       const t = await (await import('@/lib/training/store')).getTraining(userId)
       return t.plan || t.readiness ? { readiness: t.readiness, plan: t.plan } : null
     })(),
+    reminders: await (async () => {
+      const p = await (await import('@/lib/push/members')).getMemberPush(userId)
+      return p.devices.length ? { choices: p.choices, phones: p.devices.length } : null
+    })(),
+    myToday: await (await import('@/lib/db/kv')).kvGet(`my-today:${userId}`),
     trainerQuestions: ((await (await import('@/lib/trainer/store')).getThread(userId))?.messages ?? []).map((m) => ({
       from: m.from,
       at: m.at,
@@ -278,6 +287,9 @@ export async function deleteAccount(userId: string): Promise<DeletionResult> {
   }
   const { kvDelete } = await import('@/lib/db/kv')
   await kvDelete(`hub-start:${userId}`)
+  await kvDelete(`my-today:${userId}`)
+  await kvDelete(`member-push:${userId}`)
+  await kvDelete(`hub-today:${userId}`)
   await kvDelete(`hub-founder:${userId}`)
   // Whether they've been through "Set up your hub".
   const { deleteWelcome } = await import('@/lib/hub/welcome-store')

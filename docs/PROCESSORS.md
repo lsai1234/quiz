@@ -96,6 +96,7 @@ go-live. Most publish standard DPAs that only need accepting.
 | **Vercel** | Request logs, IP addresses, hosting | US / EU | Vercel DPA | 🔲 |
 | **Google Workspace** *(if `NOTIFY_SOURCE=gmail`)* | Rendered email bodies — name, address, order | US / EU | Google Workspace DPA | 🔲 |
 | **Resend** *(if `NOTIFY_SOURCE=resend`)* | Same | US | Resend DPA | 🔲 |
+| **Google, Apple, Mozilla, Microsoft push services** *(only for a member who turns reminders on)* | The encrypted notification and an address for that browser. They can’t read what it says | US / EU | None needed: the browser’s own service, chosen by the member | — |
 | **Neon / Postgres host** | Everything | 🔲 confirm region | 🔲 | 🔲 |
 
 🔲 **Pick a region deliberately.** Hosting the database in the UK or EU removes a

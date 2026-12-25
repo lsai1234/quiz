@@ -1,3 +1,4 @@
+import { tellMemberOfReply } from '@/lib/push/members'
 import { NextResponse } from 'next/server'
 import { getFounder, isPortalAuthed } from '@/lib/portal/guard'
 import { logMemberAccess } from '@/lib/portal/access-log'
@@ -68,6 +69,7 @@ export async function POST(req: Request, { params }: Params) {
     const done = await resolveFeedback(userId, messageId, { state: body.action === 'approve' ? 'changed' : 'kept', text: note, by }, now)
     if (!done) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     await clearSuggestion(userId, messageId)
+    await tellMemberOfReply(userId)
     await logMemberAccess({ founderEmail: founder.email, userId, kind: 'member-trainer', path: `/founderhub/trainer?member=${userId}` })
     try {
       const { sendPlanNoteEmail } = await import('@/lib/trainer/emails')

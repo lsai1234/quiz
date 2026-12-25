@@ -1,9 +1,10 @@
+import { tellMemberOfReply } from '@/lib/push/members'
 import { NextResponse } from 'next/server'
 import { getFounder, isPortalAuthed } from '@/lib/portal/guard'
 import { logMemberAccess } from '@/lib/portal/access-log'
 import { getLiveOfferSettings } from '@/lib/offer/store'
 import { getUserById } from '@/lib/db/users'
-import { ACTIVITIES, exerciseById } from '@/lib/training/library'
+import { ACTIVITIES, exerciseOf } from '@/lib/training/library'
 import { markPlanChecked, plansToCheck } from '@/lib/training/store'
 import { isRun } from '@/lib/training/run'
 import { runLine, runSetupLine } from '@/lib/training/run-view'
@@ -40,7 +41,7 @@ export async function GET(req: Request) {
         sessions: p.sessions.map((s) => ({
           day: s.day,
           title: sessionTitle(s),
-          moves: s.type === 'strength' ? s.exercises.map((e) => exerciseById(e.id)?.name ?? e.id) : isRun(s) ? [runLine(s.run)] : [`${ACTIVITIES[s.activity]?.name ?? s.activity}, ${s.minutes} min`],
+          moves: s.type === 'strength' ? s.exercises.map((e) => exerciseOf(e)?.name ?? e.id) : isRun(s) ? [runLine(s.run)] : [`${ACTIVITIES[s.activity]?.name ?? s.activity}, ${s.minutes} min`],
         })),
       }
     }),
@@ -68,6 +69,7 @@ export async function POST(req: Request) {
       try {
         const { thread, message } = await noteFromTrainer({ userId: user.id, email: user.email, firstName: firstNameOf(user.name) }, { text: body.note, about: TRAINER_COPY.planNoteAbout, by })
         await sendPlanNoteEmail(thread, message, (await getLiveOfferSettings()).trainer)
+        await tellMemberOfReply(user.id)
       } catch (err) {
         if (!(err instanceof TrainerError)) throw err
       }
