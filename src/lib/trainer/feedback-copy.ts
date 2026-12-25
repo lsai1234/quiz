@@ -2,7 +2,7 @@
  * "Not liking this? Tell [Name]": the words, for the member and for the
  * founders. One place, in the review pack.
  *
- * The promise is the point: every change to a plan is checked and approved by
+ * The promise is the point: every change the trainer is asked for is made by
  * a real person before it reaches the member. Fitness coaching only: anything
  * that hurts goes to a GP or physio, and nothing here says what a product does.
  */
@@ -16,7 +16,7 @@ export const FEEDBACK_COPY = {
   /* ── The way in ── */
   tellExercise: (name: string) => `Not liking this? Tell ${name}`,
   tellPlan: (name: string) => `Not liking your plan? Tell ${name}`,
-  tellPlanLine: (name: string) => `Too hard, too long, too many days? ${name} checks every change by hand.`,
+  tellPlanLine: (name: string) => `Too hard, too long, too many days? ${name} reads it and changes your plan by hand.`,
 
   /* ── The sheet ── */
   titleExercise: (exercise: string) => `What’s not right about ${exercise}?`,
@@ -47,7 +47,7 @@ export const FEEDBACK_COPY = {
   gone: 'That part of your plan has changed since. Close this and try again.',
   sentTitle: (name: string) => `${name} has it`,
   sentBody: (name: string, hours: number) =>
-    `${name} checks every change by hand, usually within ${within(hours)}. Your plan stays as it is until then, and you’ll see “Updated by ${name}” once it’s done.`,
+    `${name} reads this and makes any change by hand, usually within ${within(hours)}. Your plan stays as it is until then, and you’ll see “Updated by ${name}” once it’s done.`,
   done: 'Done',
   cancel: 'Not now',
 
@@ -60,10 +60,10 @@ export const FEEDBACK_COPY = {
   /* ── The trainer page, now that questions come from the plan ── */
   howTitle: 'Want something changed?',
   howBody: (name: string) =>
-    `Tap “Not liking this?” on any exercise, or on your plan, and tell ${name} what’s not right. ${name} checks every change by hand before it reaches your plan.`,
+    `Tap “Not liking this?” on any exercise, or on your plan, and tell ${name} what’s not right. ${name} reads it and makes any change by hand.`,
   howCta: 'Go to your plan',
   earlier: 'Your earlier questions and answers stay here to read.',
-  realLine: (name: string) => `Every change to your plan is checked and approved by ${name}, personally. Nothing reaches your plan without a real person saying yes.`,
+  realLine: (name: string) => `Tell ${name} what isn’t working and ${name} decides what to change, by hand. You can change any of it yourself too.`,
 
   /* ── The change in words (founders, and the member's note) ── */
   dayShort: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const,

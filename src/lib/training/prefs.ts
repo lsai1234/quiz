@@ -83,6 +83,14 @@ export type PrefsDraft = Omit<TrainingPrefs, 'equipment' | 'experience' | 'focus
   experience: Experience | null
 }
 
+/** A setup part-way through, from outside: anything missing is left for them to choose. */
+export function normaliseDraft(raw: unknown): PrefsDraft | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const whole = normalisePrefs({ ...r, equipment: oneOf(EQUIPMENT, r.equipment) ?? 'gym', experience: oneOf(EXPERIENCES, r.experience) ?? 'some' }, true)
+  return whole && { ...whole, equipment: oneOf(EQUIPMENT, r.equipment), experience: oneOf(EXPERIENCES, r.experience) }
+}
+
 /** Spread a number of sessions over the week, a day apart where possible. */
 export const SPREAD: Record<number, Weekday[]> = {
   1: [2],

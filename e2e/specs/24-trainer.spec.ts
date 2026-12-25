@@ -142,11 +142,13 @@ test('a member tells the trainer an exercise is too hard; the founders approve t
   await audit(page, 'updated exercise')
   await shot(page, '13-updated-by-sam')
   await page.keyboard.press('Escape')
+  // The sheet's own step in the browser's history goes with it.
+  await page.waitForFunction(() => !window.history.state?.chrgdBack)
 
   await page.goto('/myhub/trainer')
   const chat = page.locator('[data-trainer-chat]')
   await expect(chat).toBeVisible({ timeout: 20_000 })
-  await expect(chat.locator('[data-trainer-real]')).toContainText('checked and approved by Sam, personally')
+  await expect(chat.locator('[data-trainer-real]')).toContainText('Sam decides what to change, by hand')
   await expect(chat.locator('[data-feedback-state="changed"]')).toContainText('Updated by Sam')
   // The change's note, then the plan check's note after it.
   await expect(chat.locator('[data-message="trainer"]', { hasText: 'I’ve made a change to your plan' })).toBeVisible()

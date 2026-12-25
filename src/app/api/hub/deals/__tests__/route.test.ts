@@ -7,6 +7,7 @@ jest.mock('@/lib/auth/session', () => ({ getHubUser: async () => mockUser.curren
 import { GET } from '../route'
 import { POST as preview } from '../../../hub-preview/route'
 import { createUser } from '@/lib/db/users'
+import { markEmailProven } from '@/lib/hub/email-proof'
 import { createOrderFromCheckout } from '@/lib/orders/service'
 import { saveServiceSettings } from '@/lib/offer/store'
 import { MOCK_CATALOGUE } from '@/lib/catalogue'
@@ -31,6 +32,7 @@ describe('/api/hub/deals', () => {
   it('gives a member a deal on what they bought, with prices and never costs', async () => {
     const email = 'deal-member@example.com'
     mockUser.current = await createUser({ email, password: 'a-long-password-1' } as never)
+    await markEmailProven(mockUser.current as never)
     await createOrderFromCheckout({
       channel: 'quiz',
       email,

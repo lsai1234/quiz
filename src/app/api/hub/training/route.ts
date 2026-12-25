@@ -31,12 +31,12 @@ import { missedSessions, nextFreeDay, rehome } from '@/lib/training/missed'
 import { normaliseRun, runningThisWeek, runProblem, runStatus } from '@/lib/training/run'
 import { RUN_COPY } from '@/lib/training/run-copy'
 import { goalText } from '@/lib/training/run-view'
-import { normalisePrefs, prefillPrefs } from '@/lib/training/prefs'
+import { normaliseDraft, normalisePrefs, prefillPrefs } from '@/lib/training/prefs'
 import type { TrainingState } from '@/lib/training/state'
 import { getTraining, keepLogs, saveTraining, withKeptLogs, type TrainingRecord } from '@/lib/training/store'
 import { getTutorials } from '@/lib/training/tutorials'
 import { isExerciseId } from '@/lib/training/library'
-import { normaliseLog, withLog } from '@/lib/training/progress'
+import { MAX_SETS, normaliseLog, withLog, withSet } from '@/lib/training/progress'
 import { ACTIVITY_KINDS, FELTS, type ActivityKind, type Felt, type StrengthSession, type TrainingPlan, type TrainingPrefs, type Weekday } from '@/lib/training/types'
 import { logChange } from '@/lib/training/changes'
 import { CHANGES_COPY, SETUP_FIELD } from '@/lib/training/changes-copy'
@@ -59,7 +59,9 @@ async function stateFor(user: UserRecord, record: TrainingRecord, now: Date): Pr
   if (!access.allowed) return { access, readiness: null, plan: null, draft: null, tutorials: {}, trainer: null, tips: {}, videos: {}, coaching: { coaching: false, video: false, programmes: false }, calendarUrl: null }
   const plan = record.plan ? rollWeek(record.plan, now) : null
   if (plan && plan !== record.plan) await saveTraining({ ...record, plan })
-  const draft = plan ? null : prefillPrefs(await trainingStart(user))
+  const start = plan ? null : await trainingStart(user)
+  const draft = start ? (record.setup?.prefs ?? prefillPrefs(start)) : null
+  const draftKnown = Boolean(start && (record.setup || start.day || start.goals.length || start.training))
   const settings = await getOfferSettings()
   const trainer = trainerLive(settings) ? publicTrainer(settings.trainer, settings.services.training) : null
   const coaching = { coaching: coachingOn(settings, 'coaching'), video: coachingOn(settings, 'video'), programmes: coachingOn(settings, 'programmes') }
@@ -70,7 +72,7 @@ async function stateFor(user: UserRecord, record: TrainingRecord, now: Date): Pr
   const calendarUrl = plan?.calendarToken && coaching.coaching ? calendarFeedUrl(appBaseUrl(), plan.calendarToken) : null
   const { getThread, waitingFeedback } = await import('@/lib/trainer/store')
   const feedback = trainer ? waitingFeedback(await getThread(user.id)) : { exercises: [], plan: false }
-  return { access, readiness: record.readiness, plan, draft, tutorials: await getTutorials(), trainer, tips, coaching, calendarUrl, videos: await videosFor(coaching.video), feedback }
+  return { access, readiness: record.readiness, plan, draft, draftRun: plan ? null : (record.setup?.run ?? null), draftKnown, tutorials: await getTutorials(), trainer, tips, coaching, calendarUrl, videos: await videosFor(coaching.video), feedback }
 }
 
 export async function GET() {
@@ -107,6 +109,15 @@ export async function POST(req: Request) {
     return NextResponse.json(await stateFor(user, record, now))
   }
 
+  if (body.action === 'draft') {
+    if (record.plan) return bad('There’s a plan already', 409)
+    const prefs = normaliseDraft(body.prefs)
+    if (!prefs || JSON.stringify(body.run ?? null).length > 2000) return bad('That can’t be saved')
+    record = { ...record, setup: { prefs, run: body.run ?? null, at: now.toISOString() } }
+    await saveTraining(record)
+    return NextResponse.json(await stateFor(user, record, now))
+  }
+
   if (body.action === 'reset') {
     // The plan goes; what they lifted and ran is kept for the next one.
     record = keepLogs(record)
@@ -129,7 +140,7 @@ export async function POST(req: Request) {
     const fresh = withKeptLogs(newPlan(user.id, prefs, now, seed, sessions, 'rules'), record)
     let built = logChange(fresh, { by: 'you', text: CHANGES_COPY.built }, now)
     if (running) built = logChange(setRun(built, running, now), { by: 'you', text: RUN_COPY.changedSet(goalText(running)) }, now)
-    record = { ...record, plan: await queueCheck(built, now), kept: null }
+    record = { ...record, plan: await queueCheck(built, now), kept: null, setup: null }
     await saveTraining(record)
     await tellTrainer(user.id, before, record.plan)
     return NextResponse.json(await stateFor(user, record, now))
@@ -217,6 +228,17 @@ export async function POST(req: Request) {
       const entry = normaliseLog({ weightKg: body.weightKg, reps: body.reps })
       if (!entry) return bad('Add a weight or a number of reps')
       plan = { ...withLog(current, ex, { on: now.toISOString().slice(0, 10), ...entry }), updatedAt: now.toISOString() }
+      break
+    }
+    case 'log-set': {
+      const id = text(body.sessionId)
+      const ex = text(body.exerciseId)
+      const n = Number.isInteger(body.set) && (body.set as number) >= 1 && (body.set as number) <= MAX_SETS ? (body.set as number) : null
+      const s = current.sessions.find((x) => x.id === id && x.type === 'strength')
+      if (!id || !ex || !n || s?.type !== 'strength' || !s.exercises.some((p) => p.id === ex)) return bad('Which set?')
+      const entry = normaliseLog({ weightKg: body.weightKg, reps: body.reps })
+      const ticked = setSets(current, id, ex, Math.max(n, s.exercises.find((p) => p.id === ex)!.doneSets), now)
+      plan = entry ? withSet(ticked, ex, now.toISOString().slice(0, 10), n, entry) : ticked
       break
     }
     case 'felt': {
@@ -339,7 +361,7 @@ export async function POST(req: Request) {
 }
 
 const RECHECK = new Set(['prefs', 'rebuild-week', 'rebuild-day', 'programme', 'run'])
-const GOAL_MOVES = new Set(['log', 'done', 'sets', 'run-done'])
+const GOAL_MOVES = new Set(['log', 'log-set', 'done', 'sets', 'run-done'])
 
 /** Programmes and goals are on (Settings → Training plan). */
 async function phase3(): Promise<boolean> {

@@ -6,6 +6,7 @@ import { CHRGDLogo } from '@/components/brand/CHRGDLogo'
 import { Button, Ground, buttonSurface } from '@/components/system'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { useOfferSettings } from '@/hooks/useOfferSettings'
+import { TRAINER_COPY } from '@/lib/trainer/copy'
 import { trainerLive } from '@/lib/offer/settings'
 
 /**
@@ -35,7 +36,7 @@ type NavId = (typeof NAV)[number]['id']
  */
 let lastTab: NavId | null = null
 
-function TabBar({ tabs, current }: { tabs: readonly (typeof NAV)[number][]; current: NavId }) {
+function TabBar({ tabs, current, unread }: { tabs: readonly (typeof NAV)[number][]; current: NavId; unread: number }) {
   const index = Math.max(0, tabs.findIndex((t) => t.id === current))
   const [at, setAt] = useState(() => {
     const from = tabs.findIndex((t) => t.id === lastTab)
@@ -57,11 +58,38 @@ function TabBar({ tabs, current }: { tabs: readonly (typeof NAV)[number][]; curr
           <Link key={t.id} href={t.href} aria-current={on ? 'page' : undefined} className="hub-tab system-focus" data-on={on} data-hub-tab={t.id}>
             <Icon name={t.icon} size={22} />
             <span>{t.label}</span>
+            {t.id === 'trainer' && unread > 0 && !on && <UnreadDot n={unread} />}
           </Link>
         )
       })}
     </nav>
   )
+}
+
+/** The trainer has answered and they haven't read it yet. */
+function UnreadDot({ n }: { n: number }) {
+  return (
+    <span className="hub-unread" data-hub-unread={n}>
+      <span className="sr-only">{TRAINER_COPY.unread(n)}</span>
+    </span>
+  )
+}
+
+/** Answers they haven't read, asked for once per page. */
+function useUnread(on: boolean): number {
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    if (!on || typeof fetch !== 'function') return
+    let live = true
+    fetch('/api/hub/badge')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { trainer?: number } | null) => live && setN(d?.trainer ?? 0))
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [on])
+  return n
 }
 
 export function HubShell({
@@ -82,6 +110,7 @@ export function HubShell({
   const { settings } = useOfferSettings()
   const trainerOn = trainerLive(settings)
   const tabs = NAV.filter((n) => n.id !== 'trainer' || trainerOn || nav === 'trainer')
+  const unread = useUnread(Boolean(nav) && trainerOn)
   return (
     // `my-hub` is the region class the focus floor in `system.css` hangs off,
     // the same safety net the Founders Hub roots carry. See `my-hub.test.ts`.
@@ -102,6 +131,7 @@ export function HubShell({
                   return (
                     <Link key={n.id} href={n.href} aria-current={n.id === nav ? 'page' : undefined} className={surface.className} style={surface.style} data-hub-nav={n.id}>
                       {n.label}
+                      {n.id === 'trainer' && unread > 0 && n.id !== nav && <UnreadDot n={unread} />}
                     </Link>
                   )
                 })}
@@ -116,7 +146,7 @@ export function HubShell({
 
       <main className={`hub-main ${nav ? 'hub-main-tabbed' : ''} ${wide ? 'max-w-2xl lg:max-w-5xl' : 'max-w-2xl'} mx-auto`}>{children}</main>
 
-      {nav && <TabBar tabs={tabs} current={nav} />}
+      {nav && <TabBar tabs={tabs} current={nav} unread={unread} />}
     </Ground>
   )
 }

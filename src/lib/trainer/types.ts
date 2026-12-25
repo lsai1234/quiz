@@ -96,6 +96,8 @@ export interface MemberTrainerView {
   live: boolean
   /** Their hub is open, so they can ask. */
   open: boolean
+  /** It has been open before; false for someone who has never ordered or joined. */
+  opened?: boolean
   trainer: PublicTrainer | null
   messages: Omit<TrainerMessage, 'by'>[]
   waiting: boolean

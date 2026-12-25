@@ -77,10 +77,10 @@ describe('emails switched off for now', () => {
   })
 
   it('keeps receipts and the notices the terms promise on', () => {
-    for (const t of ['order-confirmation', 'subscription-confirmation', 'price-change-notice', 'terms-updated', 'payment-failed', 'product-removed', 'order-link-code'] as const) {
+    for (const t of ['order-confirmation', 'subscription-confirmation', 'price-change-notice', 'terms-updated', 'payment-failed', 'product-removed', 'order-link-code', 'trainer-reply'] as const) {
       expect(emailSwitchedOn(t)).toBe(true)
     }
-    expect(EMAILS_OFF).toEqual(expect.arrayContaining(['stack-guide', 'check-in', 'deal-open', 'trainer-reply', 'training-day', 'training-recap']))
+    expect(EMAILS_OFF).toEqual(expect.arrayContaining(['stack-guide', 'check-in', 'deal-open', 'training-day', 'training-recap']))
   })
 
   it('still shows one in samples and tests, which only look', async () => {

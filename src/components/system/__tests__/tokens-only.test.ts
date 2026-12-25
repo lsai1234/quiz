@@ -101,9 +101,10 @@ describe('the primitive layer', () => {
     const imports = [...source.matchAll(/from\s+'(@\/[^']+)'/g)].map((m) => m[1])
 
     // `Icon` renders in `currentColor` and holds no design values, so it is
-    // shared rather than duplicated. `useReducedMotion` is behaviour, not style.
+    // shared rather than duplicated. `useReducedMotion` and `useBackStep` (the phone's
+    // back button closing a sheet in the hub) are behaviour, not style.
     // Anything else from the old layer would make this a wrapper around it.
-    const allowed = ['@/components/ui/Icon', '@/hooks/useReducedMotion']
+    const allowed = ['@/components/ui/Icon', '@/hooks/useReducedMotion', '@/hooks/useBackStep']
     expect(imports.filter((i) => !allowed.includes(i))).toEqual([])
   })
 })

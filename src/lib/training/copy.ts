@@ -51,6 +51,11 @@ export const TRAINING_COPY = {
   /* ── Setup ── */
   setupTitle: 'Set up your week',
   setupBody: 'We’ve filled in what we know from your answers. Change anything that isn’t right.',
+  setupBodyFresh: 'A few taps and your week is built. You can change any of it later.',
+  needEquipment: 'what kit you have',
+  needExperience: 'how much you’ve trained',
+  needMore: (what: readonly string[]) => `Still to choose: ${what.join(' and ')}.`,
+  beforeYouStarted: 'From next week',
   daysLabel: 'Training days',
   daysHint: 'Tick the days you can train. Classes, walks and runs go below.',
   minutesLabel: 'Time per session',

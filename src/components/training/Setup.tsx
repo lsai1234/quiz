@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, Card, Note, Segmented } from '@/components/system'
 import { TRAINING_COPY as C } from '@/lib/training/copy'
 import type { PrefsDraft } from '@/lib/training/prefs'
@@ -21,12 +21,21 @@ export function completePrefs(d: PrefsDraft, running = false): TrainingPrefs | n
 /** The first setup, filled in from their answers; theirs to change before the first plan. */
 export function Setup({
   draft,
+  draftRun = null,
+  known = true,
+  onDraft,
   onBuild,
   busy,
   error,
   bare = false,
 }: {
   draft: PrefsDraft
+  /** The running part of a setup they'd started. */
+  draftRun?: unknown
+  /** The draft has their answers in it, rather than a typical week. */
+  known?: boolean
+  /** Keep what they've chosen so far, so leaving part-way loses nothing. */
+  onDraft?: (p: PrefsDraft, run: RunDraft | null) => void
   onBuild: (p: TrainingPrefs, run: RunSetup | null) => void
   busy: boolean
   error: string | null
@@ -36,15 +45,30 @@ export function Setup({
   const [value, setValue] = useState<PrefsDraft>(draft)
   const [slow, setSlow] = useState(false)
   // A running goal, if they have one: their runs are planned with everything else.
-  const [running, setRunning] = useState<RunDraft | null>(null)
+  const [running, setRunning] = useState<RunDraft | null>((draftRun as RunDraft | null) ?? null)
   const run = running ? plannableRun(running) : null
   const prefs = completePrefs(value, Boolean(running))
   const ready = prefs && (!running || run) ? prefs : null
+  const missing = [...(value.equipment ? [] : [C.needEquipment]), ...(value.experience ? [] : [C.needExperience])]
   const change = (next: PrefsDraft) => {
     setValue(next)
     // Run days we suggested move with the gym days; ones they chose stay.
     if (String(next.days) !== String(value.days)) setRunning((r) => (r && !r.ownDays ? { ...r, ...suggestRunDays(next.days, r.days.length) } : r))
   }
+
+  const keep = useRef(onDraft)
+  const first = useRef(true)
+  useEffect(() => {
+    keep.current = onDraft
+  })
+  useEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
+    const t = setTimeout(() => keep.current?.(value, running), 600)
+    return () => clearTimeout(t)
+  }, [value, running])
 
   useEffect(() => {
     if (!busy) return
@@ -61,7 +85,7 @@ export function Setup({
         <header>
           <p style={eyebrow}>{C.eyebrow}</p>
           <h1 style={{ ...display, marginTop: 'var(--space-2)' }}>{C.setupTitle}</h1>
-          <p style={{ ...body, marginTop: 'var(--space-2)' }}>{C.setupBody}</p>
+          <p style={{ ...body, marginTop: 'var(--space-2)' }}>{known ? C.setupBody : C.setupBodyFresh}</p>
         </header>
       )}
 
@@ -91,6 +115,7 @@ export function Setup({
 
       <div style={stack('var(--space-2)')}>
         {value.days.length === 0 && value.activities.length === 0 && !running && <Note tone="attention">{C.needOne}</Note>}
+        {missing.length > 0 && <Note tone="attention">{C.needMore(missing)}</Note>}
         {running && runMissing(running) && <Note tone="attention">{runMissing(running)}</Note>}
         {error && (
           <Note tone="critical" live="assertive">

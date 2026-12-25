@@ -89,7 +89,7 @@ export async function sweepDealEmails(now = new Date()): Promise<{ sent: number 
         if (await dealEmailsOff(c.email)) continue
         const user = await getUserByEmail(c.email)
         const who = { id: user?.id ?? c.userId ?? `email:${c.email}`, email: c.email }
-        const { deals } = await dealsFor(who, now)
+        const { deals } = await dealsFor(who, now, { emailedTo: true })
         for (const deal of deals.filter((d) => d.state === 'open' && d.opensOn === today)) {
           const token = await stopTokenFor(c.email)
           const queued = await queueNotification({

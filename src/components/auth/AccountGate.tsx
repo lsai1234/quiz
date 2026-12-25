@@ -65,6 +65,7 @@ export function AccountGate({
   const [mode, setMode] = useState<'signup' | 'login' | 'forgot'>('signup')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [consented, setConsented] = useState(false)
   const [consentError, setConsentError] = useState<string | null>(null)
@@ -85,7 +86,7 @@ export function AccountGate({
     disclaimerVersion: DISCLAIMER_VERSION,
   }
 
-  const credentialsValid = /\S+@\S+\.\S+/.test(email) && password.length >= (mode === 'signup' ? 8 : 1)
+  const credentialsValid = /\S+@\S+\.\S+/.test(email) && password.length >= (mode === 'signup' ? 8 : 1) && (mode !== 'signup' || name.trim().length > 0)
   const valid = credentialsValid && consented
 
   /**
@@ -106,7 +107,7 @@ export function AccountGate({
     if (!requireConsent()) return
     setBusy(true)
     setError(null)
-    const err = await authenticateAccount(mode, email.trim(), password)
+    const err = await authenticateAccount(mode, email.trim(), password, mode === 'signup' ? { name: name.trim() } : {})
     if (err) {
       setError(err)
       setBusy(false)
@@ -216,6 +217,9 @@ export function AccountGate({
           {/* `hideLabel`: named for a screen reader, undrawn above a two-field
               form that already says what it is. They had a placeholder and
               nothing else, and a placeholder disappears as you type. */}
+          {mode === 'signup' && (
+            <Input label="First name" hideLabel autoComplete="given-name" placeholder="Your first name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+          )}
           <Input
             label="Email address"
             hideLabel

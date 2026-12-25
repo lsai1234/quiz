@@ -146,8 +146,7 @@ test.describe('a brand-new subscriber', () => {
    *
    * Every other hub spec sees the seeded subscription, which is two months old,
    * so its lines read "Tell us how it's going". A plan created a minute ago is in
-   * its first week and reads "Building long-term health · wk 0 of 6" — three
-   * times longer, and `Badge` is `shrink-0` with `white-space: nowrap`, so it
+   * its first week and reads "New · week 1 of 6" — longer, and `Badge` is `shrink-0` with `white-space: nowrap`, so it
    * used to run out of the card and be sliced off mid-word by the card's rounded
    * overflow. Nothing in the static route sweep could reach it, because it only
    * exists for somebody who has just signed up.
@@ -161,7 +160,7 @@ test.describe('a brand-new subscriber', () => {
     await dismissReconsent(page)
 
     // The long-form status pill is on screen — otherwise this is testing nothing.
-    await expect(page.getByText(/Building .* · wk \d+ of \d+/i).first()).toBeVisible()
+    await expect(page.getByText(/New · week \d+ of \d+/).first()).toBeVisible()
 
     const findings = await inspect(page)
     expect(report('/myhub (new subscriber)', findings), report('/myhub (new subscriber)', findings)).toBe('')

@@ -17,7 +17,8 @@ export interface DealsState {
   hubValue: number | null
 }
 
-export async function dealsFor(user: Pick<UserRecord, 'id' | 'email'>, now = new Date()): Promise<DealsState> {
+/** `emailedTo`: for an email going to that address itself, which needs no proof of it. */
+export async function dealsFor(user: Pick<UserRecord, 'id' | 'email'>, now = new Date(), opts: { emailedTo?: boolean } = {}): Promise<DealsState> {
   const { getOfferSettings } = await import('@/lib/offer/store')
   const settings = await getOfferSettings()
   const enabled = settings.services.deals
@@ -28,7 +29,7 @@ export async function dealsFor(user: Pick<UserRecord, 'id' | 'email'>, now = new
 
   const { listPaidOrdersFor } = await import('@/lib/orders/repo')
   const since = new Date(now.getTime() - HUB_DAYS * 86_400_000).toISOString()
-  const orders = await listPaidOrdersFor({ userId: user.id, email: user.email }, since)
+  const orders = await listPaidOrdersFor(opts.emailedTo ? { userId: user.id, email: user.email } : await (await import('@/lib/hub/email-proof')).ordersWho(user), since)
   const purchases: Purchase[] = orders.flatMap((o) =>
     o.lines.map((l) => ({ productId: l.productId, variantTitle: l.variantTitle ?? null, quantity: l.quantity, at: o.createdAt, bonus: l.bonus === true })),
   )

@@ -12,6 +12,7 @@ import { GET as memberGet, POST as memberAsk } from '@/app/api/hub/trainer/route
 import { GET as inboxGet, POST as inboxSave } from '@/app/api/portal/trainer/route'
 import { GET as threadGet, POST as threadAnswer, PATCH as threadMark } from '@/app/api/portal/trainer/[userId]/route'
 import { createUser } from '@/lib/db/users'
+import { markEmailProven } from '@/lib/hub/email-proof'
 import { createOrderFromCheckout } from '@/lib/orders/service'
 import { listNotifications } from '@/lib/notify/outbox'
 import { MOCK_CATALOGUE } from '@/lib/catalogue'
@@ -36,6 +37,7 @@ let n = 0
 async function member(withOrder = true) {
   const email = `trainer-${Date.now()}-${n++}@example.com`
   const user = (await createUser({ email, password: 'a-long-password-1', name: 'Jo Bloggs' } as never)) as { id: string; email: string; name: string | null }
+  await markEmailProven(user as never)
   if (withOrder) {
     await createOrderFromCheckout({ channel: 'quiz', email, status: 'paid', lines: [{ sku: null, productId: MOCK_CATALOGUE[0].id, title: 'x', quantity: 1, unitPrice: 20 }] })
   }

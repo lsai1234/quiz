@@ -19,7 +19,7 @@ describe('users', () => {
   it('creates and finds a user by email (normalised)', async () => {
     const user = await createUser({ email: '  Jo@Example.COM ', passwordHash: 'hash' })
     expect(user.email).toBe('jo@example.com')
-    expect(user.name).toBe('jo') // defaults to the email local part
+    expect(user.name).toBe('') // never guessed from the address
     expect(await getUserByEmail('JO@example.com')).toMatchObject({ id: user.id })
     expect(await getUserById(user.id)).toMatchObject({ email: 'jo@example.com' })
   })

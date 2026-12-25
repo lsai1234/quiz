@@ -12,6 +12,7 @@
  */
 import { createUser, getUserByEmail, normaliseEmail, type UserRecord } from '@/lib/db/users'
 import { kvGet, kvSet } from '@/lib/db/kv'
+import { markEmailProven } from './email-proof'
 import { listFounders, verifyFounder } from '@/lib/portal/auth'
 
 const key = (userId: string) => `hub-founder:${userId}`
@@ -27,8 +28,9 @@ export function isFounderEmail(email: string | null | undefined): boolean {
 export async function founderHubUser(email: string, password: string, now = new Date()): Promise<UserRecord | null> {
   const founder = verifyFounder(email, password)?.founder
   if (!founder) return null
-  const user = (await getUserByEmail(founder.email)) ?? (await createUser({ email: founder.email, name: founder.name }))
+  const user = (await getUserByEmail(founder.email)) ?? (await createUser({ email: founder.email, name: founder.name === founder.email.split('@')[0] ? null : founder.name }))
   await kvSet(key(user.id), { at: now.toISOString() })
+  await markEmailProven(user, now)
   return user
 }
 

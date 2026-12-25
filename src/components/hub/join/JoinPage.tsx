@@ -84,8 +84,8 @@ export function JoinPage({ view, examples }: { view: HubShowView; examples: Deal
   }, [load])
 
   const authenticate = useCallback(
-    async (mode: 'login' | 'signup', email: string, password: string): Promise<string | null> => {
-      const res = await fetch(`/api/auth/${mode}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }).catch(() => null)
+    async (mode: 'login' | 'signup', email: string, password: string, name: string): Promise<string | null> => {
+      const res = await fetch(`/api/auth/${mode}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, ...(mode === 'signup' ? { name } : {}) }) }).catch(() => null)
       if (!res) return 'Check your connection and try again.'
       if (!res.ok) return ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'That didn’t work. Please try again.'
       await load()
@@ -392,18 +392,20 @@ function JoinAccount({
     mode: "login" | "signup",
     email: string,
     password: string,
+    name: string,
   ) => Promise<string | null>;
 }) {
   const [mode, setMode] = useState<"signup" | "login">("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError(await onAuthenticate(mode, email.trim(), password));
+    setError(await onAuthenticate(mode, email.trim(), password, name.trim()));
     setBusy(false);
   }
 
@@ -421,6 +423,9 @@ function JoinAccount({
         <p style={strong}>{C.accountTitle}</p>
         <p style={{ ...meta, marginTop: "var(--space-1)" }}>{C.accountBody}</p>
       </div>
+      {mode === "signup" && (
+        <Input label="First name" autoComplete="given-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} required />
+      )}
       <Input
         label="Email"
         type="email"

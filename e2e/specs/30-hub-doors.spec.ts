@@ -94,6 +94,9 @@ test('a monthly shop basket: what’s on it, how to manage it, and adding to the
   await plan.getByRole('button', { name: 'Add a product' }).click()
   await expect(page.getByRole('dialog', { name: 'What would you like to add?' })).toBeVisible({ timeout: 15_000 })
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  // The sheet's own step in the browser's history goes with it.
+  await page.waitForFunction(() => !window.history.state?.chrgdBack)
 
   // In the shop: what's on the plan says so, and anything else can go in the next box.
   await openShop(page)

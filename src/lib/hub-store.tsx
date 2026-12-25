@@ -10,6 +10,7 @@ import {
   setLineChangePolicy as setLineChangePolicyMutation,
   setDefaultChangePolicy as setDefaultChangePolicyMutation,
 } from '@/lib/changes/policy'
+import type { SignInExtra } from '@/lib/auth-client'
 import type { FeedbackCheckIn, FeedbackDimension } from '@/lib/feedback'
 import {
   setDispatchDay,
@@ -243,7 +244,7 @@ interface HubStore {
   refresh: () => Promise<void>
   clearSaveError: () => void
   /** Sign in or create an account. Resolves to an error message, or null on success. */
-  authenticate: (mode: 'login' | 'signup', email: string, password: string) => Promise<string | null>
+  authenticate: (mode: 'login' | 'signup', email: string, password: string, extra?: SignInExtra) => Promise<string | null>
   logout: () => void
   setDispatchDay: (day: number) => void
   pause: () => void
@@ -384,12 +385,12 @@ export const useHubStore = create<HubStore>((set) => ({
     })
   },
 
-  authenticate: async (mode, email, password) => {
+  authenticate: async (mode, email, password, extra = {}) => {
     try {
       const res = await fetch(`/api/auth/${mode === 'signup' ? 'signup' : 'login'}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, ...extra }),
       })
       const data = (await res.json()) as { user?: { email: string | null; name: string }; error?: string }
       if (!res.ok || !data.user) return data.error ?? 'Something went wrong — try again'

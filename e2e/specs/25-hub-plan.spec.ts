@@ -117,6 +117,7 @@ test('the hub on its own: shop, join, quiz, hub, cancel', async ({ page, browser
   await audit(page, 'join form', '#join')
   const who = newCustomer('hubplan')
   const account = page.locator('[data-hub-join-account]')
+  await account.getByLabel('First name').fill('Sam')
   await account.getByLabel('Email').fill(who.email)
   await account.getByLabel('Password').fill(who.password)
   await account.getByRole('button', { name: 'Create account' }).click()

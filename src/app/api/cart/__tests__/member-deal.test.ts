@@ -19,6 +19,7 @@ import { POST } from '../route'
 import { getOrder, saveOrder } from '@/lib/orders/repo'
 import { getEngine } from '@/lib/db/engine'
 import { createUser } from '@/lib/db/users'
+import { markEmailProven } from '@/lib/hub/email-proof'
 import { createOrderFromCheckout } from '@/lib/orders/service'
 import { saveServiceSettings, saveMemberDealSettings } from '@/lib/offer/store'
 import { MOCK_CATALOGUE } from '@/lib/catalogue'
@@ -35,6 +36,7 @@ const variantOf = (p: (typeof MOCK_CATALOGUE)[number]) => variantFor(p, null)!
 
 async function member(email: string, products: typeof MOCK_CATALOGUE, daysAgo: number) {
   const user = (await createUser({ email, password: 'a-long-password-1' } as never)) as { id: string; email: string }
+  await markEmailProven(user as never)
   const order = await createOrderFromCheckout({
     channel: 'quiz',
     email,

@@ -12,6 +12,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
+import { useBackStep } from '@/hooks/useBackStep'
 import { Icon } from '@/components/ui/Icon'
 
 /**
@@ -42,6 +43,7 @@ import { Icon } from '@/components/ui/Icon'
  */
 
 const EXIT_MS = 160
+const inHub = () => typeof document !== 'undefined' && document.querySelector('.hub-app') !== null
 
 /** Lets `ModalHeader` close through the exit animation without prop-threading. */
 const ModalCloseContext = createContext<(() => void) | null>(null)
@@ -108,6 +110,9 @@ export function Modal({ children, onClose, size = 'md', presentation = 'panel', 
     },
     [],
   )
+
+  // In the member hub, the phone's back button closes a sheet rather than leaving the page.
+  useBackStep(mounted && !closing && inHub(), requestClose)
 
   // Restores the previous value rather than clearing it, so a modal opened over
   // an open sheet does not unlock the page when the upper one closes.

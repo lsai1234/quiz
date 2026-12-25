@@ -8,7 +8,11 @@ import { HubSkeleton } from '@/components/hub/HubSkeleton'
 import { Card, Note, buttonSurface } from '@/components/system'
 import { useHubStore } from '@/lib/hub-store'
 import { TRAINING_COPY as C } from '@/lib/training/copy'
+import type { PrefsDraft } from '@/lib/training/prefs'
 import type { TrainingAction, TrainingState } from '@/lib/training/state'
+import { useOfferSettings } from '@/hooks/useOfferSettings'
+import { HUB_PLAN_COPY } from '@/lib/hub-plan/copy'
+import { hubOnSale } from '@/lib/offer/settings'
 import { Readiness } from './Readiness'
 import { Setup } from './Setup'
 import { Week } from './Week'
@@ -35,6 +39,7 @@ export function TrainingPage() {
   const hydrate = useHubStore((s) => s.hydrate)
   const logout = useHubStore((s) => s.logout)
 
+  const { settings } = useOfferSettings()
   const [state, setState] = useState<TrainingState | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
@@ -72,6 +77,11 @@ export function TrainingPage() {
     } finally {
       setBusy(null)
     }
+  }, [])
+
+  // The setup as far as they've got: saved quietly, and nothing on screen waits for it.
+  const saveDraft = useCallback((prefs: PrefsDraft, run: unknown) => {
+    void fetch('/api/hub/training', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'draft', prefs, run }) }).catch(() => null)
   }, [])
 
   /*
@@ -151,11 +161,11 @@ export function TrainingPage() {
       ) : !state.access.enabled ? (
         <Closed title={C.offTitle} body={C.offBody} />
       ) : !state.access.allowed ? (
-        <Closed title={C.noAccessTitle} body={C.noAccessBody} cta={{ href: '/quiz', label: C.noAccessCta }} />
+        <Closed title={C.noAccessTitle} body={C.noAccessBody} cta={{ href: '/quiz', label: C.noAccessCta }} join={hubOnSale(settings) ? settings.hubPrice.monthly : null} />
       ) : !state.readiness ? (
         <Readiness busy={busy === 'ready:'} onCleared={() => void act({ action: 'ready' })} />
       ) : !state.plan ? (
-        state.draft && <Setup draft={state.draft} busy={busy === 'build:'} error={error} onBuild={(prefs, run) => void act({ action: 'build', prefs, run })} />
+        state.draft && <Setup draft={state.draft} draftRun={state.draftRun} known={state.draftKnown} onDraft={saveDraft} busy={busy === 'build:'} error={error} onBuild={(prefs, run) => void act({ action: 'build', prefs, run })} />
       ) : (
         <Week state={state} plan={state.plan} act={act} busy={busy} error={error} onStart={setWorkoutId} />
       )}
@@ -198,7 +208,8 @@ function writeQueue(q: TrainingAction[]): void {
   }
 }
 
-function Closed({ title, body: text, cta }: { title: string; body: string; cta?: { href: string; label: string } }) {
+function Closed({ title, body: text, cta, join = null }: { title: string; body: string; cta?: { href: string; label: string }; join?: number | null }) {
+  const second = buttonSurface('secondary', 'md')
   const primary = buttonSurface('primary', 'md')
   return (
     <div style={stack('var(--stack)')} data-training-closed>
@@ -209,10 +220,15 @@ function Closed({ title, body: text, cta }: { title: string; body: string; cta?:
       <Card padding="roomy">
         <p style={body}>{text}</p>
         {cta && (
-          <div style={{ marginTop: 'var(--space-4)' }}>
+          <div className="flex flex-wrap" style={{ marginTop: 'var(--space-4)', gap: 'var(--space-2)' }}>
             <Link href={cta.href} className={primary.className} style={primary.style}>
               {cta.label}
             </Link>
+            {join !== null && (
+              <Link href="/shop/hub#join" className={second.className} style={second.style} data-join-hub>
+                {HUB_PLAN_COPY.cta(join)}
+              </Link>
+            )}
           </div>
         )}
       </Card>

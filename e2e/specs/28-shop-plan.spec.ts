@@ -31,6 +31,7 @@ test.describe('the shop, every month', () => {
     const gate = page.getByRole('dialog', { name: 'Create your account to subscribe' })
     await expect(gate).toBeVisible({ timeout: 15_000 })
     const who = newCustomer('monthly')
+    await gate.getByLabel('First name').fill('Sam')
     await gate.getByLabel('Email address').fill(who.email)
     await gate.getByLabel('Password').fill(who.password)
     await gate.getByRole('checkbox').check()

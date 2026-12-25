@@ -395,4 +395,6 @@ export interface LogEntry {
   weightKg: number | null
   /** Reps (or seconds, for a timed exercise) in their best set. */
   reps: number | null
+  /** Each set as they did it, in order; the weight and reps above are the best of them. */
+  sets?: { weightKg: number | null; reps: number | null }[]
 }

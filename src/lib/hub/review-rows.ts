@@ -7,6 +7,7 @@ const line = '15% off and free UK delivery'
 
 export function hubCopyRows(): ReviewRow[] {
   return copyRows('Member hub wording', 'My Hub (/myhub), the order confirmation and the hub emails', HUB_COPY, {
+      trackingNumber: ['AB123456789GB'],
     readyLine: ['alex@example.com'],
     emailSubject: ['Alex'],
     greeting: [8, 'Alex'],
@@ -27,5 +28,7 @@ export function hubCopyRows(): ReviewRow[] {
     linkSent: ['alex@example.com'],
     linkDone: [1],
     codeEmailIntro: ['482913'],
+    confirmEmailIntro: ['482913'],
+    confirmBody: ['alex@example.com'],
   })
 }

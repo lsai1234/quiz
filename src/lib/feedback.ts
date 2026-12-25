@@ -161,42 +161,26 @@ export interface LineRecommendation extends LineStatus {
   reason: string
 }
 
-/** The plain-English benefit a slot delivers — used in status copy. */
-export function benefitLabel(slot: StackSlot): string {
-  switch (slot) {
-    case 'energy': return 'energy'
-    case 'sleep': return 'sleep quality'
-    case 'recovery': return 'recovery'
-    case 'gut': return 'digestion'
-    case 'health': return 'long-term health'
-    case 'performance': return 'strength'
-    case 'protein': return 'muscle'
-    case 'hydration': return 'hydration'
-    case 'menopause': return 'balance'
-    case 'vegan-support': return 'nutrition'
-    default: return 'results'
-  }
-}
-
-/** Turn a phase + timing into a clear, member-facing status (no jargon, no catch-alls). */
+/**
+ * A phase as a short status beside the product. Facts only: how long they've
+ * had it and what they told us. Never that it's working, or what it does.
+ */
 export function deriveStatus(
   phase: LinePhase,
-  onset: EffectOnset,
-  slot: StackSlot,
   tenureDays: number,
   windowDays: number,
 ): LineStatus {
   switch (phase) {
     case 'review':
-      return { statusLabel: "Not landing — let's adjust", statusIcon: 'alert-triangle', statusTone: 'review' }
+      return { statusLabel: 'Not for you?', statusIcon: 'alert-triangle', statusTone: 'review' }
     case 'unfelt':
-      return { statusLabel: 'Daily essential', statusIcon: 'check', statusTone: 'essential' }
+      return { statusLabel: 'On your plan', statusIcon: 'check', statusTone: 'essential' }
     case 'too-early': {
       const weeksTotal = Math.max(1, Math.round(windowDays / 7))
       const weeksElapsed = Math.min(weeksTotal, Math.floor(tenureDays / 7))
       const pct = windowDays > 0 ? Math.min(1, tenureDays / windowDays) : 1
       return {
-        statusLabel: `Building ${benefitLabel(slot)} · wk ${weeksElapsed} of ${weeksTotal}`,
+        statusLabel: `New · week ${weeksElapsed} of ${weeksTotal}`,
         statusIcon: 'trending-up',
         statusTone: 'building',
         progress: { weeksElapsed, weeksTotal, pct },
@@ -205,10 +189,7 @@ export function deriveStatus(
     case 'check':
       return { statusLabel: 'Tell us how it’s going', statusIcon: 'clock', statusTone: 'building' }
     case 'working':
-      // A long-onset product is felt only faintly — don't overclaim it.
-      return onset === 'long'
-        ? { statusLabel: 'Working quietly · long-term', statusIcon: 'leaf', statusTone: 'essential' }
-        : { statusLabel: 'Felt & working', statusIcon: 'bolt', statusTone: 'good' }
+      return { statusLabel: 'You’re happy with it', statusIcon: 'check', statusTone: 'good' }
   }
 }
 
@@ -288,32 +269,16 @@ export function replacementRationale(product: CatalogueProduct, reason: ChangeRe
   }
 }
 
-function objectiveReason(slot: StackSlot, productTitle: string): string {
-  switch (slot) {
-    case 'protein':
-    case 'vegan-support':
-      return `Protein is about hitting your daily target, not how you feel day to day — keep ${productTitle}.`
-    case 'performance':
-      return `Creatine builds up over time and works whether or not you feel it — keep taking it daily.`
-    case 'hydration':
-      return `A training-day essential for hydration and cramp prevention — keep ${productTitle}.`
-    case 'health':
-      return `Covers daily nutritional gaps you won't necessarily feel — keep ${productTitle}.`
-    default:
-      return `A daily essential — keep ${productTitle}.`
-  }
-}
+/** For anything we don't ask about: what they can do, not what it does. */
+const onPlanReason = 'On your plan. Swap it or drop it any time.'
 
 function ratingsFor(history: FeedbackCheckIn[], dim: FeedbackDimension): number[] {
   return history.map((c) => c.ratings[dim]).filter((r): r is number => typeof r === 'number')
 }
 
-function tooEarlyReason(productTitle: string, onset: EffectOnset, daysUntilFelt: number): string {
+function tooEarlyReason(daysUntilFelt: number): string {
   const weeks = Math.max(1, Math.round(daysUntilFelt / 7))
-  if (onset === 'long') {
-    return `${productTitle} works ${onsetWindowLabel(onset)} — you won't necessarily feel it, and that's normal. Give it ~${weeks} more ${weeks === 1 ? 'week' : 'weeks'} before judging.`
-  }
-  return `Give ${productTitle} ~${weeks} more ${weeks === 1 ? 'week' : 'weeks'} to kick in — we'll start checking how you feel then.`
+  return `New to your plan. We’ll ask how you’re getting on with it in about ${weeks} ${weeks === 1 ? 'week' : 'weeks'}.`
 }
 
 /**
@@ -341,35 +306,28 @@ export function recommendForSubscription(
     let reason: string
     if (onset === 'none') {
       phase = 'unfelt'
-      reason = objectiveReason(line.stackSlot, line.productTitle)
+      reason = onPlanReason
     } else if (tenure < window) {
       phase = 'too-early'
-      reason = tooEarlyReason(line.productTitle, onset, daysUntilFelt)
+      reason = tooEarlyReason(daysUntilFelt)
     } else if (!dim) {
-      phase = 'working'
-      reason = `${line.productTitle} is doing its job ${onsetWindowLabel(onset)} — keep it.`
+      phase = 'unfelt'
+      reason = onPlanReason
     } else {
-      const label = DIMENSION_LABEL[dim]
       const ratings = ratingsFor(history, dim)
       if (ratings.length === 0) {
         phase = 'check'
-        reason = `${line.productTitle} has had time to kick in — tell us how your ${label} is and we'll know if it's working.`
+        reason = `You’ve had ${line.productTitle} a while now. How are you getting on with it?`
+      } else if (ratings.reduce((a, b) => a + b, 0) / ratings.length <= 2.5) {
+        phase = 'review'
+        reason = `Not getting on with it? You could try a different ${line.slotTitle.toLowerCase()}.`
       } else {
-        const avg = ratings.reduce((a, b) => a + b, 0) / ratings.length
-        const improving = ratings.length >= 2 && ratings[ratings.length - 1] > ratings[0]
-        if (avg <= 2.5) {
-          phase = 'review'
-          reason = `Your ${label} hasn't improved much — it could be worth trying a different ${line.slotTitle.toLowerCase()}.`
-        } else {
-          phase = 'working'
-          reason = improving
-            ? `Your ${label} is trending up — ${line.productTitle} is working. Keep it.`
-            : `Your ${label} is in good shape — keep ${line.productTitle}.`
-        }
+        phase = 'working'
+        reason = 'You’ve told us you’re getting on with it. Swap it or drop it any time.'
       }
     }
 
-    const status = deriveStatus(phase, onset, line.stackSlot, tenure, Number.isFinite(window) ? window : 0)
+    const status = deriveStatus(phase, tenure, Number.isFinite(window) ? window : 0)
     return {
       lineId: line.id,
       productTitle: line.productTitle,

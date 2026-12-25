@@ -29,7 +29,7 @@ export async function PUT(req: Request) {
     import('@/lib/guide/day'),
   ])
   const sub = await getSubscription(user.id)
-  const orders = sub?.guideToken ? [] : await listPaidOrdersFor({ userId: user.id, email: user.email }, '1970-01-01T00:00:00.000Z', 20)
+  const orders = sub?.guideToken ? [] : await listPaidOrdersFor(await (await import('@/lib/hub/email-proof')).ordersWho(user), '1970-01-01T00:00:00.000Z', 20)
   const token = sub?.guideToken ?? orders.find((o) => o.guideToken)?.guideToken ?? null
   const guide = token ? await getGuide(token) : null
   if (!guide) return NextResponse.json({ error: 'There’s no guide on this account to change yet.' }, { status: 409 })

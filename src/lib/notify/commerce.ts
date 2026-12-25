@@ -111,7 +111,8 @@ export async function queueOrderConfirmation(order: Order): Promise<void> {
           reference,
           firstName: order.shippingAddress?.name?.split(' ')[0] ?? null,
           deliveryWindow: deliveryWindow(confirmation.order.deliveryEstimate),
-          accountUrl: order.userId ? `${base}/myhub` : null,
+          // A guest's way in carries a key only this inbox has, so their order joins the account they make.
+          accountUrl: order.userId ? `${base}/myhub` : await hubFromEmail(base, order.email),
           shopUrl: `${base}/shop`,
         },
         await brandFor(order.email, base),
@@ -124,6 +125,11 @@ export async function queueOrderConfirmation(order: Order): Promise<void> {
   } catch (err) {
     console.error('[notify] order confirmation could not be queued:', err)
   }
+}
+
+async function hubFromEmail(base: string, email: string): Promise<string> {
+  const [{ proofUrl }, { getUserByEmail }] = await Promise.all([import('@/lib/hub/email-proof'), import('@/lib/db/users')])
+  return proofUrl(base, email, Boolean(await getUserByEmail(email).catch(() => null)))
 }
 
 /**

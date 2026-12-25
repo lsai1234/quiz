@@ -8,6 +8,7 @@ jest.mock('@/lib/portal/guard', () => ({ isPortalAuthed: async () => true, getFo
 
 import { GET, POST } from '../route'
 import { createUser } from '@/lib/db/users'
+import { markEmailProven } from '@/lib/hub/email-proof'
 import { createOrderFromCheckout } from '@/lib/orders/service'
 import { saveServiceSettings } from '@/lib/offer/store'
 import { MOCK_CATALOGUE } from '@/lib/catalogue'
@@ -38,6 +39,7 @@ const seed = {
 
 async function member(email: string, withOrder: boolean) {
   const user = (await createUser({ email, password: 'a-long-password-1' } as never)) as { id: string; email: string }
+  await markEmailProven(user as never)
   if (withOrder) {
     await createOrderFromCheckout({
       channel: 'quiz',

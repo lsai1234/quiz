@@ -94,7 +94,7 @@ describe('recommendForSubscription', () => {
     const recs = recommendForSubscription(s, [checkIn({ energy: 1 })], catalogue)
     expect(recs[0].basis).toBe('objective')
     expect(recs[0].phase).toBe('unfelt')
-    expect(recs[0].reason).toMatch(/protein/i)
+    expect(recs[0].reason).toBe('On your plan. Swap it or drop it any time.')
   })
 
   it('flags a felt product for review when its dimension stays low (past its window)', () => {
@@ -121,19 +121,19 @@ describe('recommendForSubscription', () => {
     const s = sub([line({ id: 'l-pre', productId: 'pre', stackSlot: 'energy', slotTitle: 'Energy' })])
     const recs = recommendForSubscription(s, [], catalogue)
     expect(recs[0].phase).toBe('check')
-    expect(recs[0].reason).toMatch(/tell us/i)
+    expect(recs[0].reason).toMatch(/how are you getting on/i)
   })
 
-  it('attaches clear, benefit-led statuses (no jargon, no catch-all)', () => {
+  it('says what we know, and never what a product does', () => {
     // Never-felt need → essential.
     const proteinRec = recommendForSubscription(
       sub([line({ productId: 'protein', stackSlot: 'protein', slotTitle: 'Protein' })]),
       [], catalogue,
     )[0]
     expect(proteinRec.statusTone).toBe('essential')
-    expect(proteinRec.statusLabel).toBe('Daily essential')
+    expect(proteinRec.statusLabel).toBe('On your plan')
 
-    // Felt + good → good, with the "felt & working" label.
+    // Felt + good → good,.
     const preRec = recommendForSubscription(
       sub([line({ productId: 'pre', stackSlot: 'energy', slotTitle: 'Energy' })]),
       [checkIn({ energy: 4 }), checkIn({ energy: 5 })], catalogue,
@@ -146,7 +146,7 @@ describe('recommendForSubscription', () => {
       [], catalogue,
     )[0]
     expect(slowRec.statusTone).toBe('building')
-    expect(slowRec.statusLabel).toMatch(/building energy · wk/i)
+    expect(slowRec.statusLabel).toMatch(/^New · week \d+ of \d+$/)
     expect(slowRec.progress?.pct).toBeGreaterThan(0)
   })
 })

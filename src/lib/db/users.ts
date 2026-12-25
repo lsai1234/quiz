@@ -17,6 +17,8 @@
  */
 import crypto from 'crypto'
 import { getEngine, now } from './engine'
+import { emailProven, markEmailProven } from '@/lib/hub/email-proof'
+import { deleteSessionsForUser } from './sessions'
 import { PLACEHOLDER_EMAIL_DOMAIN, hasRealEmail } from './migrations'
 
 export { hasRealEmail } from './migrations'
@@ -24,6 +26,7 @@ export { hasRealEmail } from './migrations'
 export interface UserRecord {
   id: string
   email: string
+  /** What they told us, or '' when they haven't. */
   name: string
   passwordHash: string | null
   picture: string | null
@@ -51,7 +54,7 @@ function fromRow(row: UserRow): UserRecord {
   return {
     id: row.id,
     email: row.email,
-    name: row.name,
+    name: nameOr(row.name, row.email),
     passwordHash: row.password_hash,
     picture: row.picture,
     createdAt: row.created_at,
@@ -83,7 +86,7 @@ export async function createUser(input: {
   const user: UserRecord = {
     id: crypto.randomUUID(),
     email,
-    name: input.name?.trim() || defaultName(email),
+    name: tidyName(input.name),
     passwordHash: input.passwordHash ?? null,
     picture: input.picture ?? null,
     createdAt: now(),
@@ -97,8 +100,24 @@ export async function createUser(input: {
   return user
 }
 
-function defaultName(email: string): string {
-  return hasRealEmail(email) ? email.split('@')[0] : 'Member'
+/** As they typed it, with a capital: '' when they gave none. */
+export function tidyName(name: string | null | undefined): string {
+  const n = (name ?? '').trim().replace(/\s+/g, ' ').slice(0, 60)
+  return n.charAt(0).toUpperCase() + n.slice(1)
+}
+
+/**
+ * The first half of an email address isn't a name. Accounts used to be given
+ * it (or "Member") when they didn't say, so those read as no name at all.
+ */
+function nameOr(name: string, email: string): string {
+  return name === email.split('@')[0] || name === 'Member' ? '' : name
+}
+
+/** What to call them, given or changed later. */
+export async function setName(userId: string, name: string): Promise<void> {
+  const db = await getEngine()
+  await db.run('UPDATE users SET name = ? WHERE id = ?', [tidyName(name), userId])
 }
 
 export async function getUserByEmail(email: string): Promise<UserRecord | null> {
@@ -149,6 +168,12 @@ export async function setPassword(userId: string, passwordHash: string): Promise
   await db.run('UPDATE users SET password_hash = ? WHERE id = ?', [passwordHash, userId])
 }
 
+/** Take an account's password away, so only its provider (or a reset) opens it. */
+async function dropPassword(userId: string): Promise<void> {
+  const db = await getEngine()
+  await db.run('UPDATE users SET password_hash = NULL WHERE id = ?', [userId])
+}
+
 /** Update the stored avatar if the provider supplied a newer one. */
 export async function updatePicture(userId: string, picture: string | null): Promise<void> {
   if (!picture) return
@@ -174,6 +199,7 @@ export interface OAuthProfile {
 export async function upsertOAuthUser(profile: OAuthProfile): Promise<UserRecord> {
   const existingByIdentity = await getUserByIdentity(profile.provider, profile.sub)
   if (existingByIdentity) {
+    if (profile.email && profile.emailVerified && normaliseEmail(profile.email) === existingByIdentity.email) await markEmailProven(existingByIdentity)
     await updatePicture(existingByIdentity.id, profile.picture ?? null)
     return existingByIdentity
   }
@@ -183,6 +209,13 @@ export async function upsertOAuthUser(profile: OAuthProfile): Promise<UserRecord
   if (profile.email && profile.emailVerified) {
     const existing = await getUserByEmail(profile.email)
     if (existing) {
+      // Whoever made this account never proved the address was theirs, and the
+      // person who can has just arrived: their password and sessions go.
+      if (!(await emailProven(existing))) {
+        await dropPassword(existing.id)
+        await deleteSessionsForUser(existing.id)
+        await markEmailProven(existing)
+      }
       await addIdentity(existing.id, profile.provider, profile.sub)
       await updatePicture(existing.id, profile.picture ?? null)
       return existing
@@ -197,6 +230,7 @@ export async function upsertOAuthUser(profile: OAuthProfile): Promise<UserRecord
       ? normaliseEmail(profile.email)
       : `${profile.provider}-${profile.sub}@${PLACEHOLDER_EMAIL_DOMAIN}`
   const user = await createUser({ email, name: profile.name, picture: profile.picture })
+  if (hasRealEmail(user.email)) await markEmailProven(user)
   try {
     await addIdentity(user.id, profile.provider, profile.sub)
   } catch (err) {

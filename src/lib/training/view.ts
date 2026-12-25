@@ -5,6 +5,7 @@
  */
 import { ACTIVITIES, exerciseById } from './library'
 import { sessionMinutes } from './generate'
+import { neverPlanned } from './missed'
 import { isRun } from './run'
 import { runSummary, runTitle } from './run-view'
 import { ACTIVITY_LABEL, EQUIPMENT_COPY, EXPERIENCE_COPY, FOCUS_COPY, INTENSITY_COPY, TEMPLATE_COPY, TRAINING_COPY as C, WEEKDAY_LONG, WEEKDAY_SHORT, areasPhrase } from './copy'
@@ -33,8 +34,8 @@ export function doseLine(p: PlannedExercise): string {
 }
 
 export function progressOf(plan: TrainingPlan): { done: number; planned: number } {
-  // One dropped for this week isn't one still to do.
-  return { done: plan.sessions.filter((s) => s.done).length, planned: plan.sessions.filter((s) => s.done || !s.skipped).length }
+  // One dropped for this week isn't one still to do; nor is one from before the plan was built.
+  return { done: plan.sessions.filter((s) => s.done).length, planned: plan.sessions.filter((s) => s.done || (!s.skipped && !neverPlanned(plan, s))).length }
 }
 
 /** The next session not yet done, from today on (or the first left this week). */

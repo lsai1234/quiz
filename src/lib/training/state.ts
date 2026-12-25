@@ -15,6 +15,10 @@ export interface TrainingState {
   plan: TrainingPlan | null
   /** The first setup, filled in from their answers; only before the first plan. */
   draft: PrefsDraft | null
+  /** The running part of a setup they'd started, as the form left it. */
+  draftRun?: unknown
+  /** The draft has something of theirs in it: their answers, or a setup they'd started. */
+  draftKnown?: boolean
   /** Tutorial links by exercise or activity id. */
   tutorials: Record<string, string>
   /** Ask your trainer, while it's live: who checks the plan and answers questions. */
@@ -47,6 +51,10 @@ export type TrainingAction =
   | { action: 'done'; sessionId: string; done: boolean }
   | { action: 'sets'; sessionId: string; exerciseId: string; doneSets: number }
   | { action: 'log'; exerciseId: string; weightKg: number | null; reps: number | null }
+  /** One set done, with what was lifted: ticks it and logs it together. */
+  | { action: 'log-set'; sessionId: string; exerciseId: string; set: number; weightKg: number | null; reps: number | null }
+  /** The first setup as far as they've got, so leaving part-way loses nothing. */
+  | { action: 'draft'; prefs: PrefsDraft; run: unknown }
   | { action: 'reset' }
   | { action: 'felt'; exerciseId: string; felt: Felt }
   | { action: 'week-mode'; kind: WeekMode | null }

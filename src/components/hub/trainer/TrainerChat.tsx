@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Badge, Button, Card, Note, buttonSurface } from '@/components/system'
 import { Icon } from '@/components/ui/Icon'
+import { useOfferSettings } from '@/hooks/useOfferSettings'
+import { HUB_PLAN_COPY } from '@/lib/hub-plan/copy'
+import { hubOnSale } from '@/lib/offer/settings'
 import { TRAINER_COPY as C } from '@/lib/trainer/copy'
 import { FEEDBACK_COPY as F } from '@/lib/trainer/feedback-copy'
 import type { MemberTrainerView } from '@/lib/trainer/types'
@@ -22,6 +25,7 @@ import { Clip, MessageVideo, ShareAsk } from './TrainerVideo'
  * change before it reaches their plan.
  */
 export function TrainerChat() {
+  const { settings } = useOfferSettings()
   const [view, setView] = useState<MemberTrainerView | null>(null)
   const [failed, setFailed] = useState(false)
   const [rated, setRated] = useState<Record<string, 'helpful' | 'not-quite'>>({})
@@ -135,7 +139,19 @@ export function TrainerChat() {
           </div>
         </Card>
       ) : (
-        <Note tone="attention">{C.closed}</Note>
+        <Note tone="attention">
+          <span data-trainer-closed={view.opened === false ? 'never' : 'ended'}>{view.opened === false ? (hubOnSale(settings) ? C.notOpen(settings.hubPrice.monthly) : C.notOpenOrder) : C.closed}</span>
+          <span className="flex flex-wrap" style={{ gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
+            <Link href="/shop" className={go.className} style={go.style}>
+              {C.closedShop}
+            </Link>
+            {hubOnSale(settings) && (
+              <Link href="/shop/hub#join" className={buttonSurface('secondary', 'md').className} style={buttonSurface('secondary', 'md').style}>
+                {HUB_PLAN_COPY.cta(settings.hubPrice.monthly)}
+              </Link>
+            )}
+          </span>
+        </Note>
       )}
 
       {/* The conversation. */}

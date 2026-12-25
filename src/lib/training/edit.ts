@@ -19,6 +19,7 @@ import {
   warmupFor,
   type Rotation,
 } from './generate'
+import { neverPlanned } from './missed'
 import { exerciseById } from './library'
 import { easierRun, entryFor, isRun, logRun, newRunPlan, raceDayOf, runIntensity, runMinutes, runningThisWeek, runSessions, runWeekOn, RUNS_PER_WEEK, unlogRun, weekdayOn } from './run'
 import type { ActivityChoice, Felt, PlannedExercise, RunSetup, Session, StrengthSession, TrainerChange, TrainingPlan, TrainingPrefs, WeekMode, Weekday } from './types'
@@ -344,7 +345,7 @@ export function setSets(plan: TrainingPlan, sessionId: string, exerciseId: strin
 export function rollWeek(plan: TrainingPlan, now: Date): TrainingPlan {
   const monday = mondayOf(now)
   if (plan.weekOf >= monday) return plan
-  const history = [{ weekOf: plan.weekOf, done: plan.sessions.filter((s) => s.done).length, planned: plan.sessions.length }, ...plan.history].slice(0, 12)
+  const history = [{ weekOf: plan.weekOf, done: plan.sessions.filter((s) => s.done).length, planned: plan.sessions.filter((s) => s.done || !neverPlanned(plan, s)).length }, ...plan.history].slice(0, 12)
   const base = plan.weekMode ? plan.weekMode.saved : plan.sessions
   // A session moved for a missed day goes back to its own day; a dropped one comes back.
   const sessions = sortSessions(

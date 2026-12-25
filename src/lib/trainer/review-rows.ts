@@ -12,6 +12,8 @@ export function trainerCopyRows(): ReviewRow[] {
     'My Hub (/myhub/trainer and its card), each exercise, the results page’s hub, and the trainer emails. "[Name]" stands for the name set in Settings',
     TRAINER_COPY,
     {
+      unread: [1],
+      notOpen: [10],
       realLine: ['[Name]'],
       replyWithin: [48],
       atAGlance: ['[Name]'],

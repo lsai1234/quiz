@@ -58,6 +58,7 @@ describe('AccountGate consent', () => {
 
   it('keeps subscribe disabled until the box is ticked, even with valid credentials', async () => {
     const { user } = await setup()
+    await user.type(screen.getByPlaceholderText(/your first name/i), 'Sam')
     await user.type(screen.getByPlaceholderText(/you@email.com/i), 'sam@example.com')
     await user.type(screen.getByPlaceholderText(/choose a password/i), 'password123')
 
@@ -69,6 +70,7 @@ describe('AccountGate consent', () => {
 
   it('passes the consent, with the versions displayed, once submitted', async () => {
     const { user, onAuthenticated } = await setup()
+    await user.type(screen.getByPlaceholderText(/your first name/i), 'Sam')
     await user.type(screen.getByPlaceholderText(/you@email.com/i), 'sam@example.com')
     await user.type(screen.getByPlaceholderText(/choose a password/i), 'password123')
     await user.click(consentBox())
@@ -85,6 +87,7 @@ describe('AccountGate consent', () => {
 
   it('never authenticates while the box is unticked', async () => {
     const { user, onAuthenticated } = await setup()
+    await user.type(screen.getByPlaceholderText(/your first name/i), 'Sam')
     await user.type(screen.getByPlaceholderText(/you@email.com/i), 'sam@example.com')
     await user.type(screen.getByPlaceholderText(/choose a password/i), 'password123')
 

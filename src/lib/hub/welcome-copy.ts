@@ -35,7 +35,7 @@ export const WELCOME_COPY = {
   itemTraining: 'Your training plan',
   itemTrainingLine: 'A week of sessions built from your answers, around the kit you have.',
   itemTrainer: (name: string) => `Meet ${name}`,
-  itemTrainerLine: (name: string) => `${name} checks every change to your plan, by hand.`,
+  itemTrainerLine: (name: string) => `${name} checks your new plan, and makes any change you ask for by hand.`,
   start: 'Let’s go',
 
   /* ── Your day ── */
@@ -73,6 +73,7 @@ export const WELCOME_COPY = {
   doneCell: (n: number) => `Charged: ${n} of ${n} set up`,
   donePlaces: 'Where everything lives',
   placeHome: 'Home',
+  placeHomeLineTraining: 'Today’s session, and anything else you’re doing.',
   placeHomeLine: 'Today’s products at your times, ticked off as you go.',
   placeTraining: 'Training',
   placeTrainingLine: 'Your week, and workout mode for the gym.',

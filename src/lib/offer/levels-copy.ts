@@ -20,7 +20,7 @@ export const LEVEL_COPY = {
   service: {
     guide: 'Your stack guide: when to take each one, on your day',
     reminders: 'Reminders at your times, in your calendar',
-    trainer: 'A real fitness expert checks every change to your training plan, in your hub',
+    trainer: 'A real fitness expert makes any change you ask for to your training plan, in your hub',
     training: 'A weekly training plan in your hub, built from your answers and yours to change',
     deals: 'Member prices in your hub on what you buy, as each is due to run out',
     checkIns: 'Amp checks in every two weeks, and your box changes in one tap',
@@ -46,7 +46,7 @@ export const LEVEL_COPY = {
   line: {
     guide: 'When to take each one, on your day',
     reminders: 'At your times, in your calendar',
-    trainer: 'A real person checks every change to your training plan. Not a bot.',
+    trainer: 'A real person makes any change you ask for to your training plan. Not a bot.',
     training: 'A weekly plan in your hub, built from your answers and yours to change',
     deals: 'In your hub on what you buy, as each is due to run out',
     checkIns: 'Every two weeks, and your box changes in one tap',

@@ -12,8 +12,8 @@
  *   Ended           the guide and order history, read-only; the rest says
  *                   "Order again to unlock"
  *
- * Orders are matched on the account or on the email they were placed with,
- * so an order made as a guest joins as soon as they sign in with that email.
+ * Orders are matched on the account, and on the email they were placed with
+ * once that address is proven theirs (`./email-proof`).
  */
 import type { UserRecord } from '@/lib/db/users'
 
@@ -69,7 +69,8 @@ export async function hubAccess(user: Who, now = new Date()): Promise<HubAccess>
   const { getSubscription } = await import('@/lib/db/hub-data')
   const { latestPaidOrderFor } = await import('@/lib/orders/repo')
   const { getHubPlan } = await import('@/lib/hub-plan/store')
-  const [sub, order, hubPlan] = await Promise.all([getSubscription(user.id), latestPaidOrderFor({ userId: user.id, email: user.email }), getHubPlan(user.id)])
+  const { ordersWho } = await import('./email-proof')
+  const [sub, order, hubPlan] = await Promise.all([getSubscription(user.id), latestPaidOrderFor(await ordersWho(user)), getHubPlan(user.id)])
   const access = hubAccessFrom({
     plan: sub ? { status: sub.status, cancelledAt: sub.cancelledAt ?? null } : null,
     latestOrderAt: order?.createdAt ?? null,

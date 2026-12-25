@@ -48,18 +48,25 @@ export async function requestPasswordReset(email: string): Promise<string | null
   }
 }
 
+/** `name`: what to call them, when creating one. `key`: from one of our emails, proving the address is theirs. */
+export interface SignInExtra {
+  name?: string
+  key?: string
+}
+
 /** Sign in / create an account with email + password. Resolves to an error
  *  message, or null on success (the session cookie is set server-side). */
 export async function authenticateAccount(
   mode: 'login' | 'signup',
   email: string,
   password: string,
+  extra: SignInExtra = {},
 ): Promise<string | null> {
   try {
     const res = await fetch(`/api/auth/${mode === 'signup' ? 'signup' : 'login'}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, ...extra }),
     })
     const data = (await res.json()) as { user?: unknown; error?: string }
     if (!res.ok || !data.user) return data.error ?? 'Something went wrong — try again'

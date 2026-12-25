@@ -34,6 +34,7 @@ import {
 import { deleteSessionsForUser } from '@/lib/db/sessions'
 import { getUserByEmail, getUserById, hasRealEmail, setPassword, type UserRecord } from '@/lib/db/users'
 import { appBaseUrl, canSendFromHub } from '@/lib/notify'
+import { markEmailProven } from '@/lib/hub/email-proof'
 import { sendPasswordChanged, sendPasswordReset } from '@/lib/notify/account'
 
 /** How long a link lasts, and how it is described in the email. */
@@ -172,6 +173,8 @@ export async function resetPasswordWithToken(token: string, password: string): P
   if (!user) return { ok: false, reason: 'That account no longer exists.' }
 
   await setPassword(user.id, hashPassword(password))
+  // The link only went to that inbox, so the address is theirs.
+  await markEmailProven(user)
   // Any other outstanding link is now stale — a second email sitting in the
   // inbox must not still be able to change the password we just set.
   await invalidateResetsFor(user.id)

@@ -539,7 +539,7 @@ lost — but nothing leaves until you take it off again.
 
 Only the emails above go out. Everything that isn't a receipt, a notice the
 terms promise, something about a member's money, or something they've just
-asked for is **switched off** in code (`EMAILS_OFF` in
+asked for (the trainer's reply to them included) is **switched off** in code (`EMAILS_OFF` in
 `src/lib/notify/switched.ts`):
 
 | Off | What it was |
@@ -547,7 +547,6 @@ asked for is **switched off** in code (`EMAILS_OFF` in
 | `stack-guide` | Their stack guide, by email (the guide is still in the hub) |
 | `check-in` | Amp's check-in every two weeks (the hub's product cards still ask "Feeling it?"; a link in one already sent still opens the check-in page) |
 | `deal-open` | A member price has opened |
-| `trainer-reply` | The trainer has replied |
 | `training-day` / `training-recap` | Training-day reminders and the first-week recap |
 | (the email test) | The copy of their stack after giving an email at the gate: removed, and no longer promised |
 

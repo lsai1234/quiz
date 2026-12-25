@@ -66,7 +66,7 @@ export async function hasAnswers(user: Pick<UserRecord, 'id' | 'email'>): Promis
   const { getSubscription } = await import('@/lib/db/hub-data')
   if ((await getSubscription(user.id))?.guideSeed) return true
   const { latestPaidOrderFor } = await import('@/lib/orders/repo')
-  return Boolean((await latestPaidOrderFor({ userId: user.id, email: user.email }))?.guideSeed)
+  return Boolean((await latestPaidOrderFor(await (await import('@/lib/hub/email-proof')).ordersWho(user)))?.guideSeed)
 }
 
 /* ── Joining ──────────────────────────────────────────────────────────── */

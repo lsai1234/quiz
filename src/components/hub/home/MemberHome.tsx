@@ -67,8 +67,16 @@ export function MemberHome({ name, plan, none, data }: { name: string | null; pl
   const [home, setHome] = useState<HubHome | null>(null)
   const [failed, setFailed] = useState(false)
 
-  const load = useCallback(() => {
-    if (typeof fetch !== 'function') return Promise.resolve()
+  // Opened from one of our emails while already signed in: the key in it proves the address.
+  const load = useCallback(async () => {
+    if (typeof fetch !== 'function') return undefined
+    const q = new URLSearchParams(window.location.search)
+    const key = q.get('key')
+    if (key) {
+      await fetch('/api/hub/link-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) }).catch(() => null)
+      for (const k of ['key', 'email', 'new']) q.delete(k)
+      window.history.replaceState(null, '', `${window.location.pathname}${q.size ? `?${q}` : ''}${window.location.hash}`)
+    }
     return fetch('/api/hub/home')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
       .then((h: HubHome) => {
@@ -136,6 +144,7 @@ export function MemberHome({ name, plan, none, data }: { name: string | null; pl
     return (
       <div className="mx-auto max-w-2xl" style={col('var(--stack)')} data-member-home data-hub-state="none">
         {home.membership && <MembershipCard membership={home.membership} onChange={load} />}
+        {home.confirmEmail && <LinkOrder own={home.confirmEmail} onLinked={load} />}
         {none}
         {home.joinOffer && <JoinOfferCard monthly={home.joinOffer.monthly} />}
         <LinkOrder onLinked={load} />
@@ -262,6 +271,7 @@ export function MemberHome({ name, plan, none, data }: { name: string | null; pl
         <Rise i={6} style={at('account')}>
           <section style={col('var(--space-3)')} data-account>
             <OrdersSection orders={home.orders} />
+            {home.confirmEmail && <LinkOrder own={home.confirmEmail} onLinked={load} />}
             <Disclosure summary={C.linkTitle}>
               <div style={{ paddingTop: 'var(--space-3)' }}>
                 <LinkOrder onLinked={load} />

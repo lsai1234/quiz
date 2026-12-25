@@ -11,6 +11,8 @@ import type { Felt, LogEntry, PlannedExercise, TrainingPlan } from './types'
 export const LOG_KEEP = 12
 export const MAX_WEIGHT_KG = 500
 export const MAX_REPS = 200
+/** Most sets of one exercise in a day. */
+export const MAX_SETS = 12
 
 /** A logged set from outside, made safe; null when there's nothing to keep. */
 export function normaliseLog(raw: { weightKg?: unknown; reps?: unknown }): { weightKg: number | null; reps: number | null } | null {
@@ -28,6 +30,17 @@ export function withLog(plan: TrainingPlan, exerciseId: string, entry: LogEntry)
   const had = (log[exerciseId] ?? []).filter((e) => e.on !== entry.on)
   log[exerciseId] = [entry, ...had].slice(0, LOG_KEEP)
   return { ...plan, log }
+}
+
+/** One set as they did it: kept in order, with the day's best set worked out from them. */
+export function withSet(plan: TrainingPlan, exerciseId: string, on: string, n: number, set: { weightKg: number | null; reps: number | null }): TrainingPlan {
+  const had = todays(plan, exerciseId, on)
+  const sets = [...(had?.sets ?? [])].slice(0, MAX_SETS)
+  // A set missed in between (they started part-way) stays a gap, not a zero.
+  while (sets.length < n - 1) sets.push({ weightKg: null, reps: null })
+  sets[n - 1] = set
+  const best = sets.reduce((a, b) => ((b.weightKg ?? 0) > (a.weightKg ?? 0) || ((b.weightKg ?? 0) === (a.weightKg ?? 0) && (b.reps ?? 0) > (a.reps ?? 0)) ? b : a))
+  return withLog(plan, exerciseId, { on, weightKg: best.weightKg, reps: best.reps, sets })
 }
 
 /** The last time they logged it, before today. */

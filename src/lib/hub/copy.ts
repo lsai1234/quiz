@@ -18,7 +18,7 @@ export const HUB_COPY = {
   emailPreheader: 'Your guide, member prices and training plan, in one place for 90 days.',
   emailHeading: 'Your member hub is ready',
   emailIntro: 'Everything that comes with your order is in your member hub: your stack guide, reminders, member prices as each product runs out, check-ins and, where it’s on, your training plan.',
-  emailHow: 'Sign in, or create your account, with this email address and your order is waiting.',
+  emailHow: 'Open your hub from this email, then sign in or create your account, and your order is waiting.',
   emailCta: 'Open my hub',
 
   /* ── The home screen ── */
@@ -96,6 +96,8 @@ export const HUB_COPY = {
   productMore: 'More on it',
 
   ordersTitle: 'Your orders',
+  track: 'Track it',
+  trackingNumber: (n: string) => `Tracking number ${n}`,
   ordersEmpty: 'No orders on this account yet.',
   orderLine: (reference: string, date: string, total: number) => `${reference} · ${date} · ${gbp(total)}`,
 
@@ -109,6 +111,11 @@ export const HUB_COPY = {
   emailsDeals: 'Email me when a member price opens',
 
   /* ── Joining an order made under another email ── */
+  confirmTitle: 'Confirm your email',
+  confirmBody: (email: string) => `Bought something with ${email}? We’ll send it a 6-digit code. Enter it here and your orders show in your hub. We ask so nobody else can see them.`,
+  confirmSend: 'Send my code',
+  confirmCta: 'Confirm',
+  confirmDone: 'Confirmed. Orders placed with this email show in your hub.',
   linkTitle: 'Ordered with another email?',
   linkBody: 'We’ll send a 6-digit code to that address. Enter it here and the order joins this account.',
   linkEmail: 'The email you ordered with',
@@ -122,6 +129,9 @@ export const HUB_COPY = {
   linkTooMany: 'Too many tries. Ask for a new code.',
   codeEmailSubject: 'Your CHRGD code',
   codeEmailHeading: 'Your code',
+  confirmEmailSubject: 'Your code to confirm your email',
+  confirmEmailHeading: 'Confirm your email',
+  confirmEmailIntro: (code: string) => `Enter ${code} in your member hub to confirm this address is yours. Orders placed with it then join your account. It works for 15 minutes.`,
   codeEmailIntro: (code: string) => `Enter ${code} in your member hub to join your order to your account. It works for 15 minutes.`,
   codeEmailIgnore: 'If you didn’t ask for this, you can ignore this email: nothing changes without the code.',
 } as const

@@ -2,13 +2,14 @@ import { NextResponse } from 'next/server'
 import { getUserByEmail, toPublicUser } from '@/lib/db/users'
 import { verifyPassword } from '@/lib/auth/password'
 import { startHubSession } from '@/lib/auth/session'
+import { proveWithKey } from '@/lib/hub/email-proof'
 import { founderHubUser, isFounderEmail } from '@/lib/hub/founder'
 import { loginAllowed, recordFailure, recordSuccess } from '@/lib/portal/rate-limit'
 import { requestMetadata } from '@/lib/legal/consent'
 
 /**
  * POST /api/auth/login
- * Body: { email, password } → { ok, user } | { error }
+ * Body: { email, password, key? } → { ok, user } | { error }
  * Verifies credentials and sets the hub_session cookie.
  *
  * A founder login works here too, and opens that founder's own member hub
@@ -16,7 +17,7 @@ import { requestMetadata } from '@/lib/legal/consent'
  * wrong guesses, so this isn't a way round it.
  */
 export async function POST(req: Request) {
-  let body: { email?: unknown; password?: unknown }
+  let body: { email?: unknown; password?: unknown; key?: unknown }
   try {
     body = await req.json()
   } catch {
@@ -57,6 +58,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: hint }, { status: 401 })
   }
 
+  await proveWithKey(user, body.key)
   await startHubSession(user.id)
   return NextResponse.json({ ok: true, user: toPublicUser(user) })
 }

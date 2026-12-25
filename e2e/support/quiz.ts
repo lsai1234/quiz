@@ -239,6 +239,7 @@ export async function subscribeFromQuiz(
   // Signed out, the subscription path opens the account gate inline.
   const submit = page.getByRole('button', { name: /Continue to payment/ })
   await expect(submit).toBeVisible({ timeout: 30_000 })
+  await page.getByLabel('First name').last().fill('Sam')
   await page.locator('input[type="email"]:visible').first().fill(who.email)
   await page.locator('input[type="password"]:visible').first().fill(who.password)
 

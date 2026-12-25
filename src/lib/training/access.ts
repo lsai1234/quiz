@@ -58,7 +58,7 @@ export async function trainingStart(user: Who): Promise<TrainingStart> {
   if (sub) answers = (await getQuiz<{ answers?: Partial<QuizAnswers> }>(user.id))?.answers ?? null
   if (!seed) {
     const { latestPaidOrderFor } = await import('@/lib/orders/repo')
-    seed = (await latestPaidOrderFor({ userId: user.id, email: user.email }))?.guideSeed ?? null
+    seed = (await latestPaidOrderFor(await (await import('@/lib/hub/email-proof')).ordersWho(user)))?.guideSeed ?? null
   }
   // A hub member with no order: what the quiz told us when they joined (`lib/hub-plan`).
   if (!seed) {

@@ -148,7 +148,7 @@ export function orderConfirmation(ctx: OrderConfirmationContext, brand: BrandCon
         preheader: `Order ${ctx.reference} — your receipt is inside.`,
         paragraphs,
         receipt: ctx.receipt,
-        cta: ctx.accountUrl ? { label: 'View your orders', url: ctx.accountUrl } : { label: 'Shop again', url: ctx.shopUrl },
+        cta: ctx.accountUrl ? { label: 'Open your member hub', url: ctx.accountUrl } : { label: 'Shop again', url: ctx.shopUrl },
         footnote:
           'Something not right with the address? Reply to this email within 12 hours and we will change it before it ships.',
       },

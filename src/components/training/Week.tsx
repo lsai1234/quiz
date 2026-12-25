@@ -20,6 +20,7 @@ import { RunSheet, RunningCard } from './Running'
 import { SessionSheet } from './SessionSheet'
 import { GoalCard, MissedCard, ProgrammeCard } from './ProgrammeBits'
 import { RUN_COPY as R } from '@/lib/training/run-copy'
+import { neverPlanned } from '@/lib/training/missed'
 import { isRun } from '@/lib/training/run'
 import { PROGRAMME_COPY as P } from '@/lib/training/programme-copy'
 import { COACHING_COPY as W } from '@/lib/training/coaching-copy'
@@ -159,7 +160,7 @@ export function Week({
               ) : (
                 <div style={stack('var(--space-2)')}>
                   {sessions.map((s) => (
-                    <SessionCard key={s.id} session={s} act={act} busy={busy} onOpen={() => setOpenId(s.id)} video={coaching && s.type === 'strength' && s.exercises.some((p) => state.videos?.[p.id])} />
+                    <SessionCard key={s.id} later={neverPlanned(plan, s)} session={s} act={act} busy={busy} onOpen={() => setOpenId(s.id)} video={coaching && s.type === 'strength' && s.exercises.some((p) => state.videos?.[p.id])} />
                   ))}
                 </div>
               )}
@@ -227,7 +228,7 @@ export function Week({
   )
 }
 
-function SessionCard({ session, act, busy, onOpen, video = false }: { session: Session; act: Act; busy: string | null; onOpen: () => void; video?: boolean }) {
+function SessionCard({ session, act, busy, onOpen, video = false, later = false }: { session: Session; later?: boolean; act: Act; busy: string | null; onOpen: () => void; video?: boolean }) {
   return (
     <div data-session={session.id} data-session-type={session.type} data-done={session.done}>
       <Card padding="normal" tone={session.done ? 'positive' : undefined}>
@@ -238,6 +239,11 @@ function SessionCard({ session, act, busy, onOpen, video = false }: { session: S
             {session.type === 'activity' && session.suggested && (
               <div style={{ marginTop: 'var(--space-1)' }}>
                 <Badge tone="info">{C.suggested}</Badge>
+              </div>
+            )}
+            {later && !session.skipped && (
+              <div style={{ marginTop: 'var(--space-1)' }} data-session-later>
+                <Badge tone="neutral">{C.beforeYouStarted}</Badge>
               </div>
             )}
             {(session.movedFrom != null || session.skipped) && (

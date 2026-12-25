@@ -232,6 +232,7 @@ export async function deleteAccount(userId: string): Promise<DeletionResult> {
   if ((await deleteCheckInsFor(userId)) > 0) deleted.push('check-ins (answers and address)')
 
   // The email test: an address they gave to see a stack, kept by address (no account then).
+  await (await import('@/lib/hub/email-proof')).forgetEmailProof(userId)
   const account = await db.get<{ email: string | null }>('SELECT email FROM users WHERE id = ?', [userId])
   if (account?.email) {
     await (await import('@/lib/stack-emails/store')).eraseStackEmails(account.email)

@@ -75,6 +75,8 @@ export interface HubHome {
   } | null
   deals: { open: number; upcoming: number; next: { short: string; line: string; opensInDays: number } | null; best: { short: string; line: string; total: number } | null } | null
   orders: OrderSummary[]
+  /** Their address, while it isn't proven theirs: orders bought with it as a guest stay hidden until it is (`email-proof`). */
+  confirmEmail: string | null
   /** Their monthly plan, said plainly (`summary`), or null for none. */
   plan: PlanSummary | null
   /** Today's training session for the Today card (coaching tools on): "6pm · Full body A · 45 min", with Start. */

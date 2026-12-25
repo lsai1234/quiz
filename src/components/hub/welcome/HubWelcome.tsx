@@ -12,6 +12,7 @@ import { DayFields, dayValue, saveDay, type DayValue } from '@/components/hub/ho
 import { Rise, body, col, meta, strong, titleStyle } from '@/components/hub/home/ui'
 import { RealBadge, TrainerAvatar, TrainerIntro } from '@/components/hub/trainer/TrainerBits'
 import { Readiness } from '@/components/training/Readiness'
+import { BackStep } from '@/hooks/useBackStep'
 import { Setup } from '@/components/training/Setup'
 import { useHubStore } from '@/lib/hub-store'
 import type { HubHome } from '@/lib/hub/home-types'
@@ -210,6 +211,11 @@ function Steps({
         </div>
       )}
 
+      {/* The phone's back button goes back a step, as far as the first. */}
+      {Array.from({ length: at }, (_, k) => (
+        <BackStep key={k} onBack={() => go(k)} />
+      ))}
+
       {/* Keyed on the step, so each screen arrives on the spring (and holds still under reduced motion). */}
       <div key={step} className="welcome-screen" data-welcome-dir={dir} style={col('var(--space-5)')}>
         {step === 'hello' && (
@@ -246,10 +252,12 @@ function Steps({
 
         {step === 'setup' && training?.draft && (
           <>
-            <StepHead heading={heading} title={T.setupTitle} text={T.setupBody} />
+            <StepHead heading={heading} title={T.setupTitle} text={training.draftKnown || did.day ? T.setupBody : T.setupBodyFresh} />
             <Setup
               bare
               draft={withDay(training.draft, did.day ? day : null)}
+              draftRun={training.draftRun}
+              onDraft={(prefs, run) => void fetch('/api/hub/training', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'draft', prefs, run }) }).catch(() => null)}
               busy={busy === 'build'}
               error={error}
               onBuild={(prefs, run) =>
@@ -275,7 +283,7 @@ function Steps({
           <TrainerStep heading={heading} home={home.trainer} trainer={training?.trainer ?? null} checking={did.plan && Boolean(training?.trainer?.checksPlans)} onBack={back} onNext={next} />
         )}
 
-        {step === 'done' && <Done heading={heading} count={middle.length} trainerName={trainerName} training={Boolean(training?.plan)} />}
+        {step === 'done' && <Done heading={heading} count={middle.length} trainerName={trainerName} training={Boolean(training?.plan)} guide={Boolean(home.guide)} />}
       </div>
     </div>
   )
@@ -595,7 +603,7 @@ function TrainerStep({
   )
 }
 
-function Done({ heading, count, trainerName, training }: { heading: RefObject<HTMLHeadingElement | null>; count: number; trainerName: string | null; training: boolean }) {
+function Done({ heading, count, trainerName, training, guide }: { heading: RefObject<HTMLHeadingElement | null>; count: number; trainerName: string | null; training: boolean; guide: boolean }) {
   // Arrive one bar short, pour the last as they watch, then the cell becomes the mark.
   const total = Math.max(1, count)
   const [lit, setLit] = useState(total - 1)
@@ -621,7 +629,7 @@ function Done({ heading, count, trainerName, training }: { heading: RefObject<HT
   }, [])
 
   const places: { icon: IconName; title: string; line: string }[] = [
-    { icon: 'home', title: C.placeHome, line: C.placeHomeLine },
+    { icon: 'home', title: C.placeHome, line: guide ? C.placeHomeLine : C.placeHomeLineTraining },
     ...(training ? [{ icon: 'dumbbell' as const, title: C.placeTraining, line: C.placeTrainingLine }] : []),
     ...(trainerName ? [{ icon: 'chat' as const, title: C.placeTrainer, line: C.placeTrainerLine(trainerName) }] : []),
   ]

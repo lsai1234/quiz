@@ -2,15 +2,16 @@ import { NextResponse } from 'next/server'
 import { createUser, getUserByEmail, toPublicUser } from '@/lib/db/users'
 import { hashPassword, passwordProblem } from '@/lib/auth/password'
 import { startHubSession } from '@/lib/auth/session'
+import { proveWithKey } from '@/lib/hub/email-proof'
 import { isFounderEmail } from '@/lib/hub/founder'
 
 /**
  * POST /api/auth/signup
- * Body: { email, password, name? } → { ok, user } | { error }
+ * Body: { email, password, name?, key? } → { ok, user } | { error }
  * Creates a customer account and signs it in (sets the hub_session cookie).
  */
 export async function POST(req: Request) {
-  let body: { email?: unknown; password?: unknown; name?: unknown }
+  let body: { email?: unknown; password?: unknown; name?: unknown; key?: unknown }
   try {
     body = await req.json()
   } catch {
@@ -35,6 +36,8 @@ export async function POST(req: Request) {
   }
 
   const user = await createUser({ email, name, passwordHash: hashPassword(password) })
+  // Opened from one of our emails to this address: it's theirs, so their orders join now.
+  await proveWithKey(user, body.key)
   await startHubSession(user.id)
   return NextResponse.json({ ok: true, user: toPublicUser(user) })
 }

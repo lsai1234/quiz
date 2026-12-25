@@ -19,7 +19,7 @@ export const HUB_PLAN_COPY = {
   amount: gbp,
   priceSub: 'Paid by card each month. Cancel any time in your hub.',
   includesTitle: 'What’s inside',
-  includeTrainer: (name: string) => `Not liking an exercise? Tell ${name}, our in-house fitness expert. Every change to your plan is checked by ${name}`,
+  includeTrainer: (name: string) => `Not liking an exercise? Tell ${name}, our in-house fitness expert. ${name} makes the change by hand`,
   includeTrainerChecks: (name: string) => `Your plan checked by ${name}`,
   includeTraining: 'A weekly training plan built from your answers, and yours to change',
   includeWorkout: 'Workout mode: log your lifts and see what you did last time',

@@ -4,6 +4,7 @@
  * included in its data export (`lib/db/erasure`). Server-only.
  */
 import { kvDelete, kvGet, kvListPrefix, kvSet } from '@/lib/db/kv'
+import type { PrefsDraft } from './prefs'
 import type { ReadinessRecord, TrainingPlan } from './types'
 
 type KeptLogs = Pick<TrainingPlan, 'log' | 'felt' | 'activities' | 'runLog'>
@@ -16,6 +17,8 @@ export interface TrainingRecord {
   plan: TrainingPlan | null
   /** Starting again: what they lifted and ran, kept for the plan they build next. */
   kept?: KeptLogs | null
+  /** The first setup, part-way: cleared when the plan is built. */
+  setup?: { prefs: PrefsDraft; run: unknown; at: string } | null
   /** AI builds today, for the daily cap (`AI_BUILDS_PER_DAY`). */
   aiBuilds?: { day: string; count: number }
 }

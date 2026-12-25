@@ -57,7 +57,7 @@ async function sendGuide(guide: StackGuide, to: string, userId: string | null): 
   // Lead with the member hub: their email filled in, and sign-up first when there's no account for it yet.
   const { getUserByEmail } = await import('@/lib/db/users')
   const hasAccount = Boolean(await getUserByEmail(to).catch(() => null))
-  const hub = { url: `${base}/myhub?email=${encodeURIComponent(to)}${hasAccount ? '' : '&new=1'}` }
+  const hub = { url: await (await import('@/lib/hub/email-proof')).proofUrl(base, to, hasAccount) }
   const queued = await queueNotification({
     userId,
     email: to,

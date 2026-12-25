@@ -78,7 +78,7 @@ export interface Routine {
 }
 
 /** What the routine needs to know about a product. */
-export type RoutineProduct = Pick<CatalogueProduct, 'id' | 'title' | 'shortName' | 'consumption' | 'stackSlots'>
+export type RoutineProduct = Pick<CatalogueProduct, 'id' | 'title' | 'shortName' | 'consumption' | 'stackSlots'> & Partial<Pick<CatalogueProduct, 'swapGroup'>>
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
 const round5 = (n: number) => Math.round(n / 5) * 5
@@ -139,7 +139,17 @@ export function anchorOf(p: RoutineProduct): PourAnchor {
   if (set) return set
   if (p.consumption?.cadence === 'per-workout') return p.stackSlots.includes('protein') || p.stackSlots.includes('recovery') ? 'post-workout' : 'pre-workout'
   if (p.consumption?.cadence === 'as-needed') return 'run-down'
-  return 'morning'
+  // Nothing set on the product: its kind says enough for the ones breakfast is plainly wrong for.
+  switch (p.swapGroup) {
+    case 'pre-workout-stim':
+    case 'pre-workout-stim-free':
+      return 'pre-workout'
+    case 'sleep-support':
+    case 'zma':
+      return 'wind-down'
+    default:
+      return 'morning'
+  }
 }
 
 /** Where a moment sits on their day, or null when it has no time of its own. */

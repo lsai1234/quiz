@@ -6,11 +6,11 @@ import { Button, Input, Note } from '@/components/system'
 import { ForgotPassword } from '@/components/auth/ForgotPassword'
 import { ProviderButtons } from '@/components/auth/ProviderButtons'
 import { CHRGDMark } from '@/components/brand/CHRGDLogo'
-import { tint } from '@/lib/ui/tokens'
+import type { SignInExtra } from '@/lib/auth-client'
 
 interface Props {
   /** Sign in or create an account. Resolves to an error message, or null on success. */
-  onAuthenticate: (mode: 'login' | 'signup', email: string, password: string) => Promise<string | null>
+  onAuthenticate: (mode: 'login' | 'signup', email: string, password: string, extra?: SignInExtra) => Promise<string | null>
   loading?: boolean
   /** OAuth providers the server has configured (which buttons to show). */
   providers?: { id: string; label: string }[]
@@ -27,6 +27,9 @@ export function HubLogin({ onAuthenticate, loading, providers = [], canResetPass
   const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [name, setName] = useState('')
+  /** From one of our emails to this address: proves it's theirs, so their orders join (`lib/hub/email-proof`). */
+  const [key, setKey] = useState<string | undefined>()
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [failedProviderId, setFailedProviderId] = useState<string | null>(null)
@@ -53,6 +56,7 @@ export function HubLogin({ onAuthenticate, loading, providers = [], canResetPass
     // From the "Your member hub is ready" email and the order confirmation: the
     // order's email, filled in, so their order joins the account they make.
     const prefill = params.get('email')
+    setKey(params.get('key') ?? undefined)
     if (prefill && /\S+@\S+\.\S+/.test(prefill) && prefill.length < 200) {
       setEmail(prefill)
       if (params.get('new') === '1') setMode('signup')
@@ -73,25 +77,19 @@ export function HubLogin({ onAuthenticate, loading, providers = [], canResetPass
     ? `That ${failedProvider ? `${failedProvider.label} ` : ''}sign-in didn’t complete. Try again, or use your email and password.`
     : null
 
-  const valid = /\S+@\S+\.\S+/.test(email) && password.length >= (mode === 'signup' ? 8 : 1)
+  const valid = /\S+@\S+\.\S+/.test(email) && password.length >= (mode === 'signup' ? 8 : 1) && (mode !== 'signup' || name.trim().length > 0)
 
   const submit = async () => {
     if (!valid || submitting || mode === 'forgot') return
     setSubmitting(true)
     setError(null)
-    const err = await onAuthenticate(mode, email.trim(), password)
+    const err = await onAuthenticate(mode, email.trim(), password, { ...(mode === 'signup' ? { name: name.trim() } : {}), ...(key ? { key } : {}) })
     if (err) {
       setError(err)
       setSubmitting(false)
     }
   }
 
-  /**
-   * Hairline inputs with a real focus ring. The fields had neither — an opaque
-   * grey box and `outline-none`, which took the browser's focus indicator away
-   * and put nothing back, so a keyboard user could not tell which field they
-   * were in.
-   */
 
   return (
     <div className="min-h-[80vh] flex flex-col items-center justify-center px-6 max-w-sm mx-auto text-center">
@@ -107,7 +105,7 @@ export function HubLogin({ onAuthenticate, loading, providers = [], canResetPass
           ? 'Happens to everyone. We’ll email you a link and you’ll be back in a minute.'
           : mode === 'login'
             ? 'Sign in with the email you ordered with: your guide, member prices, training plan and, on a monthly plan, your deliveries.'
-            : 'Create your account with the email you ordered with, and your orders join it straight away.'}
+            : 'Use the email you ordered with, so we can find your orders.'}
       </p>
 
       {mode === 'forgot' && (
@@ -137,6 +135,9 @@ export function HubLogin({ onAuthenticate, loading, providers = [], canResetPass
                 placeholder vanishes the moment you start typing. The name is
                 real now; it is simply not given a line above a two-field form
                 that plainly says what it is. */}
+            {mode === 'signup' && (
+              <Input label="First name" hideLabel autoComplete="given-name" placeholder="Your first name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+            )}
             <Input
               label="Email address"
               hideLabel
@@ -197,11 +198,6 @@ export function HubLogin({ onAuthenticate, loading, providers = [], canResetPass
             {mode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in'}
           </Button>
 
-          <Note icon="lock" className="mt-6 text-left">
-            Your account and stack are saved to the app database. In mock mode your first
-            sign-in loads a sample subscription; live, this connects to your real
-            Recharge subscription.
-          </Note>
         </>
       )}
     </div>

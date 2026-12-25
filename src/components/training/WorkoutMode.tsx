@@ -11,6 +11,7 @@ import { TRAINING_COPY as C } from '@/lib/training/copy'
 import { exerciseById } from '@/lib/training/library'
 import { bestBefore, isPersonalBest, lastTime, nextStep, todays } from '@/lib/training/progress'
 import { lastFelt } from '@/lib/training/edit'
+import { useBackStep } from '@/hooks/useBackStep'
 import type { TrainingAction } from '@/lib/training/state'
 import type { Felt, StrengthSession, TrainingPlan } from '@/lib/training/types'
 import { sessionTitle } from '@/lib/training/view'
@@ -104,6 +105,8 @@ export function WorkoutMode({
     }
   }, [])
 
+  useBackStep(true, onClose)
+
   // Keep the screen on while they train.
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null
@@ -132,7 +135,8 @@ export function WorkoutMode({
 
   function doneSet() {
     if (!p || !ex) return
-    send({ action: 'sets', sessionId: session.id, exerciseId: p.id, doneSets: setN })
+    // Every set goes with what was lifted, so leaving part-way loses nothing.
+    send({ action: 'log-set', sessionId: session.id, exerciseId: p.id, set: setN, weightKg: seconds || !kg ? null : kg, reps })
     setSetsLogged((n) => n + 1)
     const w = seconds ? 0 : kg
     const b = !best || w > best.kg || (w === best.kg && reps > best.reps) ? { kg: w, reps } : best
@@ -144,8 +148,7 @@ export function WorkoutMode({
       setPhase('rest')
       return
     }
-    // The last set: today's best set goes in the log, then how it felt.
-    send({ action: 'log', exerciseId: p.id, weightKg: seconds || !b.kg ? null : b.kg, reps: b.reps })
+    // The last set: how it felt.
     if (isPersonalBest({ weightKg: b.kg || null, reps: b.reps }, bestBefore(plan, p.id, today))) {
       setBests((xs) => [...xs, { name: ex.name, line: seconds ? W.targetSeconds(b.reps) : b.kg ? W.targetWeight(b.kg, b.reps) : W.targetReps(b.reps, b.reps) }])
     }

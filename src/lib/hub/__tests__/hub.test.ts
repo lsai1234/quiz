@@ -10,6 +10,7 @@ import { GET as home } from '@/app/api/hub/home/route'
 import { POST as tick } from '@/app/api/hub/today/route'
 import { POST as link } from '@/app/api/hub/link-order/route'
 import { createUser } from '@/lib/db/users'
+import { markEmailProven } from '@/lib/hub/email-proof'
 import { createOrderFromCheckout } from '@/lib/orders/service'
 import { getOrder, saveOrder } from '@/lib/orders/repo'
 import { getEngine } from '@/lib/db/engine'
@@ -78,6 +79,7 @@ describe('the hub home', () => {
 
   async function member(email: string) {
     const user = (await createUser({ email, password: 'a-long-password-1' } as never)) as { id: string; email: string; name: string | null }
+    await markEmailProven(user as never)
     await createOrderFromCheckout({
       channel: 'quiz',
       email,

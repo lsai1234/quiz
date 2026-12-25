@@ -6,14 +6,24 @@
  * on its own day), or it's dropped for this week, said plainly, with nothing
  * to catch up.
  */
-import { sortSessions } from './generate'
+import { mondayOf, sortSessions, weekdayOf } from './generate'
 import type { Session, TrainingPlan, Weekday } from './types'
+
+/**
+ * A plan built part-way through a week never had the days before it: they
+ * weren't planned, so they aren't missed and don't count against the week.
+ */
+export function neverPlanned(plan: Pick<TrainingPlan, 'createdAt' | 'weekOf'>, s: Pick<Session, 'day' | 'done' | 'movedFrom'>): boolean {
+  if (s.done || s.movedFrom != null) return false
+  const built = new Date(plan.createdAt)
+  return Number.isFinite(built.getTime()) && mondayOf(built) === plan.weekOf && s.day < weekdayOf(built)
+}
 
 /** Sessions this week whose day has gone, not done, not already moved or dropped. */
 export function missedSessions(plan: TrainingPlan, today: Weekday, monday: string): Session[] {
   if (plan.weekOf !== monday) return []
   // Race day doesn't move: a race not ticked is a result to add, not a session to fit in.
-  return plan.sessions.filter((s) => s.day < today && !s.done && !s.skipped && s.movedFrom == null && s.id !== 'r-race')
+  return plan.sessions.filter((s) => s.day < today && !s.done && !s.skipped && s.movedFrom == null && s.id !== 'r-race' && !neverPlanned(plan, s))
 }
 
 /** The next day from today to Sunday with nothing on it, or null. */

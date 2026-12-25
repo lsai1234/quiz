@@ -92,7 +92,7 @@ export async function hubHome(user: Who, now = new Date()): Promise<HubHome> {
   const [settings, access, sub] = await Promise.all([getOfferSettings(), hubAccess(user, now), getSubscription(user.id)])
   const open = isOpen(access)
   const services = { training: settings.services.training, deals: settings.services.deals, checkIns: settings.services.checkIns }
-  const orders = await listPaidOrdersFor({ userId: user.id, email: user.email }, '1970-01-01T00:00:00.000Z', 20)
+  const orders = await listPaidOrdersFor(await (await import('./email-proof')).ordersWho(user), '1970-01-01T00:00:00.000Z', 20)
 
   // Their guide: the plan's, or their latest order's.
   const { getGuide } = await import('@/lib/guide/store')
@@ -211,6 +211,11 @@ export async function hubHome(user: Who, now = new Date()): Promise<HubHome> {
     }
   }
 
+  const { emailProven } = await import('./email-proof')
+  const { hasRealEmail } = await import('@/lib/db/users')
+  const { isSampleEmail } = await import('@/lib/samples/domain')
+  const confirmEmail = hasRealEmail(user.email) && !isSampleEmail(user.email) && !(await emailProven(user)) ? user.email : null
+
   // Seen this week, for the founders' numbers.
   await kvSet(`hub-seen:${user.id}`, { at: now.toISOString() })
 
@@ -272,6 +277,7 @@ export async function hubHome(user: Who, now = new Date()): Promise<HubHome> {
     deals,
     orders: orders.slice(0, 10).map((o) => orderSummary(o, catalogue)),
     plan: planSummary(sub, catalogue, now),
+    confirmEmail,
     membership,
     joinOffer,
     welcome,

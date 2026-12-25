@@ -1693,3 +1693,19 @@ body:has([data-workout]) {
     transition: none;
   }
 }
+
+/* The trainer has answered: a dot on the tab, said in words for a reader. */
+.hub-unread {
+  display: inline-block;
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-left: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+.hub-tab .hub-unread {
+  position: absolute;
+  top: var(--space-1);
+  left: calc(50% + var(--space-3));
+  margin: 0;
+}
