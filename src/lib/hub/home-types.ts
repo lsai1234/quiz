@@ -20,6 +20,8 @@ export interface TodayItem {
   moment: string
   amount: string
   done: boolean
+  /** Theirs: they added it. */
+  mine?: boolean
 }
 
 export interface GuideProductLite {
@@ -44,8 +46,8 @@ export interface HubHome {
   firstName: string | null
   /** What the founders have switched on. */
   services: { training: boolean; deals: boolean; checkIns: boolean }
-  /** Today's products on their day, ticked off as they go; null without a guide. */
-  today: { date: string; items: TodayItem[] } | null
+  /** Today's products and their own things, in their order, ticked off as they go; null while the hub's closed. */
+  today: { date: string; items: TodayItem[]; hidden: TodayItem[] } | null
   guide: {
     token: string
     stackName: string | null

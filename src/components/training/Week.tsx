@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { TellTrainer, feedbackKey } from './TellTrainer'
 import type { FeedbackTarget } from '@/lib/trainer/feedback'
-import { Button, Note, RowButton, Tick, buttonSurface } from '@/components/system'
+import { Button, Grip, Note, RowButton, Tick, buttonSurface, type GripProps } from '@/components/system'
 import { PageHead, RowLink, SectionHead } from '@/components/hub/home/ui'
 import { Icon } from '@/components/ui/Icon'
 import { TRAINER_COPY } from '@/lib/trainer/copy'
@@ -12,8 +12,11 @@ import type { PlanCheck } from '@/lib/training/types'
 import { BALANCED, GOAL_COPY, TRAINING_COPY as C, WEEKDAY_LONG, WEEKDAY_SHORT, areasPhrase } from '@/lib/training/copy'
 import { weekdayOf } from '@/lib/training/generate'
 import type { TrainingAction, TrainingState } from '@/lib/training/state'
-import { WEEKDAYS, type Session, type TrainingPlan } from '@/lib/training/types'
+import { WEEKDAYS, type Session, type TrainingPlan, type Weekday } from '@/lib/training/types'
 import { longDay, nextSession, progressOf, planGoals, sessionSummary, sessionTitle, daysLine } from '@/lib/training/view'
+import { AddSheet } from './AddSheet'
+import { MoveBar, type Moved } from './MoveBar'
+import { useDragTo } from './useDragTo'
 import { ChangePlanSheet } from './ChangePlanSheet'
 import { BackAfterGapCard, ChangedBy, LiveCalendarCard, MeetTrainerCard, TrainingEmailsCard, WeekModeCard, backAfterGap } from './CoachingBits'
 import { RunSheet, RunningCard } from './Running'
@@ -62,6 +65,9 @@ export function Week({
   const [changing, setChanging] = useState(false)
   const [running, setRunning] = useState(false)
   const [aiming, setAiming] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [moved, setMoved] = useState<Moved | null>(null)
+  const days = useRef<HTMLOListElement>(null)
   const goals = planGoals(plan)
   // Feedback sent from this page, on top of what the server says is with the trainer.
   const [told, setTold] = useState<string[]>([])
@@ -72,12 +78,43 @@ export function Week({
   const open = plan.sessions.find((s) => s.id === openId) ?? null
   const last = plan.history[0]
 
+  /*
+    Moving a session, by its handle, the arrows or its sheet: it moves for this
+    week at once, and the bar asks whether that's every week. Onto a day with a
+    gym session, both stay; onto a day with two, they trade places.
+  */
+  const moveTo = async (id: string, day: Weekday) => {
+    const s = plan.sessions.find((x) => x.id === id)
+    if (!s || s.day === day || busy !== null) return
+    const there = s.type === 'strength' ? plan.sessions.filter((x) => x.type === 'strength' && x.day === day && !x.skipped).length : 0
+    const both = there === 1
+    if (await act({ action: 'move', sessionId: id, day, scope: 'week', both })) setMoved({ id, title: sessionTitle(s), from: s.day, to: day, both, state: 'week' })
+  }
+  // A session of their own opens as soon as it's made, ready to fill.
+  const [filling, setFilling] = useState<{ name: string; day: Weekday } | null>(null)
+  useEffect(() => {
+    if (!filling) return
+    const made = plan.sessions.find((s) => s.type === 'strength' && s.own && s.name === filling.name && s.day === filling.day)
+    if (!made) return
+    setFilling(null)
+    setOpenId(made.id)
+  }, [filling, plan.sessions])
+  const drag = useDragTo({ list: days, places: ':scope > li', onDrop: (id, day) => void moveTo(id, day as Weekday) })
+
   const next = nextSession(plan, today as Session['day'])
   const checker = state.trainer && plan.check ? state.trainer : null
 
   return (
     <div className="hub-page" data-week>
-      <PageHead title={C.title} sub={planned > 0 ? `${C.progress(done, planned)}.` : undefined} />
+      <PageHead
+        title={C.title}
+        sub={planned > 0 ? `${C.progress(done, planned)}.` : undefined}
+        action={
+          <Button variant="secondary" size="sm" icon="plus" onClick={() => setAdding(true)} data-add>
+            {C.add}
+          </Button>
+        }
+      />
 
       {/* What changes the next session comes before it. */}
       {coaching && backAfterGap(plan) && <BackAfterGapCard next={next} act={act} busy={busy} />}
@@ -89,13 +126,13 @@ export function Week({
         </Note>
       )}
 
-      <ol className="hub-week" aria-label={C.title}>
+      <ol ref={days} className="hub-week" aria-label={C.title}>
         {WEEKDAYS.map((d) => {
           const sessions = plan.sessions.filter((s) => s.day === d)
           return (
-            <li key={d} data-weekday={d} data-now={d === today}>
+            <li key={d} data-weekday={d} data-now={d === today} data-over={drag.over === d || undefined}>
               {(sessions.length ? sessions : [null]).map((s, i) => (
-                <div key={s?.id ?? 'rest'} className="hub-week-row" data-now={d === today} data-quiet={!s || s.done || Boolean(s.skipped)}>
+                <div key={s?.id ?? 'rest'} className="hub-week-row" {...(s ? drag.row(s.id) : {})} data-now={d === today} data-quiet={!s || s.done || Boolean(s.skipped)}>
                   <h2 className={i > 0 ? 'sr-only' : undefined}>
                     <span className="hub-name" aria-hidden style={{ display: 'block' }}>
                       {WEEKDAY_SHORT[d]}
@@ -114,6 +151,8 @@ export function Week({
                       busy={busy}
                       onOpen={() => setOpenId(s.id)}
                       onStart={coaching ? onStart : undefined}
+                      // Days to come have the handle; today's and earlier ones have the tick.
+                      grip={d > today && !s.done && !s.skipped && !(isRun(s) && s.run.kind === 'race') ? { drag: drag.grip(s.id), onStep: (by) => s.day + by >= 0 && s.day + by <= 6 && void moveTo(s.id, (s.day + by) as Weekday) } : null}
                     />
                   ) : (
                     <p style={{ ...meta, gridColumn: 'span 2' }}>{C.restBody}</p>
@@ -223,6 +262,10 @@ export function Week({
           trainer={state.trainer}
           tips={state.tips ?? {}}
           videos={state.videos ?? {}}
+          onMove={(day) => {
+            setOpenId(null)
+            void moveTo(open.id, day)
+          }}
           waitingFeedback={waiting}
           onFeedback={onTold}
           onStart={
@@ -235,6 +278,8 @@ export function Week({
           }
         />
       )}
+      {moved && <MoveBar moved={moved} act={act} busy={busy} onChange={setMoved} />}
+      {adding && <AddSheet plan={plan} today={today} act={act} busy={busy} error={error} onClose={() => setAdding(false)} onOpen={(name, day) => setFilling({ name, day })} />}
       {running && <RunSheet plan={plan} trainer={state.trainer?.checksPlans ? state.trainer.name : null} act={act} busy={busy} error={error} onClose={() => setRunning(false)} />}
       {aiming && (
         <GoalsSheet
@@ -266,6 +311,7 @@ function SessionLine({
   busy,
   onOpen,
   onStart,
+  grip,
 }: {
   session: Session
   plan: TrainingPlan
@@ -277,6 +323,7 @@ function SessionLine({
   busy: string | null
   onOpen: () => void
   onStart?: (id: string) => void
+  grip: Pick<GripProps, 'drag' | 'onStep'> | null
 }) {
   const workout = Boolean(onStart) && s.type === 'strength'
   // One quiet line of what's different about it; never more than the one that matters.
@@ -314,6 +361,8 @@ function SessionLine({
         <Button variant="primary" onClick={() => (workout && onStart ? onStart(s.id) : onOpen())} {...(workout ? { 'data-start-workout': '' } : { 'data-start': '' })}>
           {C.startShort}
         </Button>
+      ) : grip ? (
+        <Grip name={C.drag(sessionTitle(s))} disabled={busy !== null} {...grip} />
       ) : (
         <Tick
           done={s.done}

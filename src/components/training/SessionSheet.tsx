@@ -5,15 +5,17 @@ import { useEffect, useRef, useState } from 'react'
 import { Badge, Button, Input, Modal, ModalBody, ModalFooter, ModalHeader, Note, OptionRow, Select, buttonSurface } from '@/components/system'
 import { INTENSITY_COPY, MUSCLE_COPY, TRAINING_COPY as C, WEEKDAY_LONG, areasPhrase } from '@/lib/training/copy'
 import { activityConflicts, alternativesFor } from '@/lib/training/generate'
-import { ACTIVITIES, exerciseById } from '@/lib/training/library'
+import { ACTIVITIES, exerciseById, exerciseOf } from '@/lib/training/library'
 import type { TrainingAction } from '@/lib/training/state'
 import { WEEKDAYS, type ActivitySession, type PlannedExercise, type Session, type StrengthSession, type TrainingPlan, type TrainingPrefs, type Weekday } from '@/lib/training/types'
 import { lastTime, nextStep, todays, type NextStep } from '@/lib/training/progress'
-import { doseLine, sessionSummary, sessionTitle } from '@/lib/training/view'
+import { doseLine, nameOf, sessionSummary, sessionTitle } from '@/lib/training/view'
 import { body, eyebrow, meta, stack, strong } from './styles'
 import type { PublicTrainer } from '@/lib/trainer/types'
 import { COACHING_COPY as W } from '@/lib/training/coaching-copy'
 import { ChangedBy } from './CoachingBits'
+import { EditExercises } from './EditExercises'
+import { ExercisePicker } from './ExercisePicker'
 import { ConfirmChange } from './ConfirmChange'
 import { RunBody } from './Running'
 import { isRun, RUNS_PER_WEEK } from '@/lib/training/run'
@@ -43,6 +45,7 @@ export function SessionSheet({
   tips = {},
   videos = {},
   onStart,
+  onMove,
   waitingFeedback = new Set<string>(),
   onFeedback = () => {},
 }: {
@@ -62,6 +65,8 @@ export function SessionSheet({
   /** Uploaded videos by exercise or activity id. */
   videos?: Record<string, string>
   onStart?: (sessionId: string) => void
+  /** To another day: the week does it, and asks whether it's every week. */
+  onMove: (day: Weekday) => void
   /** Feedback with the trainer: `sessionId:exerciseId`, and "plan". */
   waitingFeedback?: Set<string>
   onFeedback?: (target: FeedbackTarget) => void
@@ -79,24 +84,49 @@ export function SessionSheet({
       />
     ) : null
   const [detail, setDetail] = useState<{ id: string; main: boolean } | null>(null)
+  // Picking an exercise: to add, or in place of one.
+  const [picking, setPicking] = useState<{ from: string | null } | null>(null)
+  const nameIn = (id: string) => nameOf(plan, id)
 
   return (
     <Modal onClose={onClose} presentation="sheet" size="md" label={`${WEEKDAY_LONG[session.day]}: ${sessionTitle(session)}`}>
       <ModalHeader eyebrow={WEEKDAY_LONG[session.day]} title={sessionTitle(session)} subtitle={sessionSummary(session, plan.prefs)} />
       <ModalBody>
-        {detail ? (
+        {picking && session.type === 'strength' ? (
+          <div style={stack('var(--space-4)')}>
+            <div>
+              <Button variant="ghost" size="sm" icon="arrow-left" onClick={() => setPicking(null)} data-back>
+                {sessionTitle(session)}
+              </Button>
+            </div>
+            <h3 style={{ ...strong, fontSize: 'var(--text-title)', fontFamily: 'var(--font-display)' }}>{picking.from ? C.swapTitle(nameIn(picking.from)) : C.addExercise}</h3>
+            <ExercisePicker
+              plan={plan}
+              session={session}
+              from={picking.from}
+              act={act}
+              busy={busy}
+              onDone={() => {
+                setPicking(null)
+                setDetail(null)
+              }}
+            />
+          </div>
+        ) : detail ? (
           <ExerciseDetail
             id={detail.id}
+            own={plan.mine?.some((m) => m.id === detail.id) ? nameIn(detail.id) : null}
             main={detail.main}
             session={session as StrengthSession}
             prefs={prefs}
             tutorial={tutorials[detail.id] ?? null}
             video={videos[detail.id] ?? null}
             tip={coaching && trainer && tips[detail.id] ? { name: trainer.name, text: tips[detail.id] } : null}
-            tell={detail.main ? tell(detail.id, exerciseById(detail.id)?.name ?? '', false) : null}
+            tell={detail.main ? tell(detail.id, nameIn(detail.id), false) : null}
             busy={busy}
             onBack={() => setDetail(null)}
             onOpen={(id) => setDetail({ id, main: false })}
+            onMore={() => setPicking({ from: detail.id })}
             onSwap={async (to) => {
               if (await act({ action: 'swap', sessionId: session.id, from: detail.id, to })) setDetail({ id: to, main: true })
             }}
@@ -109,9 +139,9 @@ export function SessionSheet({
               </div>
             )}
             {programmes && <RampNote session={session} prefs={prefs} />}
-            <StrengthBody session={session} plan={plan} prefs={prefs} act={act} busy={busy} onOpen={(id, main) => setDetail({ id, main })} tell={(id, name) => tell(id, name, true)} />
+            <StrengthBody session={session} plan={plan} prefs={prefs} act={act} busy={busy} onOpen={(id, main) => setDetail({ id, main })} onPick={(from) => setPicking({ from })} tell={(id, name) => tell(id, name, true)} />
             {programmes && <CooldownBlock session={session} prefs={prefs} onOpen={(id) => setDetail({ id, main: false })} />}
-            {coaching && !session.done && <LighterChoice session={session} act={act} busy={busy} />}
+            {coaching && !session.done && session.exercises.length > 0 && <LighterChoice session={session} act={act} busy={busy} />}
           </>
         ) : isRun(session) ? (
           <RunBody session={session} plan={plan} prefs={prefs} act={act} busy={busy} coaching={coaching} />
@@ -119,11 +149,11 @@ export function SessionSheet({
           <ActivityBody session={session} prefs={prefs} tutorial={tutorials[session.activity] ?? null} video={videos[session.activity] ?? null} />
         )}
         {/* Race day stays where it is, and a run that's done stays done. */}
-        {!detail && !(isRun(session) && (session.run.kind === 'race' || session.done)) && (
-          <SessionActions session={session} act={act} busy={busy} onRemoved={onClose} canRemove={!isRun(session) || !plan.run || plan.run.days.length > RUNS_PER_WEEK[plan.run.base].min} />
+        {!detail && !picking && !(isRun(session) && (session.run.kind === 'race' || session.done)) && (
+          <SessionActions session={session} onMove={onMove} act={act} busy={busy} onRemoved={onClose} canRemove={!isRun(session) || !plan.run || plan.run.days.length > RUNS_PER_WEEK[plan.run.base].min} />
         )}
       </ModalBody>
-      {!detail && (
+      {!detail && !picking && !(session.type === 'strength' && !session.exercises.length) && (
         <ModalFooter>
           <div className="flex w-full flex-col" style={{ gap: 'var(--space-2)' }}>
             {onStart && session.type === 'strength' && !session.done && (
@@ -164,6 +194,7 @@ function StrengthBody({
   act,
   busy,
   onOpen,
+  onPick,
   tell,
 }: {
   session: StrengthSession
@@ -172,10 +203,13 @@ function StrengthBody({
   act: Act
   busy: string | null
   onOpen: (id: string, main: boolean) => void
+  /** Another exercise: to add, or in place of `from`. */
+  onPick: (from: string | null) => void
   tell: (exerciseId: string, name: string) => React.ReactNode
 }) {
   const today = new Date().toISOString().slice(0, 10)
   const timer = useRestTimer()
+  const [editing, setEditing] = useState(false)
   return (
     <div style={stack('var(--space-5)')}>
       {timer.view}
@@ -191,10 +225,21 @@ function StrengthBody({
         </section>
       )}
       <section>
-        <h3 style={{ ...eyebrow, marginBottom: 'var(--space-2)' }}>{C.mainTitle}</h3>
+        <div className="flex items-center justify-between" style={{ gap: 'var(--space-3)', marginBottom: 'var(--space-2)' }}>
+          <h3 style={eyebrow}>{C.mainTitle}</h3>
+          {session.exercises.length > 0 && (
+            <Button variant="ghost" size="sm" aria-pressed={editing} onClick={() => setEditing((v) => !v)} data-edit-session>
+              {editing ? C.editDone : C.editSession}
+            </Button>
+          )}
+        </div>
+        {session.exercises.length === 0 && <p style={{ ...body, marginBottom: 'var(--space-3)' }}>{C.emptySessionBody}</p>}
+        {editing && session.exercises.length > 0 ? (
+          <EditExercises session={session} act={act} busy={busy} />
+        ) : (
         <ol style={stack('var(--space-5)')}>
           {session.exercises.map((p) => {
-            const ex = exerciseById(p.id)
+            const ex = exerciseOf(p)
             if (!ex) return null
             return (
               <li key={p.id} data-exercise={p.id}>
@@ -225,7 +270,9 @@ function StrengthBody({
                     )
                   })}
                   <span style={meta}>{C.setTicks(p.doneSets, p.sets)}</span>
-                  <SwapButton sessionId={session.id} exerciseId={p.id} name={ex.name} others={session.exercises.map((x) => x.id)} prefs={prefs} act={act} busy={busy} />
+                  <Button variant="ghost" size="sm" icon="swap" disabled={busy !== null} aria-label={C.swapOne(ex.name)} onClick={() => onPick(p.id)} data-swap-open={p.id}>
+                    {C.swap}
+                  </Button>
                   {p.changedBy && <ChangedBy change={p.changedBy} />}
                   {tell(p.id, ex.name)}
                 </div>
@@ -234,8 +281,14 @@ function StrengthBody({
             )
           })}
         </ol>
+        )}
+        <div style={{ marginTop: 'var(--space-4)' }}>
+          <Button variant="secondary" fullWidth icon="plus" disabled={busy !== null} onClick={() => onPick(null)} data-add-exercise>
+            {C.addExercise}
+          </Button>
+        </div>
       </section>
-      {prefs.focus !== 'mobility' && <Note tone="info">{C.progressionTip}</Note>}
+      {prefs.focus !== 'mobility' && session.exercises.length > 0 && <Note tone="info">{C.progressionTip}</Note>}
       <Safety prefs={prefs} />
     </div>
   )
@@ -397,7 +450,7 @@ function ActivityBody({ session, prefs, tutorial, video = null }: { session: Act
   )
 }
 
-function SessionActions({ session, act, busy, onRemoved, canRemove = true }: { session: Session; act: Act; busy: string | null; onRemoved: () => void; canRemove?: boolean }) {
+function SessionActions({ session, onMove, act, busy, onRemoved, canRemove = true }: { session: Session; onMove: (day: Weekday) => void; act: Act; busy: string | null; onRemoved: () => void; canRemove?: boolean }) {
   const [confirming, setConfirming] = useState(false)
   // New exercises for this session: what goes, if anyone chose it.
   const impact = impactOf({ sessions: [session] }, null)
@@ -408,7 +461,7 @@ function SessionActions({ session, act, busy, onRemoved, canRemove = true }: { s
         label={C.moveLabel(sessionTitle(session))}
         compact
         value={session.day}
-        onChange={(e) => void act({ action: 'move', sessionId: session.id, day: Number(e.target.value) as Weekday })}
+        onChange={(e) => onMove(Number(e.target.value) as Weekday)}
         disabled={busy !== null}
       >
         {WEEKDAYS.map((d) => (
@@ -418,7 +471,7 @@ function SessionActions({ session, act, busy, onRemoved, canRemove = true }: { s
         ))}
       </Select>
       <div className="flex flex-wrap" style={{ gap: 'var(--space-2)' }}>
-        {session.type === 'strength' && (
+        {session.type === 'strength' && !session.own && (
           <Button
             variant="secondary"
             size="sm"
@@ -484,6 +537,7 @@ function Tutorial({ url }: { url: string | null }) {
 
 function ExerciseDetail({
   id,
+  own = null,
   main,
   session,
   prefs,
@@ -495,8 +549,11 @@ function ExerciseDetail({
   onBack,
   onOpen,
   onSwap,
+  onMore,
 }: {
   id: string
+  /** One of theirs: its name, which is all we know about it. */
+  own?: string | null
   main: boolean
   session: StrengthSession
   prefs: TrainingPrefs
@@ -509,8 +566,10 @@ function ExerciseDetail({
   onBack: () => void
   onOpen: (id: string) => void
   onSwap: (to: string) => void
+  /** Everything else it could be. */
+  onMore: () => void
 }) {
-  const ex = exerciseById(id)
+  const ex = exerciseOf({ id, name: own ?? undefined })
   // Opening an exercise starts at its name, not wherever the list was scrolled.
   const top = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -532,9 +591,7 @@ function ExerciseDetail({
       </div>
       <div style={stack('var(--space-2)')}>
         <h3 style={{ ...strong, fontSize: 'var(--text-title)', fontFamily: 'var(--font-display)' }}>{ex.name}</h3>
-        <p style={meta}>
-          {C.kit}: {ex.kit}
-        </p>
+        <p style={meta}>{own ? C.ownExerciseLine : `${C.kit}: ${ex.kit}`}</p>
         <div className="flex flex-wrap" style={{ gap: 'var(--space-1)' }} aria-label={C.works}>
           {ex.muscles.map((m) => (
             <Badge key={m}>{MUSCLE_COPY[m]}</Badge>
@@ -585,49 +642,14 @@ function ExerciseDetail({
               ))}
             </ul>
           )}
+          <div style={{ marginTop: 'var(--space-3)' }}>
+            <Button variant="ghost" size="sm" disabled={busy !== null} onClick={onMore} data-swap-more>
+              {C.swapAnything}
+            </Button>
+          </div>
         </section>
       )}
       <Safety prefs={prefs} />
-    </div>
-  )
-}
-
-/**
- * Swap, on every exercise: a few similar ones (the same movement, suited to
- * their kit, experience and anything they work around), one tap each. The
- * swap is theirs: it's marked, so a rebuild names it before replacing it.
- */
-function SwapButton({ sessionId, exerciseId, name, others, prefs, act, busy }: { sessionId: string; exerciseId: string; name: string; others: string[]; prefs: TrainingPrefs; act: Act; busy: string | null }) {
-  const [open, setOpen] = useState(false)
-  const options = alternativesFor(exerciseId, prefs, others).slice(0, 4)
-  if (options.length === 0) return null
-  return (
-    <div className="w-full" data-swap={exerciseId}>
-      <Button variant="ghost" size="sm" icon="swap" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-swap-open>
-        {open ? 'Keep this one' : C.swap}
-      </Button>
-      {open && (
-        <div style={{ ...stack('var(--space-2)'), marginTop: 'var(--space-2)' }} data-swap-options>
-          <p style={meta}>Similar to {name}: the same movement, suited to your kit.</p>
-          {options.map((alt) => (
-            <Button
-              key={alt.id}
-              variant="secondary"
-              size="sm"
-              fullWidth
-              icon="swap"
-              aria-label={C.swapTo(alt.name)}
-              loading={busy === `swap:${sessionId}`}
-              disabled={busy !== null}
-              onClick={async () => {
-                if (await act({ action: 'swap', sessionId, from: exerciseId, to: alt.id })) setOpen(false)
-              }}
-            >
-              {alt.name}
-            </Button>
-          ))}
-        </div>
-      )}
     </div>
   )
 }

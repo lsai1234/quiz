@@ -74,6 +74,20 @@ export function trainingCopyRows(): ReviewRow[] {
     [s, `${at}, the week`, C.allDone, 'Every session done'],
     [s, `${at}, the week`, C.weekLeft, 'No sessions left this week, with some not done'],
     [s, `${at}, the week`, C.calendarNote, 'Under "Add my week to my calendar"'],
+    ...(
+      [
+        C.add, C.addTitle, C.addGym, C.addGymLine, C.addActivityRow, C.addActivityLine, C.addWhichDay, C.addShape, C.addOwnSession, C.addOwnName, C.addOwnNameHint, C.addToDay('Saturday'),
+        C.addActivityWhat, C.otherName, C.otherNameHint, C.twoToday, C.dayFull, C.minutesOther, C.minutesOnDays, C.minutesOnDay('Monday'), C.minutesBad, C.activityMinutesBad, C.minutesVary(45),
+      ] as string[]
+    ).map((t): ReviewRow => [s, `${at}, adding their own sessions, activities and lengths`, t, ex]),
+    ...([C.drag('Long run'), C.dragHint, C.movedTo('Long run', 'Saturday'), C.justThisWeek, C.everyWeek, C.everyWeekSet('Saturday'), C.undo, C.tradePlaces] as string[]).map((t): ReviewRow => [s, `${at}, moving a session`, t, ex]),
+    ...(
+      [
+        C.editSession, C.editDone, C.emptySession, C.emptySessionBody, C.addExercise, C.addExerciseSearch, C.addExerciseMine, C.addExerciseSame, C.addExerciseRest, C.addExerciseAll, C.addExerciseNone,
+        C.addExerciseOwn('Sled push'), C.ownUnit, C.needsKit('A barbell'), C.loadsArea(areasPhrase(['knees'])), C.removeExercise('Goblet squat'), C.removedExercise('Goblet squat'), C.doseOpen('Goblet squat'), C.doseBad,
+        C.swapTitle('Goblet squat'), C.swapAnything, C.ownExerciseLine,
+      ] as string[]
+    ).map((t): ReviewRow => [s, `${at}, changing a session`, t, ex]),
     [s, 'Calendar file', C.calendarEvent('Upper body', 45), `Event title. ${ex}`],
     [s, 'Calendar file', C.calendarBody, 'Event description'],
     [s, 'My Hub', C.hubCardNew, 'Hub card, before a plan'],

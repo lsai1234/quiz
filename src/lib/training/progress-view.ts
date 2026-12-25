@@ -6,7 +6,7 @@
  * ticked sets worked. All from what they logged and ticked; no streaks, and
  * nothing said about a month with nothing in it beyond the number.
  */
-import { exerciseById } from './library'
+import { exerciseById, exerciseOf } from './library'
 import { bestBefore, isPersonalBest } from './progress'
 import type { LogEntry, Muscle, TrainingPlan } from './types'
 
@@ -45,7 +45,8 @@ export function progressView(plan: TrainingPlan, now: Date): ProgressView {
   const events: LogEntry[] = []
   const lifts: LiftLine[] = []
   for (const [id, entries] of Object.entries(plan.log ?? {})) {
-    const ex = exerciseById(id)
+    const own = plan.mine?.find((m) => m.id === id)
+    const ex = exerciseOf(own ?? { id })
     if (!ex || !entries.length) continue
     for (const e of entries) if (isPersonalBest(e, bestBefore(plan, id, e.on))) events.push(e)
     const weighted = entries.some((e) => e.weightKg != null)

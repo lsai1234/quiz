@@ -658,6 +658,16 @@ export const ACTIVITIES: Record<ActivityKind, Activity> = {
     steps: ['Warm up before you play, not during.', 'Play.', 'Cool down with an easy jog or walk and a stretch.', 'Drink some water afterwards.'],
     tips: ['Keep heavy leg sessions away from the day before a match.', 'Count a match as a hard session.'],
   },
+  other: {
+    id: 'other',
+    name: 'Something else',
+    kind: 'solo',
+    loads: [],
+    intensity: 'steady',
+    minutes: 45,
+    steps: ['Start easy for five or ten minutes.', 'Go at the effort you like for the middle.', 'Ease off for the last few minutes.'],
+    tips: ['Count the time you’re moving, not the breaks.'],
+  },
 }
 
 const BY_ID = new Map(EXERCISES.map((e) => [e.id, e]))
@@ -668,4 +678,17 @@ export function exerciseById(id: string): Exercise | undefined {
 
 export function isExerciseId(id: unknown): id is string {
   return typeof id === 'string' && BY_ID.has(id)
+}
+
+/**
+ * An exercise in a plan: the library's, or one of theirs, which has a name and
+ * nothing we wrote about how to do it.
+ */
+export function exerciseOf(p: { id: string; name?: string; unit?: Unit }): Exercise | undefined {
+  return (
+    BY_ID.get(p.id) ??
+    (p.name
+      ? { id: p.id, name: p.name, pattern: 'core', role: 'accessory', muscles: [], equipment: ['gym', 'home', 'bodyweight'], kit: '', loads: [], level: 1, unit: p.unit ?? 'reps', steps: [], cues: [], mistakes: [], tips: [] }
+      : undefined)
+  )
 }

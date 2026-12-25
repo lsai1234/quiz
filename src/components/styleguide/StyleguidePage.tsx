@@ -11,6 +11,7 @@ import {
   Checkbox,
   Disclosure,
   EmptyState,
+  Grip,
   Note,
   OptionRow,
   Ground,
@@ -408,6 +409,12 @@ export function StyleguidePage() {
               error="A reason has to say what changed, not just that it did."
             />
           </div>
+
+          <SubLabel>Grip</SubLabel>
+          <Card padding="normal" className="flex items-center">
+            <Grip name="Move Goblet squat" onStep={() => undefined} drag={{ onPointerDown: () => undefined, onPointerMove: () => undefined, onPointerUp: () => undefined, onPointerCancel: () => undefined }} />
+            <span style={{ fontSize: 'var(--text-body-sm)' }}>Goblet squat</span>
+          </Card>
 
           <SubLabel>Checkbox</SubLabel>
           <Card padding="normal" className="space-y-3">

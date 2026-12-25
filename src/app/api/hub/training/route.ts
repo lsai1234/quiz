@@ -7,6 +7,13 @@ import type { UserRecord } from '@/lib/db/users'
 import { trainingAccess, trainingStart } from '@/lib/training/access'
 import {
   addActivity,
+  addExercise,
+  addOwnExercise,
+  addSession,
+  MAX_EXERCISES,
+  removeExercise,
+  reorderExercises,
+  setDose,
   changePrefs,
   moveSession,
   newPlan,
@@ -24,7 +31,8 @@ import {
   swapExercise,
   type PrefsPatch,
 } from '@/lib/training/edit'
-import { buildWeek, mondayOf, rebuildActivities, sortSessions, weekdayOf } from '@/lib/training/generate'
+import { ownName } from '@/lib/training/own-name'
+import { buildWeek, mondayOf, sameActivity, weekdayOf } from '@/lib/training/generate'
 import { startProgramme } from '@/lib/training/programme'
 import { newGoal, tickMilestone, withGoalDone } from '@/lib/training/goals'
 import { missedSessions, nextFreeDay, rehome } from '@/lib/training/missed'
@@ -38,11 +46,11 @@ import { getTraining, keepLogs, saveTraining, withKeptLogs, type TrainingRecord 
 import { getTutorials } from '@/lib/training/tutorials'
 import { isExerciseId } from '@/lib/training/library'
 import { MAX_SETS, normaliseLog, withLog, withSet } from '@/lib/training/progress'
-import { ACTIVITY_KINDS, FELTS, type ActivityKind, type Felt, type StrengthSession, type TrainingPlan, type TrainingPrefs, type Weekday } from '@/lib/training/types'
+import { ACTIVITY_KINDS, FELTS, type ActivityKind, type Felt, type StrengthSession, type Template, type TrainingPlan, type TrainingPrefs, type Weekday } from '@/lib/training/types'
 import { logChange } from '@/lib/training/changes'
 import { HEALTH_WORDING } from '@/lib/training/copy'
 import { CHANGES_COPY, SETUP_FIELD } from '@/lib/training/changes-copy'
-import { sessionTitle } from '@/lib/training/view'
+import { nameOf, sessionTitle } from '@/lib/training/view'
 
 /**
  * GET  /api/hub/training → TrainingState
@@ -166,7 +174,7 @@ export async function POST(req: Request) {
       const merged = normalisePrefs({ ...current.prefs, ...list, ...patchRaw, activities: current.prefs.activities }, runningThisWeek(current))
       if (!merged) return bad('That setup can’t make a plan')
       const patch: PrefsPatch = {}
-      for (const k of ['days', 'minutes', 'focus', 'goals', 'goalNote', 'split', 'equipment', 'experience', 'avoid', 'trainAt'] as const) {
+      for (const k of ['days', 'minutes', 'minutesOn', 'focus', 'goals', 'goalNote', 'split', 'equipment', 'experience', 'avoid', 'trainAt'] as const) {
         if (k in patchRaw) Object.assign(patch, { [k]: merged[k] })
       }
       plan = changePrefs(current, patch, now)
@@ -178,8 +186,8 @@ export async function POST(req: Request) {
       const day = weekday(body.day)
       const kind = ACTIVITY_KINDS.includes(body.kind as ActivityKind) ? (body.kind as ActivityKind) : null
       if (day === null || !kind) return bad('Pick a day and an activity')
-      const checked = normalisePrefs({ ...current.prefs, activities: [...current.prefs.activities, { day, kind, minutes: body.minutes }] })
-      const added = checked?.activities.find((a) => a.day === day && a.kind === kind)
+      const checked = normalisePrefs({ ...current.prefs, activities: [...current.prefs.activities, { day, kind, minutes: body.minutes, name: body.name }] })
+      const added = checked?.activities.find((a) => sameActivity(a, { day, kind, name: kind === 'other' ? (ownName(body.name) ?? undefined) : undefined }))
       if (!added) return bad('That activity can’t be added')
       if ((kind === 'run' || kind === 'jog') && runningThisWeek(current)) return bad('Runs come from the running plan')
       plan = addActivity(current, added, now)
@@ -195,7 +203,7 @@ export async function POST(req: Request) {
       const id = text(body.sessionId)
       const day = weekday(body.day)
       if (!id || day === null) return bad('Which session, and to which day?')
-      plan = moveSession(current, id, day, now)
+      plan = moveSession(current, id, day, now, { scope: body.scope === 'week' ? 'week' : 'always', both: body.both === true })
       break
     }
     case 'swap': {
@@ -203,9 +211,72 @@ export async function POST(req: Request) {
       const from = text(body.from)
       const to = text(body.to)
       if (!id || !from || !to) return bad('Which exercise?')
-      plan = swapExercise(current, id, from, to, now)
-      if (!plan) return bad('That swap doesn’t suit your setup')
+      // The whole library, and their own: the screen says what suits their kit.
+      plan = swapExercise(current, id, from, to, now, { any: true })
+      if (!plan) return bad('That can’t go there')
       plan = markSwapped(plan, id, to)
+      break
+    }
+    /* ── Theirs to change ── */
+    case 'add-session': {
+      const day = weekday(body.day)
+      const template = body.template === undefined ? null : ADD_TEMPLATES.find((t) => t === body.template)
+      if (day === null || template === undefined) return bad('Which session, and on which day?')
+      const added = addSession(current, day, template ? { template } : { name: String(body.name ?? '') }, now)
+      if (!added) return bad('That can’t go there')
+      plan = added.plan
+      break
+    }
+    case 'add-exercise': {
+      const id = text(body.sessionId)
+      const ex = text(body.exerciseId)
+      if (!id || !ex) return bad('Which exercise?')
+      plan = addExercise(current, id, ex, now)
+      if (!plan) return bad('That can’t go there')
+      break
+    }
+    case 'custom-exercise': {
+      const made = addOwnExercise(current, body.name, body.unit === 'seconds' ? 'seconds' : 'reps', now)
+      if (!made) return bad('Give it a name')
+      const id = text(body.sessionId)
+      const from = text(body.from)
+      if (!id) {
+        plan = made.plan
+        break
+      }
+      const put = from ? swapExercise(made.plan, id, from, made.id, now, { any: true }) : addExercise(made.plan, id, made.id, now)
+      if (!put) return bad('That’s in this session already')
+      plan = from ? markSwapped(put, id, made.id) : put
+      break
+    }
+    case 'remove-exercise': {
+      const id = text(body.sessionId)
+      const ex = text(body.exerciseId)
+      plan = id && ex ? removeExercise(current, id, ex, now) : null
+      if (!plan) return bad('Which exercise?')
+      break
+    }
+    case 'reorder': {
+      const id = text(body.sessionId)
+      const order = Array.isArray(body.order) && body.order.length <= MAX_EXERCISES && body.order.every((x) => text(x)) ? (body.order as string[]) : null
+      plan = id && order ? reorderExercises(current, id, order, now) : null
+      if (!plan) return bad('In what order?')
+      break
+    }
+    case 'dose': {
+      const id = text(body.sessionId)
+      const ex = text(body.exerciseId)
+      const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+      plan = id && ex ? setDose(current, id, ex, { sets: n(body.sets), low: n(body.low), high: n(body.high), restSec: n(body.restSec) }, now) : null
+      if (!plan) return bad('Which exercise?')
+      break
+    }
+    case 'note': {
+      const ex = text(body.exerciseId)
+      if (!ex || !known(current, ex) || typeof body.text !== 'string') return bad('Which exercise?')
+      const { [ex]: _was, ...notes } = current.notes ?? {}
+      const words = ownName(body.text, NOTE_MAX)
+      plan = { ...current, notes: words ? { ...notes, [ex]: words } : notes, updatedAt: now.toISOString() }
       break
     }
     case 'rebuild-day': {
@@ -222,7 +293,7 @@ export async function POST(req: Request) {
     case 'done': {
       const id = text(body.sessionId)
       if (!id || typeof body.done !== 'boolean') return bad('Which session?')
-      plan = setDone(current, id, body.done, now)
+      plan = setDone(current, id, body.done, now, body.early === true)
       break
     }
     case 'sets': {
@@ -234,7 +305,7 @@ export async function POST(req: Request) {
     }
     case 'log': {
       const ex = text(body.exerciseId)
-      if (!ex || !isExerciseId(ex)) return bad('Which exercise?')
+      if (!ex || !known(current, ex)) return bad('Which exercise?')
       const entry = normaliseLog({ weightKg: body.weightKg, reps: body.reps })
       if (!entry) return bad('Add a weight or a number of reps')
       plan = { ...withLog(current, ex, { on: now.toISOString().slice(0, 10), ...entry }), updatedAt: now.toISOString() }
@@ -254,7 +325,7 @@ export async function POST(req: Request) {
     case 'felt': {
       const ex = text(body.exerciseId)
       const felt = FELTS.includes(body.felt as Felt) ? (body.felt as Felt) : null
-      if (!ex || !isExerciseId(ex) || !felt) return bad('How did it feel?')
+      if (!ex || !known(current, ex) || !felt) return bad('How did it feel?')
       plan = setFelt(current, ex, felt, now)
       break
     }
@@ -370,7 +441,7 @@ export async function POST(req: Request) {
   // "What's changed": each real change, in words. Ticks and logs aren't changes.
   const said = plan ? changeText(String(body.action), body, current, plan) : null
   if (plan && said) plan = logChange(plan, { by: 'you', text: said }, now)
-  // A new setup, a rebuilt week or a new programme goes back to the trainer; small changes don't.
+  // The trainer checks new plans: a week built again, a programme, a running goal. What members change themselves just happens.
   // (Taking the running plan out leaves nothing new to look at.)
   if (plan && RECHECK.has(String(body.action)) && !(body.action === 'run' && body.run === null)) plan = await queueCheck(plan, now)
   const before = record.plan
@@ -380,8 +451,14 @@ export async function POST(req: Request) {
   return NextResponse.json(await stateFor(user, record, now))
 }
 
-const RECHECK = new Set(['prefs', 'rebuild-week', 'rebuild-day', 'programme', 'run'])
+const RECHECK = new Set(['rebuild-week', 'programme', 'run'])
 const GOAL_MOVES = new Set(['log', 'log-set', 'done', 'sets', 'run-done', 'log-run'])
+
+/** The shapes a session of the plan's can be added in. */
+const ADD_TEMPLATES: Template[] = ['full-a', 'full-b', 'full-c', 'upper', 'lower', 'push', 'pull', 'legs', 'conditioning', 'mobility']
+const NOTE_MAX = 200
+/** In the library, or one of theirs. */
+const known = (plan: TrainingPlan, id: string) => isExerciseId(id) || Boolean(plan.mine?.some((m) => m.id === id))
 
 /** Programmes and goals are on (Settings → Training plan). */
 async function phase3(): Promise<boolean> {
@@ -434,19 +511,36 @@ function changeText(action: string, body: Record<string, unknown>, before: Train
     const s = before.sessions.find((x) => x.id === id)
     return s ? sessionTitle(s).toLowerCase() : 'a session'
   }
+  const nameIn = (plan: TrainingPlan, id: unknown) => nameOf(plan, String(id))
   switch (action) {
     case 'prefs': {
       const fields = Object.keys((body.patch as Record<string, unknown>) ?? {}).filter((k) => JSON.stringify(before.prefs[k as keyof TrainingPrefs]) !== JSON.stringify(after.prefs[k as keyof TrainingPrefs]))
       return fields.length ? c.setup(fields.map((k) => SETUP_FIELD[k] ?? k).join(', ')) : null
     }
     case 'swap':
-      return c.swap(String(body.from), String(body.to))
+      return c.swap(nameIn(before, body.from), nameIn(after, body.to))
+    case 'add-exercise':
+      return c.addExercise(nameIn(after, body.exerciseId), titleOf(body.sessionId))
+    case 'custom-exercise': {
+      const name = ownName(body.name) ?? ''
+      return !body.sessionId ? null : body.from ? c.swap(nameIn(before, body.from), name) : c.addExercise(name, titleOf(body.sessionId))
+    }
+    case 'remove-exercise':
+      return c.removeExercise(nameIn(before, body.exerciseId), titleOf(body.sessionId))
+    case 'reorder':
+      return c.reordered(titleOf(body.sessionId))
+    case 'dose':
+      return c.dose(nameIn(before, body.exerciseId))
+    case 'add-session': {
+      const fresh = after.sessions.find((x) => !before.sessions.some((y) => y.id === x.id))
+      return fresh ? c.addActivity(sessionTitle(fresh), fresh.day) : null
+    }
     case 'add-activity':
-      return c.addActivity(String(body.kind).replace(/-/g, ' '), Number(body.day) as Weekday)
+      return c.addActivity(ownName(body.kind === 'other' ? body.name : null) ?? String(body.kind).replace(/-/g, ' '), Number(body.day) as Weekday)
     case 'remove':
       return c.removed(titleOf(body.sessionId))
     case 'move':
-      return c.moved(titleOf(body.sessionId), Number(body.day) as Weekday)
+      return after.sessions === before.sessions ? null : body.scope === 'week' ? c.movedWeek(titleOf(body.sessionId), Number(body.day) as Weekday) : c.moved(titleOf(body.sessionId), Number(body.day) as Weekday)
     case 'rebuild-day':
       return c.newDay(titleOf(body.sessionId))
     case 'rebuild-week':

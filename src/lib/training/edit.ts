@@ -16,16 +16,21 @@ import {
   rebuildActivities,
   sortSessions,
   splitMobility,
+  onDay,
+  sameActivity,
+  slug,
+  strengthOn,
   strengthSession,
-  strengthWeek,
+  trainingDays,
   templatesFor,
   warmupFor,
   type Rotation,
 } from './generate'
 import { neverPlanned } from './missed'
+import { ownName } from './own-name'
 import { exerciseById } from './library'
 import { easierRun, entryFor, isRun, logRun, newRunPlan, raceDayOf, runIntensity, runMinutes, runningThisWeek, runSessions, runWeekOn, RUNS_PER_WEEK, unlogRun, weekdayOn } from './run'
-import type { ActivityChoice, Felt, PlannedExercise, RunSetup, Session, StrengthSession, TrainerChange, TrainingPlan, TrainingPrefs, WeekMode, Weekday } from './types'
+import type { ActivityChoice, ActivitySession, Felt, PlannedExercise, RunSetup, Session, StrengthSession, Template, TrainerChange, TrainingPlan, TrainingPrefs, Unit, WeekMode, Weekday } from './types'
 
 const strength = (s: Session[]) => s.filter((x): x is StrengthSession => x.type === 'strength')
 const stamp = (plan: TrainingPlan, now: Date): TrainingPlan => ({ ...plan, updatedAt: now.toISOString() })
@@ -104,11 +109,12 @@ export function newPlan(userId: string, prefs: TrainingPrefs, now: Date, seed = 
 
 /** Re-dose every exercise for the current focus and experience, keeping the ticks that still fit. */
 function redose(s: StrengthSession, prefs: TrainingPrefs): StrengthSession {
+  if (s.own) return s
   return {
     ...s,
     exercises: s.exercises.map((p) => {
       const ex = exerciseById(p.id)
-      if (!ex) return p
+      if (!ex || p.mine) return p
       const d = doseIn(ex, prefs)
       return { ...p, ...d, doneSets: Math.min(p.doneSets, d.sets) }
     }),
@@ -117,10 +123,11 @@ function redose(s: StrengthSession, prefs: TrainingPrefs): StrengthSession {
 
 /** Swap anything that no longer suits them for the best alternative, or drop it. */
 function refit(s: StrengthSession, prefs: TrainingPrefs): StrengthSession {
+  if (s.own) return s
   const kept: PlannedExercise[] = []
   for (const p of s.exercises) {
     const ex = exerciseById(p.id)
-    if (ex && fits(ex, prefs)) {
+    if (p.mine || (ex && fits(ex, prefs))) {
       kept.push(p)
       continue
     }
@@ -131,10 +138,15 @@ function refit(s: StrengthSession, prefs: TrainingPrefs): StrengthSession {
 }
 
 /** Fit a session to their length: take from the end, or fill from the template. */
-function resize(s: StrengthSession, prefs: TrainingPrefs, seed: number): StrengthSession {
+function resize(s: StrengthSession, all: TrainingPrefs, seed: number): StrengthSession {
+  if (s.own) return s
+  const prefs = onDay(all, s.day)
   const { main, mobility } = splitMobility(s.template, s.exercises)
   const full = fillSession(s.template, prefs, seed, new Map(), [])
-  const fitted = full.length <= main.length ? main.slice(0, full.length) : fillSession(s.template, prefs, seed, new Map(), main)
+  // What they put in themselves stays; the plan's own come off the end.
+  const spare = Math.max(0, full.length - main.filter((p) => p.mine).length)
+  let left = spare
+  const fitted = full.length <= main.length ? main.filter((p) => p.mine || left-- > 0) : fillSession(s.template, prefs, seed, new Map(), main)
   // The mobility after it isn't part of its length: there when they want to move better.
   const after = !addsMobility(prefs) || s.template === 'mobility' ? [] : mobility.length ? mobility : mobilityMoves(prefs, seed + s.day * 3, new Map(), s.warmup)
   return { ...s, exercises: [...fitted, ...after] }
@@ -142,7 +154,11 @@ function resize(s: StrengthSession, prefs: TrainingPrefs, seed: number): Strengt
 
 /** New training sessions for the setup, keeping the activities they chose. */
 function rebuildStrength(plan: TrainingPlan, prefs: TrainingPrefs, seed: number): Session[] {
-  return sortSessions([...strengthWeek(prefs, seed), ...rebuildActivities(prefs)].map((s) => keepDone(plan, s)))
+  // Sessions of their own stay as they are, on days they still train.
+  const own = strength(plan.sessions).filter((s) => s.own && prefs.days.includes(s.movedFrom ?? s.day))
+  const days = trainingDays(prefs)
+  for (const s of own) days.splice(days.indexOf(s.movedFrom ?? s.day), 1)
+  return sortSessions([...own, ...strengthOn(days, prefs, seed), ...rebuildActivities(prefs)].map((s) => (own.includes(s as StrengthSession) ? s : keepDone(plan, s))))
 }
 
 /** A session that was done stays done if the same thing is still on the same day. */
@@ -171,21 +187,26 @@ export function changePrefs(plan: TrainingPlan, change: PrefsPatch, now: Date): 
   const seed = plan.seed
   let sessions = plan.sessions
 
+  // A day they no longer train takes its second session and its own length with it.
+  if (patch.days) {
+    prefs.twice = prefs.twice?.filter((d) => patch.days!.includes(d))
+    if (!prefs.twice?.length) delete prefs.twice
+  }
   const daysChanged = patch.days && patch.days.join() !== plan.prefs.days.join()
   const splitChanged = patch.split && patch.split !== plan.prefs.split
   const aims = Boolean(patch.focus || patch.goals)
   const templatesChanged =
-    aims && templatesFor(prefs, prefs.days.length).join() !== templatesFor(plan.prefs, plan.prefs.days.length).join()
+    aims && templatesFor(prefs, trainingDays(prefs).length).join() !== templatesFor(plan.prefs, trainingDays(plan.prefs).length).join()
 
   if (splitChanged || templatesChanged || (daysChanged && patch.days!.length !== plan.prefs.days.length)) {
     sessions = rebuildStrength(plan, prefs, seed)
   } else {
     if (daysChanged) {
       // Same number of days: the sessions keep their order and move.
-      const to = [...prefs.days].sort((a, b) => a - b)
+      const to = trainingDays(prefs)
       const moved = strength(sessions)
         .sort((a, b) => a.day - b.day)
-        .map((s, i) => ({ ...s, day: to[i], id: `t-${to[i]}-${s.template}` }))
+        .map((s, i) => ({ ...s, day: to[i] ?? s.day, id: s.own ? s.id : `t-${to[i] ?? s.day}-${s.template}` }))
       sessions = [...moved, ...rebuildActivities(prefs)]
     }
     if (patch.equipment || patch.avoid || patch.experience) {
@@ -193,7 +214,7 @@ export function changePrefs(plan: TrainingPlan, change: PrefsPatch, now: Date): 
       if (patch.avoid) sessions = [...strength(sessions), ...rebuildActivities(prefs)]
     }
     if (aims || patch.experience) sessions = sessions.map((s) => (s.type === 'strength' ? redose(s, prefs) : s))
-    if (patch.minutes || aims || patch.equipment || patch.avoid) {
+    if (patch.minutes || patch.minutesOn || aims || patch.equipment || patch.avoid) {
       sessions = sessions.map((s) => (s.type === 'strength' ? resize(s, prefs, seed) : s))
     }
     if (aims) sessions = [...strength(sessions), ...rebuildActivities(prefs)]
@@ -204,9 +225,21 @@ export function changePrefs(plan: TrainingPlan, change: PrefsPatch, now: Date): 
 
 /** Add something they do: a class, a walk, a run, a match. */
 export function addActivity(plan: TrainingPlan, a: ActivityChoice, now: Date): TrainingPlan {
-  if (plan.prefs.activities.some((x) => x.day === a.day && x.kind === a.kind)) return plan
+  if (plan.prefs.activities.some((x) => sameActivity(x, a))) return plan
   const prefs = { ...plan.prefs, activities: [...plan.prefs.activities, a].sort((x, y) => x.day - y.day) }
   return stamp(withRuns({ ...plan, prefs, sessions: sortSessions([...strength(plan.sessions), ...plan.sessions.filter(isRun), ...rebuildActivities(prefs)].map((s) => keepDone(plan, s))) }), now)
+}
+
+/** An activity in the week, as the setup has it. */
+const choiceOf = (s: ActivitySession): ActivityChoice => ({ day: s.movedFrom ?? s.day, kind: s.activity, minutes: s.minutes, ...(s.name ? { name: s.name } : {}) })
+
+/** The setup's training days, from the sessions themselves (where they live, not where one's been moved for the week). */
+function withDaysOf(prefs: TrainingPrefs, sessions: Session[]): TrainingPrefs {
+  const at = strength(sessions).map((s) => s.movedFrom ?? s.day)
+  const days = [...new Set(at)].sort((a, b) => a - b)
+  const twice = days.filter((d) => at.filter((x) => x === d).length > 1)
+  const { twice: _was, ...rest } = prefs
+  return { ...rest, days, ...(twice.length ? { twice } : {}) }
 }
 
 /** Take a session out: an activity goes; a training session gives its day back. */
@@ -214,9 +247,10 @@ export function removeSession(plan: TrainingPlan, id: string, now: Date): Traini
   const s = plan.sessions.find((x) => x.id === id)
   if (!s) return plan
   if (s.type === 'strength') {
-    const days = plan.prefs.days.filter((d) => d !== s.day)
-    if (days.length === 0 && plan.prefs.activities.length === 0) return plan
-    return changePrefs(plan, { days }, now)
+    // Only this one goes: the rest of the week is theirs, and stays as it is.
+    const sessions = plan.sessions.filter((x) => x.id !== id)
+    if (!strength(sessions).length && plan.prefs.activities.length === 0 && !plan.run) return plan
+    return stamp(withRuns({ ...plan, prefs: withDaysOf(plan.prefs, sessions), sessions }), now)
   }
   if (isRun(s)) {
     // One run day fewer from here on; race day stays, and so does the least the plan works with.
@@ -228,24 +262,49 @@ export function removeSession(plan: TrainingPlan, id: string, now: Date): Traini
     return stamp(withRuns({ ...plan, run: { ...run, days, longDay }, sessions: plan.sessions.filter((x) => x.id !== id) }), now)
   }
   if (s.suggested) return stamp({ ...plan, sessions: plan.sessions.filter((x) => x.id !== id) }, now)
-  const prefs = { ...plan.prefs, activities: plan.prefs.activities.filter((a) => !(a.day === s.day && a.kind === s.activity)) }
+  const prefs = { ...plan.prefs, activities: plan.prefs.activities.filter((a) => !sameActivity(a, choiceOf(s))) }
   if (prefs.days.length === 0 && prefs.activities.length === 0) return plan
   return stamp({ ...plan, prefs, sessions: plan.sessions.filter((x) => x.id !== id) }, now)
 }
 
-/** Move a session to another day. Two training sessions swap days. */
-export function moveSession(plan: TrainingPlan, id: string, day: Weekday, now: Date): TrainingPlan {
+/** Most training sessions in one day. */
+export const MAX_A_DAY = 2
+
+export interface MoveOptions {
+  /** `always`: it lives there from now on. `week`: this week only, and Monday puts it back. */
+  scope?: 'always' | 'week'
+  /** With a training session already there: both that day, or trade places. */
+  both?: boolean
+}
+
+/** Move a session to another day: for good or this week only, sharing the day or trading places. */
+export function moveSession(plan: TrainingPlan, id: string, day: Weekday, now: Date, { scope = 'always', both = false }: MoveOptions = {}): TrainingPlan {
   const s = plan.sessions.find((x) => x.id === id)
-  if (!s || s.day === day) return plan
+  if (!s || s.skipped || (isRun(s) && s.run.kind === 'race')) return plan
+  const home = s.movedFrom ?? s.day
+  if (scope === 'week') {
+    if (s.day === day) return plan
+    const there = s.type === 'strength' ? strength(plan.sessions).filter((x) => x.day === day && !x.skipped) : []
+    if (both && there.length >= MAX_A_DAY) return plan
+    const put = <S extends Session>(x: S, to: Weekday): S => ({ ...x, day: to, movedFrom: (x.movedFrom ?? x.day) === to ? null : (x.movedFrom ?? x.day) })
+    const other = both ? undefined : there.find((x) => !x.done)
+    return stamp({ ...plan, sessions: sortSessions(plan.sessions.map((x) => (x.id === s.id ? put(x, day) : other && x.id === other.id ? put(x, s.day) : x))) }, now)
+  }
+  if (home === day && s.day === day) return plan
   if (s.type === 'strength') {
-    const other = strength(plan.sessions).find((x) => x.day === day)
-    const sessions = plan.sessions.map((x) => {
-      if (x.id === s.id) return { ...x, day, id: `t-${day}-${s.template}` }
-      if (other && x.id === other.id) return { ...x, day: s.day, id: `t-${s.day}-${other.template}` }
-      return x
-    })
-    const days = [...new Set(plan.prefs.days.map((d) => (d === s.day ? day : other && d === day ? s.day : d)))].sort((a, b) => a - b) as Weekday[]
-    return stamp({ ...plan, prefs: { ...plan.prefs, days }, sessions: sortSessions(sessions) }, now)
+    const there = strength(plan.sessions).filter((x) => x.id !== s.id && (x.movedFrom ?? x.day) === day)
+    if (both && there.length >= MAX_A_DAY) return plan
+    const other = both ? undefined : there[0]
+    const ids = new Set(plan.sessions.map((x) => x.id))
+    const at = (x: StrengthSession, to: Weekday): StrengthSession => {
+      if (x.own) return { ...x, day: to, movedFrom: null }
+      let next = `t-${to}-${x.template}`
+      while (ids.has(next) && next !== x.id && next !== other?.id && next !== s.id) next += '-2'
+      ids.add(next)
+      return { ...x, day: to, movedFrom: null, id: next }
+    }
+    const sessions = plan.sessions.map((x) => (x.id === s.id ? at(s, day) : other && x.id === other.id ? at(other, home) : x))
+    return stamp({ ...plan, prefs: withDaysOf(plan.prefs, sessions), sessions: sortSessions(sessions) }, now)
   }
   if (isRun(s)) {
     // The run's day changes for good, trading places with a run already there. Race day doesn't move.
@@ -258,29 +317,143 @@ export function moveSession(plan: TrainingPlan, id: string, day: Weekday, now: D
     return stamp(withRuns({ ...plan, run: { ...next, longDay: days.includes(next.longDay) ? next.longDay : days[days.length - 1] }, sessions: plan.sessions.filter((x) => !isRun(x) || x.done) }), now)
   }
   const act = s
-  if (plan.sessions.some((x) => x.type === 'activity' && x.day === day && x.activity === act.activity)) return plan
-  const sessions = plan.sessions.map((x) => (x.id === id && x.type === 'activity' ? { ...x, day, id: activityId(x.suggested, day, x.activity) } : x))
+  if (plan.sessions.some((x) => x.type === 'activity' && x.id !== id && (x.movedFrom ?? x.day) === day && x.activity === act.activity && x.name === act.name)) return plan
+  const sessions = plan.sessions.map((x) => (x.id === id && x.type === 'activity' ? { ...x, day, movedFrom: null, id: activityId(x.suggested, day, x.activity, x.name) } : x))
   const activities = act.suggested
     ? plan.prefs.activities
-    : plan.prefs.activities.map((a) => (a.day === act.day && a.kind === act.activity ? { ...a, day } : a)).sort((a, b) => a.day - b.day)
+    : plan.prefs.activities.map((a) => (sameActivity(a, choiceOf(act)) ? { ...a, day } : a)).sort((a, b) => a.day - b.day)
   return stamp({ ...plan, prefs: { ...plan.prefs, activities }, sessions: sortSessions(sessions) }, now)
 }
 
-/** Swap one exercise for an alternative that suits them. Null when it isn't one. */
-export function swapExercise(plan: TrainingPlan, sessionId: string, fromId: string, toId: string, now: Date): TrainingPlan | null {
+/**
+ * Swap one exercise for another. The same movement, suited to their setup,
+ * unless it's their own choice (`any`): then anything in the library, or one
+ * of theirs. Null when it can't be.
+ */
+export function swapExercise(plan: TrainingPlan, sessionId: string, fromId: string, toId: string, now: Date, { any = false }: { any?: boolean } = {}): TrainingPlan | null {
   const s = plan.sessions.find((x): x is StrengthSession => x.id === sessionId && x.type === 'strength')
   if (!s || !s.exercises.some((p) => p.id === fromId)) return null
   const others = s.exercises.filter((p) => p.id !== fromId).map((p) => p.id)
-  const to = alternativesFor(fromId, plan.prefs, others).find((e) => e.id === toId)
+  const to = any ? (others.includes(toId) || toId === fromId ? null : plannedOf(plan, toId)) : plannedOf(plan, alternativesFor(fromId, plan.prefs, others).find((e) => e.id === toId)?.id ?? '')
   if (!to) return null
-  const exercises = s.exercises.map((p) => (p.id === fromId ? { id: to.id, ...doseIn(to, plan.prefs), doneSets: 0 } : p))
+  const exercises = s.exercises.map((p) => (p.id === fromId ? to : p))
   return stamp({ ...plan, sessions: plan.sessions.map((x) => (x.id === sessionId ? { ...s, exercises } : x)) }, now)
+}
+
+/* ── Theirs to change ────────────────────────────────────────────────────── */
+
+export const MAX_EXERCISES = 20
+export const MAX_OWN = 60
+
+/** An exercise as it goes in: the library's at their usual dose, or one of theirs at a plain three sets. */
+export function plannedOf(plan: Pick<TrainingPlan, 'prefs' | 'mine'>, id: string): PlannedExercise | null {
+  const ex = exerciseById(id)
+  if (ex) return { id, ...doseIn(ex, plan.prefs), doneSets: 0 }
+  const own = plan.mine?.find((m) => m.id === id)
+  if (!own) return null
+  return { id, name: own.name, unit: own.unit, sets: 3, ...(own.unit === 'seconds' ? { low: 30, high: 45, restSec: 60 } : { low: 8, high: 12, restSec: 90 }), doneSets: 0, mine: true }
+}
+
+/** Change what's in a session: as it is now, and as it goes back to after a lighter one or a busy week. */
+function editSession(plan: TrainingPlan, sessionId: string, fn: (list: PlannedExercise[]) => PlannedExercise[], now: Date): TrainingPlan {
+  const one = (s: Session): Session => {
+    if (s.id !== sessionId || s.type !== 'strength') return s
+    const exercises = fn(s.exercises)
+    return {
+      ...s,
+      exercises,
+      ...(s.lighter ? { lighter: { exercises: fn(s.lighter.exercises) } } : {}),
+      done: exercises.length > 0 && (s.done || exercises.some((p) => p.doneSets > 0)) && exercises.every((p) => p.doneSets >= p.sets),
+    }
+  }
+  return stamp({ ...plan, sessions: plan.sessions.map(one), ...(plan.weekMode ? { weekMode: { ...plan.weekMode, saved: plan.weekMode.saved.map(one) } } : {}) }, now)
+}
+
+const sessionOf = (plan: TrainingPlan, id: string) => plan.sessions.find((x): x is StrengthSession => x.id === id && x.type === 'strength')
+
+/** Put an exercise in: after their others, before any mobility at the end. */
+export function addExercise(plan: TrainingPlan, sessionId: string, exerciseId: string, now: Date): TrainingPlan | null {
+  const s = sessionOf(plan, sessionId)
+  const p = plannedOf(plan, exerciseId)
+  if (!s || !p || s.exercises.length >= MAX_EXERCISES || s.exercises.some((x) => x.id === exerciseId)) return null
+  const mobility = exerciseById(exerciseId)?.role === 'mobility'
+  return editSession(
+    plan,
+    sessionId,
+    (list) => {
+      if (list.some((x) => x.id === exerciseId)) return list
+      const { main, mobility: after } = splitMobility(s.template, list)
+      return mobility ? [...list, { ...p, mine: true }] : [...main, { ...p, mine: true }, ...after]
+    },
+    now,
+  )
+}
+
+/** Take one out. */
+export function removeExercise(plan: TrainingPlan, sessionId: string, exerciseId: string, now: Date): TrainingPlan | null {
+  if (!sessionOf(plan, sessionId)?.exercises.some((p) => p.id === exerciseId)) return null
+  return editSession(plan, sessionId, (list) => list.filter((p) => p.id !== exerciseId), now)
+}
+
+/** Put them in this order; any it doesn't name keep theirs, at the end. */
+export function reorderExercises(plan: TrainingPlan, sessionId: string, order: readonly string[], now: Date): TrainingPlan | null {
+  const s = sessionOf(plan, sessionId)
+  if (!s || !order.length || order.some((id) => !s.exercises.some((p) => p.id === id))) return null
+  const at = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length)
+  return editSession(plan, sessionId, (list) => [...list].sort((a, b) => at(a.id) - at(b.id)), now)
+}
+
+export interface Dose {
+  sets?: number
+  low?: number
+  high?: number
+  restSec?: number
+}
+
+/** Bounds on a dose anyone sets by hand: 1–8 sets, up to 120 reps or seconds, up to ten minutes' rest. */
+const bound = (v: number | null | undefined, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : null)
+function dosed(p: PlannedExercise, d: Dose): PlannedExercise {
+  const sets = bound(d.sets, 1, 8) ?? p.sets
+  const low = bound(d.low, 1, 120) ?? p.low
+  const high = Math.max(low, bound(d.high, 1, 120) ?? p.high)
+  return { ...p, sets, low, high, restSec: bound(d.restSec, 0, 600) ?? p.restSec, doneSets: Math.min(p.doneSets, sets) }
+}
+
+/** Their own sets, reps or rest. */
+export function setDose(plan: TrainingPlan, sessionId: string, exerciseId: string, dose: Dose, now: Date): TrainingPlan | null {
+  if (!sessionOf(plan, sessionId)?.exercises.some((p) => p.id === exerciseId)) return null
+  return editSession(plan, sessionId, (list) => list.map((p) => (p.id === exerciseId ? { ...dosed(p, dose), mine: true, changedBy: null } : p)), now)
+}
+
+/** An exercise of their own, kept to pick again. The same name is the same exercise. */
+export function addOwnExercise(plan: TrainingPlan, rawName: unknown, unit: Unit, now: Date): { plan: TrainingPlan; id: string } | null {
+  const name = ownName(rawName)
+  if (!name) return null
+  const id = `my-${slug(name)}${unit === 'seconds' ? '-s' : ''}`
+  if (plan.mine?.some((m) => m.id === id)) return { plan, id }
+  if ((plan.mine?.length ?? 0) >= MAX_OWN) return null
+  return { plan: stamp({ ...plan, mine: [...(plan.mine ?? []), { id, name, unit }] }, now), id }
+}
+
+/** A training session more: one of the plan's shapes, or (with a name) an empty one of their own. */
+export function addSession(plan: TrainingPlan, day: Weekday, what: { template: Template } | { name: string }, now: Date): { plan: TrainingPlan; id: string } | null {
+  if (strength(plan.sessions).filter((s) => (s.movedFrom ?? s.day) === day).length >= MAX_A_DAY) return null
+  let fresh: StrengthSession
+  if ('template' in what) fresh = strengthSession(day, what.template, plan.prefs, plan.seed + plan.sessions.length)
+  else {
+    const name = ownName(what.name)
+    if (!name) return null
+    fresh = { id: `t-own-${slug(name)}`, type: 'strength', day, template: 'full-a', name, own: true, warmup: [], exercises: [], done: false }
+  }
+  while (plan.sessions.some((x) => x.id === fresh.id)) fresh = { ...fresh, id: `${fresh.id}-2` }
+  const sessions = sortSessions([...plan.sessions, fresh])
+  return { plan: stamp({ ...plan, prefs: withDaysOf(plan.prefs, sessions), sessions }, now), id: fresh.id }
 }
 
 /** Fresh exercises for one session (the rules' next turn), or for the whole week. */
 export function rebuildSession(plan: TrainingPlan, sessionId: string, now: Date, replacement?: StrengthSession): TrainingPlan {
   const s = plan.sessions.find((x): x is StrengthSession => x.id === sessionId && x.type === 'strength')
-  if (!s) return plan
+  if (!s || s.own) return plan
   const seed = plan.seed + 1
   const rotation: Rotation = new Map()
   const fresh = replacement ?? strengthSession(s.day, s.template, plan.prefs, seed, rotation)
@@ -291,12 +464,12 @@ export function rebuildWeek(plan: TrainingPlan, now: Date, replacement?: { sessi
   const seed = plan.seed + 1
   const sessions = replacement
     ? sortSessions([...replacement.sessions, ...rebuildActivities(plan.prefs)])
-    : buildWeek(plan.prefs, seed)
+    : rebuildStrength({ ...plan, sessions: plan.sessions.filter((s) => s.type === 'strength' && s.own) }, plan.prefs, seed)
   return stamp(withRuns({ ...plan, seed, sessions: [...sessions, ...plan.sessions.filter(isRun)], source: replacement?.source ?? 'rules' }), now)
 }
 
 /** Tick a session done, or not. */
-export function setDone(plan: TrainingPlan, sessionId: string, done: boolean, now: Date): TrainingPlan {
+export function setDone(plan: TrainingPlan, sessionId: string, done: boolean, now: Date, early = false): TrainingPlan {
   // Activities done, by date, for goals that count them (a 5 km run): kept short.
   const on = now.toISOString().slice(0, 10)
   const act = plan.sessions.find((x) => x.id === sessionId && x.type === 'activity')
@@ -317,7 +490,7 @@ export function setDone(plan: TrainingPlan, sessionId: string, done: boolean, no
       ...raced,
       sessions: plan.sessions.map((x) => {
         if (x.id !== sessionId) return x
-        if (x.type === 'strength') return { ...x, done, exercises: x.exercises.map((p) => ({ ...p, doneSets: done ? p.sets : p.doneSets })) }
+        if (x.type === 'strength') return { ...x, done, exercises: x.exercises.map((p) => ({ ...p, doneSets: done && !early ? p.sets : p.doneSets })) }
         return { ...x, done }
       }),
     },
@@ -414,7 +587,7 @@ export function setWeekMode(plan: TrainingPlan, kind: WeekMode | null, now: Date
   const prefs = prefsForMode(plan.prefs, kind)
   const sessions = saved.map((s) => {
     const current = plan.sessions.find((x) => x.id === s.id) ?? s
-    if (current.done || s.type !== 'strength') return current
+    if (current.done || s.type !== 'strength' || s.own) return current
     const fresh = strengthSession(s.day, s.template, prefs, plan.seed, new Map())
     return { ...fresh, id: s.id, done: false }
   })
@@ -476,7 +649,6 @@ export function trainerEdit(plan: TrainingPlan, edit: TrainerEdit, by: TrainerCh
     next = swapped
     id = edit.swapTo
   }
-  const clamp = (v: number | null | undefined, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : null)
   return stamp(
     {
       ...next,
@@ -487,10 +659,7 @@ export function trainerEdit(plan: TrainingPlan, edit: TrainerEdit, by: TrainerCh
           changedBy: by,
           exercises: x.exercises.map((p) => {
             if (p.id !== id) return p
-            const sets = clamp(edit.sets, 1, 8) ?? p.sets
-            const low = clamp(edit.low, 1, 120) ?? p.low
-            const high = Math.max(low, clamp(edit.high, 1, 120) ?? p.high)
-            return { ...p, sets, low, high, doneSets: Math.min(p.doneSets, sets), changedBy: by }
+            return { ...dosed(p, { sets: edit.sets ?? undefined, low: edit.low ?? undefined, high: edit.high ?? undefined }), changedBy: by }
           }),
         }
       }),

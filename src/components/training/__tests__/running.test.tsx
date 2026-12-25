@@ -240,7 +240,7 @@ describe('the first setup', () => {
 
 describe('a run', () => {
   const sheet = (plan: TrainingPlan, id: string, doIt = act()) => {
-    render(<SessionSheet session={plan.sessions.find((s) => s.id === id)!} plan={plan} prefs={plan.prefs} tutorials={{}} act={doIt} busy={null} onClose={jest.fn()} coaching />)
+    render(<SessionSheet onMove={() => {}} session={plan.sessions.find((s) => s.id === id)!} plan={plan} prefs={plan.prefs} tutorials={{}} act={doIt} busy={null} onClose={jest.fn()} coaching />)
     return doIt
   }
 

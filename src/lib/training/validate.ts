@@ -10,7 +10,7 @@
  */
 import { addsMobility, focusFor } from './goal-picks'
 import { ROLE_ORDER, withinLimits } from './dose'
-import { candidatesFor, SLOTS, mobilityMoves, sessionMinutes, splitMobility, strengthWeek, warmupFor } from './generate'
+import { candidatesFor, SLOTS, mobilityMoves, sessionMinutes, splitMobility, strengthWeek, warmupFor, onDay } from './generate'
 import { exerciseById } from './library'
 import type { Exercise, PlannedExercise, StrengthSession, Template, TrainingPrefs, Weekday } from './types'
 
@@ -94,7 +94,7 @@ export function checkAiAnswer(answer: unknown, frame: FrameSession[], prefs: Tra
       exercises: ordered,
       done: false,
     }
-    if (sessionMinutes(session) > prefs.minutes + 10) return { ok: false, reason: 'too-long' }
+    if (sessionMinutes(session) > onDay(prefs, f.day).minutes + 10) return { ok: false, reason: 'too-long' }
     // "Move better": the mobility after it is the rules' own.
     if (addsMobility(prefs) && f.template !== 'mobility') session.exercises.push(...mobilityMoves(prefs, f.day, new Map(), session.warmup))
     out.push(session)

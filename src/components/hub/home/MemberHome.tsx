@@ -141,6 +141,8 @@ export function MemberHome({ email, name, none }: { email: string; name: string 
         <TodayCard
           key={dayKey(home)}
           items={home.today.items}
+          hidden={home.today.hidden}
+          onArranged={() => void load()}
           alone={!home.todaySession}
           day={home.guide?.day ?? null}
           onDayChanged={() => void load()}

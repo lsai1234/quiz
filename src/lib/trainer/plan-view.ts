@@ -4,7 +4,7 @@
  * changed, and the swaps that suit the member's setup.
  */
 import { alternativesFor } from '@/lib/training/generate'
-import { exerciseById } from '@/lib/training/library'
+import { exerciseOf } from '@/lib/training/library'
 import type { TrainingPlan } from '@/lib/training/types'
 import { sessionTitle } from '@/lib/training/view'
 
@@ -33,7 +33,7 @@ export function editablePlan(plan: TrainingPlan): EditablePlan {
               changedBy: s.changedBy ?? null,
               exercises: s.exercises.map((p) => ({
                 id: p.id,
-                name: exerciseById(p.id)?.name ?? p.id,
+                name: exerciseOf(p)?.name ?? p.id,
                 sets: p.sets,
                 low: p.low,
                 high: p.high,

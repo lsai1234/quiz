@@ -1273,76 +1273,6 @@ body:has([data-workout]) {
   border-top: 1px solid var(--edge);
   background: var(--ground-base);
 }
-/* A bar per exercise; each fills a set at a time. */
-.hub-workout-steps {
-  display: grid;
-  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-  gap: var(--space-1);
-}
-.hub-workout-steps > span {
-  height: var(--space-1);
-  border-radius: var(--radius-pill);
-  background: var(--surface-3);
-  overflow: hidden;
-}
-.hub-workout-steps > span > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--fill-accent);
-  transform-origin: left center;
-  transition: transform var(--duration-slow) var(--ease-settle);
-}
-/* A row in the workout: a warm-up move, the weight, the reps. */
-.hub-workout-row {
-  min-height: calc(var(--control-lg) + var(--space-3));
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-card);
-  background: var(--surface-1);
-  border: 1px solid var(--edge);
-}
-.hub-workout-count {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: var(--space-6);
-  height: var(--space-6);
-  border-radius: var(--radius-pill);
-  background: var(--accent-fill);
-  border: 1px solid var(--accent-line);
-  color: var(--accent);
-  font-size: var(--text-meta);
-}
-.hub-workout-value {
-  min-width: calc(var(--space-8) * 3);
-  text-align: center;
-  white-space: nowrap;
-}
-/* The sets of this exercise as dots: done, this one, to come. */
-.hub-set-dots {
-  display: inline-flex;
-  gap: var(--space-1);
-}
-.hub-set-dots > span {
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--edge-strong);
-  transition: background var(--duration-base) var(--ease-settle), box-shadow var(--duration-base) var(--ease-settle);
-}
-.hub-set-dots > span[data-on='true'] {
-  background: var(--accent);
-}
-.hub-set-dots > span[data-now='true'] {
-  background: var(--accent-bright);
-  box-shadow: 0 0 0 var(--space-1) var(--accent-fill), 0 0 var(--space-2) var(--accent-glow);
-}
-/* The rest ring's arc: it runs down with the clock, so it moves evenly. */
-.hub-rest-arc {
-  transition: stroke-dashoffset 250ms linear;
-  filter: drop-shadow(0 0 var(--space-2) var(--accent-glow));
-}
 /* The tick in the finished ring: it lands once the ring is lit. */
 .hub-finish-mark {
   display: inline-flex;
@@ -1372,9 +1302,6 @@ body:has([data-workout]) {
   line-height: var(--leading-tight);
 }
 @media (prefers-reduced-motion: reduce) {
-  .hub-workout-steps > span > span,
-  .hub-set-dots > span,
-  .hub-rest-arc,
   .hub-finish-mark {
     transition: none;
   }

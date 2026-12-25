@@ -252,7 +252,7 @@ describe('the setup', () => {
     const ok = normalisePrefs({ ...base, days: [4, 0, 0, 9], avoid: ['knees', 'elbows'], activities: [{ day: 1, kind: 'run', minutes: 999 }, { day: 1, kind: 'run' }] })
     expect(ok?.days).toEqual([0, 4])
     expect(ok?.avoid).toEqual(['knees'])
-    expect(ok?.activities).toEqual([{ day: 1, kind: 'run', minutes: 180 }])
+    expect(ok?.activities).toEqual([{ day: 1, kind: 'run', minutes: 600 }])
   })
 
   it('fills in from their answers: their days, focus and experience, with sport on its own day', () => {

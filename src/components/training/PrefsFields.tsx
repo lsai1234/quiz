@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import { Button, Segmented, Select } from '@/components/system'
+import { Button, Disclosure, Input, Segmented, Select } from '@/components/system'
 import {
   ACTIVITY_LABEL,
   AREA_COPY,
@@ -28,6 +28,8 @@ import {
   type Area,
   type Weekday,
 } from '@/lib/training/types'
+import { sameActivity } from '@/lib/training/generate'
+import { NAME_MAX, ownName } from '@/lib/training/own-name'
 import { body, label, meta, stack } from './styles'
 
 /**
@@ -102,8 +104,6 @@ function AreaToggles({ value, onChange }: { value: Area[]; onChange: (a: Area[])
   )
 }
 
-const ACTIVITY_MINUTES = [15, 20, 30, 45, 60, 75, 90]
-
 export function ActivitiesField({
   activities,
   onAdd,
@@ -123,17 +123,21 @@ export function ActivitiesField({
   const kind = kinds.includes(picked) ? picked : 'walk'
   const [day, setDay] = useState<Weekday>(5)
   const [minutes, setMinutes] = useState<number>(ACTIVITIES.walk.minutes)
-  const taken = activities.some((a) => a.day === day && a.kind === kind)
+  const [other, setOther] = useState('')
+  // Something else is theirs to name, and there can be several in a day.
+  const name = kind === 'other' ? ownName(other) : null
+  const next: ActivityChoice = { day, kind, minutes, ...(name ? { name } : {}) }
+  const taken = activities.some((a) => sameActivity(a, next))
   return (
     <div style={stack('var(--space-3)')} data-activities>
       {activities.length > 0 && (
         <ul style={stack('var(--space-2)')}>
           {activities.map((a) => (
-            <li key={`${a.day}-${a.kind}`} className="flex items-center justify-between" style={{ gap: 'var(--space-2)' }} data-activity={a.kind}>
+            <li key={`${a.day}-${a.kind}-${a.name ?? ''}`} className="flex items-center justify-between" style={{ gap: 'var(--space-2)' }} data-activity={a.kind}>
               <span style={body}>
-                <strong style={{ color: 'var(--ink-1)' }}>{ACTIVITY_LABEL[a.kind]}</strong> · {WEEKDAY_LONG[a.day]} · {a.minutes} min
+                <strong style={{ color: 'var(--ink-1)' }}>{a.name ?? ACTIVITY_LABEL[a.kind]}</strong> · {WEEKDAY_LONG[a.day]} · {a.minutes} min
               </span>
-              <Button variant="ghost" size="sm" icon="x" aria-label={C.removeActivity(ACTIVITY_LABEL[a.kind], WEEKDAY_LONG[a.day])} disabled={busy} onClick={() => onRemove(a)} />
+              <Button variant="ghost" size="sm" icon="x" aria-label={C.removeActivity(a.name ?? ACTIVITY_LABEL[a.kind], WEEKDAY_LONG[a.day])} disabled={busy} onClick={() => onRemove(a)} />
             </li>
           ))}
         </ul>
@@ -162,20 +166,82 @@ export function ActivitiesField({
             </option>
           ))}
         </Select>
-        <Select label={C.activityMinutes} compact value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
-          {[...new Set([...ACTIVITY_MINUTES, minutes])].sort((a, b) => a - b).map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </Select>
+        <Input label={C.activityMinutes} compact type="number" inputMode="numeric" min={5} max={600} value={minutes || ''} onChange={(e) => setMinutes(Math.round(Number(e.target.value)) || 0)} />
       </div>
+      {kind === 'other' && <Input label={C.otherName} hint={C.otherNameHint} maxLength={NAME_MAX} autoComplete="off" value={other} onChange={(e) => setOther(e.target.value)} />}
       <div>
-        <Button variant="secondary" size="sm" icon="plus" disabled={taken || busy} onClick={() => onAdd({ day, kind, minutes })} data-add-activity>
-          {C.addActivity} {ACTIVITY_LABEL[kind].toLowerCase()} on {WEEKDAY_LONG[day]}
+        <Button variant="secondary" size="sm" icon="plus" disabled={taken || busy || (kind === 'other' && !name) || minutes < 5 || minutes > 600} onClick={() => onAdd(next)} data-add-activity>
+          {C.addActivity} {name ?? ACTIVITY_LABEL[kind].toLowerCase()} on {WEEKDAY_LONG[day]}
         </Button>
       </div>
     </div>
+  )
+}
+
+/** How long a session is: the usual ones, any other length, and a different one on some of their days. */
+function LengthField({ value, onChange }: { value: PrefsDraft; onChange: (next: PrefsDraft) => void }) {
+  const usual = MINUTES.includes(value.minutes)
+  const [other, setOther] = useState(!usual)
+  const on = value.minutesOn ?? {}
+  const setDay = (d: Weekday, m: number | null) => {
+    const { [d]: _was, ...rest } = on
+    onChange({ ...value, minutesOn: m === null || m === value.minutes ? rest : { ...rest, [d]: m } })
+  }
+  return (
+    <Field title={C.minutesLabel}>
+      <div style={stack('var(--space-3)')}>
+        <Segmented
+          label={C.minutesLabel}
+          columns={4}
+          value={other ? 0 : value.minutes}
+          onChange={(m) => {
+            setOther(false)
+            onChange({ ...value, minutes: m })
+          }}
+          options={MINUTES.map((m) => ({ value: m, label: C.minutesOption(m) }))}
+        />
+        {other ? (
+          <MinutesInput label={C.minutesOtherLabel} value={value.minutes} onChange={(m) => m !== null && onChange({ ...value, minutes: m })} />
+        ) : (
+          <div>
+            <Button variant="ghost" size="sm" onClick={() => setOther(true)} data-minutes-other>
+              {C.minutesOther}
+            </Button>
+          </div>
+        )}
+        {value.days.length > 1 && (
+          <Disclosure summary={C.minutesOnDays} defaultOpen={Object.keys(on).length > 0}>
+            <div className="grid grid-cols-2" style={{ gap: 'var(--space-2)' }} data-minutes-on>
+              {value.days.map((d) => (
+                <MinutesInput key={d} label={C.minutesOnDay(WEEKDAY_LONG[d])} value={on[d] ?? value.minutes} onChange={(m) => setDay(d, m)} />
+              ))}
+            </div>
+          </Disclosure>
+        )}
+      </div>
+    </Field>
+  )
+}
+
+/** Any whole number of minutes from ten to three hours; null while it isn't one. */
+function MinutesInput({ label: name, value, onChange }: { label: string; value: number; onChange: (m: number | null) => void }) {
+  const [text, setText] = useState(String(value))
+  const read = (v: string) => (/^\d+$/.test(v.trim()) && Number(v) >= 10 && Number(v) <= 180 ? Number(v) : null)
+  return (
+    <Input
+      label={name}
+      type="number"
+      inputMode="numeric"
+      min={10}
+      max={180}
+      value={read(text) === null || read(text) === value ? text : String(value)}
+      error={text !== '' && read(text) === null ? C.minutesBad : undefined}
+      onChange={(e) => {
+        setText(e.target.value)
+        const m = read(e.target.value)
+        if (m !== null) onChange(m)
+      }}
+    />
   )
 }
 
@@ -187,9 +253,7 @@ export function PrefsFields({ value, onChange, setup = false }: { value: PrefsDr
       <Field title={C.daysLabel} hint={C.daysHint}>
         <DayToggles label={C.daysLabel} value={value.days} onChange={(d) => set('days', d)} />
       </Field>
-      <Field title={C.minutesLabel}>
-        <Segmented label={C.minutesLabel} columns={4} value={value.minutes} onChange={(m) => set('minutes', m)} options={MINUTES.map((m) => ({ value: m, label: C.minutesOption(m) }))} />
-      </Field>
+      <LengthField value={value} onChange={onChange} />
       {!setup && !onlyMobility(value) && (
         <Field title={C.splitLabel}>
           <Segmented

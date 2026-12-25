@@ -13,7 +13,8 @@ export type GoalPick = 'stronger' | 'muscle' | 'run' | 'fitter' | 'lean' | 'move
 export type Split = 'auto' | 'full' | 'upper-lower' | 'ppl' | 'body-part'
 export type Equipment = 'gym' | 'home' | 'bodyweight'
 export type Experience = 'new' | 'some' | 'experienced'
-export type Minutes = 20 | 30 | 45 | 60
+/** Minutes a session: the usual ones are `MINUTES`, but any length is theirs to set. */
+export type Minutes = number
 /** Areas to work around. The plan leaves out what loads them; it never treats them. */
 export type Area = 'knees' | 'lower-back' | 'shoulders' | 'wrists' | 'hips' | 'ankles' | 'neck'
 /** Monday = 0. */
@@ -90,8 +91,8 @@ export interface Exercise {
   harder?: string
 }
 
-export type ActivityKind = 'walk' | 'jog' | 'run' | 'ride' | 'swim' | 'spin' | 'hiit' | 'yoga' | 'pilates' | 'boxing' | 'sport'
-export const ACTIVITY_KINDS: ActivityKind[] = ['walk', 'jog', 'run', 'ride', 'swim', 'spin', 'hiit', 'yoga', 'pilates', 'boxing', 'sport']
+export type ActivityKind = 'walk' | 'jog' | 'run' | 'ride' | 'swim' | 'spin' | 'hiit' | 'yoga' | 'pilates' | 'boxing' | 'sport' | 'other'
+export const ACTIVITY_KINDS: ActivityKind[] = ['walk', 'jog', 'run', 'ride', 'swim', 'spin', 'hiit', 'yoga', 'pilates', 'boxing', 'sport', 'other']
 
 export type Intensity = 'easy' | 'steady' | 'hard'
 
@@ -115,12 +116,25 @@ export interface ActivityChoice {
   day: Weekday
   kind: ActivityKind
   minutes: number
+  /** Theirs, in their words ("Padel"), when it isn't on the list (`other`). Never sent to AI. */
+  name?: string
+}
+
+/** An exercise of their own: a name and what a set is counted in. Never sent to AI. */
+export interface OwnExercise {
+  id: string
+  name: string
+  unit: Unit
 }
 
 export interface TrainingPrefs {
   /** The days for training sessions (activities have their own). */
   days: Weekday[]
   minutes: Minutes
+  /** Longer or shorter on some days. */
+  minutesOn?: Partial<Record<Weekday, Minutes>>
+  /** Days with a second training session. */
+  twice?: Weekday[]
   /** The first goal's focus, kept for plans from before `goals`. */
   focus: Focus
   /** What they're after, in order: the first leads. Empty is "something balanced"; unset is a plan from before the list. */
@@ -165,6 +179,11 @@ export interface PlannedExercise {
   changedBy?: TrainerChange | null
   /** They swapped this in themselves: a rebuild says so before it replaces it. */
   swapped?: boolean
+  /** They added it, or set its sets, reps or rest themselves: it stays as it is when the plan changes round it. */
+  mine?: boolean
+  /** One of their own (`plan.mine`): its name and unit, kept with it. */
+  name?: string
+  unit?: Unit
 }
 
 /** A change the trainer made to a member's plan, with their reason. */
@@ -183,6 +202,9 @@ export interface StrengthSession {
   type: 'strength'
   day: Weekday
   template: Template
+  /** A session of their own: its name, and only what they put in it. Nothing rebuilds it. */
+  name?: string
+  own?: boolean
   warmup: string[]
   exercises: PlannedExercise[]
   done: boolean
@@ -201,6 +223,8 @@ export interface ActivitySession {
   type: 'activity'
   day: Weekday
   activity: ActivityKind
+  /** Theirs, in their words. */
+  name?: string
   minutes: number
   intensity: Intensity
   /** Put in by the plan rather than chosen by them. */
@@ -327,6 +351,10 @@ export interface TrainingPlan {
   weekOf: string
   prefs: TrainingPrefs
   sessions: Session[]
+  /** Exercises of their own, to pick again. */
+  mine?: OwnExercise[]
+  /** Their own notes on exercises ("seat at 4"), by id. Theirs, never sent to AI. */
+  notes?: Record<string, string>
   /** Who built the training sessions last. */
   source: 'ai' | 'rules'
   /** Moves the rotation on, so a rebuild gives a different week. */

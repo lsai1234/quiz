@@ -16,6 +16,7 @@ import { WEEKDAYS, type GoalPick, type RunSetup, type Session, type TrainingPlan
 import { doseLine, runMobility, sessionSummary, sessionTitle } from '@/lib/training/view'
 import { GoalsPicker } from './GoalsPicker'
 import { ActivitiesField, DayPicker, Field, PrefsFields } from './PrefsFields'
+import { sameActivity } from '@/lib/training/generate'
 import { Readiness } from './Readiness'
 import { RunFields, newRunDraft, plannableRun, readRunDraft, runMissing, type RunDraft } from './RunFields'
 import { body, meta, stack, strong } from './styles'
@@ -174,7 +175,7 @@ export function Setup({
                 activities={value.activities.filter((a) => !running || (a.kind !== 'run' && a.kind !== 'jog'))}
                 running={Boolean(running)}
                 onAdd={(a) => setValue((v) => ({ ...v, activities: [...v.activities, a].sort((x, y) => x.day - y.day) }))}
-                onRemove={(a) => setValue((v) => ({ ...v, activities: v.activities.filter((x) => !(x.day === a.day && x.kind === a.kind)) }))}
+                onRemove={(a) => setValue((v) => ({ ...v, activities: v.activities.filter((x) => !sameActivity(x, a)) }))}
               />
             </div>
           </Disclosure>
@@ -284,7 +285,7 @@ function Preview({
     const swap = (days: Weekday[]) => [...new Set(days.map((d) => (d === s.day ? day : d === day ? s.day : d)))].sort((a, b) => a - b)
     if (isRun(s) && running) onRunning({ ...running, days: swap(running.days), longDay: running.longDay === s.day ? day : running.longDay === day ? s.day : running.longDay, ownDays: true })
     else if (s.type === 'strength') onDraft({ ...draft, days: swap(draft.days), ownDays: true })
-    else onDraft({ ...draft, activities: draft.activities.map((a) => (a.day === s.day && a.kind === s.activity ? { ...a, day } : a)).sort((a, b) => a.day - b.day) })
+    else onDraft({ ...draft, activities: draft.activities.map((a) => (sameActivity(a, { day: s.day, kind: s.activity, name: s.name }) ? { ...a, day } : a)).sort((a, b) => a.day - b.day) })
     setOpenId(null)
   }
   const out = (s: Session) => {
@@ -292,7 +293,7 @@ function Preview({
       const days = running.days.filter((d) => d !== s.day)
       onRunning({ ...running, days, longDay: days.includes(running.longDay) ? running.longDay : days[days.length - 1], ownDays: true })
     } else if (s.type === 'strength') onDraft({ ...draft, days: draft.days.filter((d) => d !== s.day), ownDays: true })
-    else onDraft({ ...draft, activities: draft.activities.filter((a) => !(a.day === s.day && a.kind === s.activity)) })
+    else onDraft({ ...draft, activities: draft.activities.filter((a) => !sameActivity(a, { day: s.day, kind: s.activity, name: s.name })) })
     setOpenId(null)
   }
   const canGo = (s: Session) => (isRun(s) ? (running?.days.length ?? 0) > 1 : plan.sessions.filter((x) => x.type !== 'activity' || !x.suggested).length > 1)

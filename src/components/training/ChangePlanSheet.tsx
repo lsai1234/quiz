@@ -9,6 +9,7 @@ import type { TrainingPlan, TrainingPrefs } from '@/lib/training/types'
 import { ActivitiesField, Field, PrefsFields } from './PrefsFields'
 import { body, eyebrow, meta, stack } from './styles'
 import { changePrefs } from '@/lib/training/edit'
+import { sameActivity } from '@/lib/training/generate'
 import { runningThisWeek } from '@/lib/training/run'
 import { impactOf, needsConfirm } from '@/lib/training/changes'
 import { CHANGES_COPY } from '@/lib/training/changes-copy'
@@ -17,7 +18,10 @@ import { WhatsChanged } from './WhatsChanged'
 
 type Act = (a: TrainingAction) => Promise<boolean>
 
-const KEYS = ['days', 'minutes', 'split', 'equipment', 'experience', 'avoid'] as const
+const KEYS = ['days', 'minutes', 'minutesOn', 'split', 'equipment', 'experience', 'avoid'] as const
+
+/** Nothing set and an empty set are the same: "different on some days" with no days. */
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? {}) === JSON.stringify(b ?? {})
 
 /**
  * "Change your plan": the setup again, on the plan they have. Saving sends
@@ -34,7 +38,7 @@ export function ChangePlanSheet({ plan, act, busy, error, onClose }: { plan: Tra
   const [value, setValue] = useState<PrefsDraft>(plan.prefs)
   const patch: Partial<TrainingPrefs> = {}
   for (const k of KEYS) {
-    if (JSON.stringify(value[k]) !== JSON.stringify(plan.prefs[k])) Object.assign(patch, { [k]: value[k] })
+    if (!same(value[k], plan.prefs[k])) Object.assign(patch, { [k]: value[k] ?? {} })
   }
   const changed = Object.keys(patch).length > 0
   const running = runningThisWeek(plan)
@@ -57,9 +61,9 @@ export function ChangePlanSheet({ plan, act, busy, error, onClose }: { plan: Tra
               activities={plan.prefs.activities}
               running={running}
               busy={busy !== null}
-              onAdd={(a) => void act({ action: 'add-activity', day: a.day, kind: a.kind, minutes: a.minutes })}
+              onAdd={(a) => void act({ action: 'add-activity', day: a.day, kind: a.kind, minutes: a.minutes, name: a.name })}
               onRemove={(a) => {
-                const s = plan.sessions.find((x) => x.type === 'activity' && !x.suggested && !x.run && x.day === a.day && x.activity === a.kind)
+                const s = plan.sessions.find((x) => x.type === 'activity' && !x.suggested && !x.run && sameActivity({ day: x.movedFrom ?? x.day, kind: x.activity, name: x.name }, a))
                 if (s) void act({ action: 'remove', sessionId: s.id })
               }}
             />

@@ -83,18 +83,29 @@ describe('changing the plan', () => {
 })
 
 describe('swapping an exercise', () => {
-  it('offers similar ones right on the exercise, and swaps in one tap', async () => {
+  it('opens on the same movement first, then the whole library, and swaps in one tap', async () => {
     const plan = newPlan('u1', base, NOW, 0)
     const session = strength(plan)[0]
     const first = session.exercises[0].id
     const doIt = act()
-    render(<SessionSheet session={session} plan={plan} prefs={plan.prefs} tutorials={{}} act={doIt} busy={null} onClose={jest.fn()} />)
-    const row = document.querySelector(`[data-swap="${first}"]`) as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: 'Swap' }))
-    const options = within(row).getAllByRole('button', { name: /^Swap to / })
-    expect(options.length).toBeGreaterThan(0)
-    expect(within(row).getByText(/the same movement, suited to your kit/)).toBeInTheDocument()
-    fireEvent.click(options[0])
+    render(<SessionSheet onMove={() => {}} session={session} plan={plan} prefs={plan.prefs} tutorials={{}} act={doIt} busy={null} onClose={jest.fn()} />)
+    fireEvent.click(document.querySelector(`[data-swap-open="${first}"]`) as HTMLElement)
+    const same = screen.getByRole('heading', { name: 'The same movement' }).parentElement as HTMLElement
+    expect(within(same).getAllByRole('button', { name: /^Swap to / }).length).toBeGreaterThan(0)
+    // Nothing already in the session is offered again.
+    for (const p of session.exercises) expect(document.querySelector(`[data-pick="${p.id}"]`)).toBeNull()
+    fireEvent.click(within(same).getAllByRole('button', { name: /^Swap to / })[0])
     await waitFor(() => expect(doIt).toHaveBeenCalledWith(expect.objectContaining({ action: 'swap', sessionId: session.id, from: first })))
+  })
+
+  it('takes one they type, when the library hasn’t got it', async () => {
+    const plan = newPlan('u1', base, NOW, 0)
+    const session = strength(plan)[0]
+    const doIt = act()
+    render(<SessionSheet onMove={() => {}} session={session} plan={plan} prefs={plan.prefs} tutorials={{}} act={doIt} busy={null} onClose={jest.fn()} />)
+    fireEvent.click(document.querySelector('[data-add-exercise]') as HTMLElement)
+    fireEvent.change(screen.getByLabelText('Search, or type your own'), { target: { value: 'Sled <push>' } })
+    fireEvent.click(document.querySelector('[data-own-exercise-add]') as HTMLElement)
+    await waitFor(() => expect(doIt).toHaveBeenCalledWith({ action: 'custom-exercise', name: 'Sled push', unit: 'reps', sessionId: session.id }))
   })
 })

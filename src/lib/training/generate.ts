@@ -8,8 +8,8 @@
  */
 import { doseIn, exerciseSeconds, roundMinutes, WARMUP_MINUTES } from './dose'
 import { addsMobility, circuits, MOBILITY_MINUTES, onlyMobility } from './goal-picks'
-import { ACTIVITIES, EXERCISES, exerciseById } from './library'
-import type {
+import { ACTIVITIES, EXERCISES, exerciseById, exerciseOf } from './library'
+import type { ActivityChoice, 
   ActivityKind,
   ActivitySession,
   Area,
@@ -162,7 +162,7 @@ function planned(ex: Exercise, prefs: Pick<TrainingPrefs, 'focus' | 'goals' | 'e
 /** Minutes a strength session takes, warm-up included. */
 export function sessionMinutes(s: Pick<StrengthSession, 'exercises' | 'warmup'>): number {
   const seconds = s.exercises.reduce((sum, p) => {
-    const ex = exerciseById(p.id)
+    const ex = exerciseOf(p)
     return ex ? sum + exerciseSeconds(ex, p) : sum
   }, 0)
   return roundMinutes(seconds + (s.warmup.length ? WARMUP_MINUTES * 60 : 0))
@@ -197,7 +197,8 @@ export function fillSession(
   const warmup = warmupFor(template, prefs)
   const target = prefs.minutes * 60
   const minCount = prefs.minutes <= 20 ? 2 : 3
-  const slots = SLOTS[template]
+  // Past an hour the movements come round again.
+  const slots = prefs.minutes > 60 ? [...SLOTS[template], ...SLOTS[template]] : SLOTS[template]
   // Slots already filled by what's kept count as done.
   const kept = new Map<Pattern, number>()
   for (const p of keep) {
@@ -271,16 +272,30 @@ export function activityConflicts(kind: ActivityKind, avoid: readonly Area[]): A
 }
 
 /** Stable ids: one of each kind a day, as the setup allows. */
-export function activityId(suggested: boolean, day: Weekday, kind: ActivityKind): string {
-  return `${suggested ? 's' : 'a'}-${day}-${kind}`
+export function activityId(suggested: boolean, day: Weekday, kind: ActivityKind, name?: string): string {
+  return `${suggested ? 's' : 'a'}-${day}-${kind}${name ? `-${slug(name)}` : ''}`
 }
+
+/** A name of theirs as an id: letters and numbers only. */
+export const slug = (name: string) =>
+  name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40)
+
+/** The same thing on the same day. */
+export const sameActivity = (a: Pick<ActivityChoice, 'day' | 'kind' | 'name'>, b: Pick<ActivityChoice, 'day' | 'kind' | 'name'>) =>
+  a.day === b.day && a.kind === b.kind && slug(a.name ?? '') === slug(b.name ?? '')
 
 function activitySessions(prefs: TrainingPrefs): ActivitySession[] {
   const chosen: ActivitySession[] = prefs.activities.map((a) => ({
-    id: activityId(false, a.day, a.kind),
+    id: activityId(false, a.day, a.kind, a.name),
     type: 'activity',
     day: a.day,
     activity: a.kind,
+    ...(a.name ? { name: a.name } : {}),
     minutes: a.minutes,
     intensity: ACTIVITIES[a.kind].intensity,
     suggested: false,
@@ -306,9 +321,16 @@ function activitySessions(prefs: TrainingPrefs): ActivitySession[] {
 
 /* ── The week ───────────────────────────────────────────────────────────── */
 
+/** The setup for one day: its own length, where they've set one. */
+export const onDay = (prefs: TrainingPrefs, day: Weekday): TrainingPrefs => (prefs.minutesOn?.[day] ? { ...prefs, minutes: prefs.minutesOn[day]! } : prefs)
+
+/** Every training session's day, in order: a day with two is there twice. */
+export const trainingDays = (prefs: Pick<TrainingPrefs, 'days' | 'twice'>): Weekday[] =>
+  [...prefs.days, ...(prefs.twice ?? []).filter((d) => prefs.days.includes(d))].sort((a, b) => a - b)
+
 export function strengthSession(day: Weekday, template: Template, prefs: TrainingPrefs, seed: number, rotation?: Rotation): StrengthSession {
   const warmup = warmupFor(template, prefs)
-  const main = fillSession(template, prefs, seed, rotation)
+  const main = fillSession(template, onDay(prefs, day), seed, rotation)
   return {
     id: `t-${day}-${template}`,
     type: 'strength',
@@ -322,10 +344,21 @@ export function strengthSession(day: Weekday, template: Template, prefs: Trainin
 
 /** The training sessions only, one per training day. */
 export function strengthWeek(prefs: TrainingPrefs, seed: number): StrengthSession[] {
-  const days = [...prefs.days].sort((a, b) => a - b)
+  return strengthOn(trainingDays(prefs), prefs, seed)
+}
+
+/** Sessions for these days, one each. */
+export function strengthOn(days: readonly Weekday[], prefs: TrainingPrefs, seed: number): StrengthSession[] {
   const templates = templatesFor(prefs, days.length)
   const rotation: Rotation = new Map()
-  return days.map((day, i) => strengthSession(day, templates[i], prefs, seed, rotation))
+  const ids = new Set<string>()
+  return days.map((day, i) => {
+    const s = strengthSession(day, templates[i], prefs, seed, rotation)
+    // The same session twice in a day still needs a name each.
+    if (ids.has(s.id)) s.id = `${s.id}-2`
+    ids.add(s.id)
+    return s
+  })
 }
 
 /** Everything in the week, by day, training before activities on the same day. */

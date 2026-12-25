@@ -72,6 +72,7 @@ const GLYPHS = {
   // ── Interface ──
   // These replace characters the hub was typing as text: ✕ ▲ ▼ + − ← →.
   x: <path d="M6 6l12 12M18 6 6 18" />,
+  grip: <path d="M5 9h14M5 15h14" />,
   'chevron-down': <path d="M6 9.5 12 15.5l6-6" />,
   'chevron-up': <path d="M6 14.5 12 8.5l6 6" />,
   'chevron-right': <path d="M9.5 6 15.5 12l-6 6" />,

@@ -251,6 +251,84 @@ body:has(.hub-app) .hub-week-row[data-quiet='true'] .hub-name,
 body:has(.hub-app) .hub-week-row[data-quiet='true'] .hub-week-title {
   color: var(--ink-3);
 }
+/* A row being dragged follows the finger, over the rest; where it would land is lit. */
+body:has(.hub-app) :is(.hub-week-row, .hub-drag-row)[data-dragging] {
+  position: relative;
+  z-index: 5;
+  margin-inline: calc(var(--space-3) * -1);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--radius-row);
+  background: var(--surface-3);
+}
+body:has(.hub-app) :is(.hub-week, .hub-list) > li[data-over] {
+  background: var(--surface-2);
+}
+body:has(.hub-app) .hub-drag-row {
+  min-height: calc(var(--control-lg) + var(--space-3));
+}
+body:has(.hub-app) .hub-drag-row[data-going] {
+  opacity: 0.5;
+}
+/* A set a line: which, last time, the weight, the reps, and the tick. */
+body:has(.hub-app) .hub-sets-row {
+  display: grid;
+  grid-template-columns: var(--space-6) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) var(--control-md);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--control-lg) + var(--space-2));
+  border-bottom: 1px solid var(--edge);
+}
+body:has(.hub-app) .hub-sets[data-seconds] .hub-sets-row {
+  grid-template-columns: var(--space-6) minmax(0, 1.2fr) minmax(0, 1fr) var(--control-md);
+}
+body:has(.hub-app) .hub-sets-row:first-child {
+  min-height: var(--space-6);
+}
+body:has(.hub-app) .hub-sets-row .hub-name {
+  color: var(--ink-3);
+}
+body:has(.hub-app) .hub-sets-row[data-now] .hub-name {
+  color: var(--ink-1);
+}
+body:has(.hub-app) .hub-sets-row input {
+  text-align: center;
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+/* The rest, running down. */
+body:has(.hub-app) .hub-rest-bar {
+  display: block;
+  height: var(--space-1);
+  margin-top: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+body:has(.hub-app) .hub-rest-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+}
+/* What just moved, over the tab bar. */
+body:has(.hub-app) .hub-move-bar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(env(safe-area-inset-bottom) + var(--control-lg) + var(--space-5));
+  z-index: 30;
+  padding-inline: var(--space-3);
+  pointer-events: none;
+}
+body:has(.hub-app) .hub-move-bar-in {
+  max-width: 32rem;
+  margin-inline: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface-2);
+  pointer-events: auto;
+}
 /* A tab's sections, one under another, with room between them. */
 body:has(.hub-app) .hub-page {
   display: grid;

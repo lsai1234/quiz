@@ -181,6 +181,8 @@ export function TrainingPage() {
             videos={state.videos ?? {}}
             offline={offline}
             send={send}
+            act={act}
+            busy={busy}
             onClose={() => setWorkoutId(null)}
             programmes={Boolean(state.coaching?.programmes)}
             waitingFeedback={state.feedback?.exercises ?? []}

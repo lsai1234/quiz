@@ -4,7 +4,7 @@
  */
 import type { TrainingAccess } from './access'
 import type { PrefsDraft } from './prefs'
-import type { ActivityKind, Felt, GoalKind, ReadinessRecord, RunSetup, TrainingPlan, TrainingPrefs, WeekMode, Weekday } from './types'
+import type { ActivityKind, Felt, GoalKind, ReadinessRecord, RunSetup, Template, TrainingPlan, TrainingPrefs, Unit, WeekMode, Weekday } from './types'
 
 import type { PublicTrainer } from '@/lib/trainer/types'
 
@@ -44,13 +44,25 @@ export type TrainingAction =
   | { action: 'ready' }
   | { action: 'build'; prefs: TrainingPrefs; run?: RunSetup | null }
   | { action: 'prefs'; patch: Partial<Omit<TrainingPrefs, 'activities'>> }
-  | { action: 'add-activity'; day: Weekday; kind: ActivityKind; minutes: number }
+  | { action: 'add-activity'; day: Weekday; kind: ActivityKind; minutes: number; name?: string }
+  /** A training session more: one of the plan's shapes, or an empty one with a name of theirs. */
+  | { action: 'add-session'; day: Weekday; template?: Template; name?: string }
   | { action: 'remove'; sessionId: string }
-  | { action: 'move'; sessionId: string; day: Weekday }
+  /** `week`: this week only. `both`: share the day with the session there, rather than trade. */
+  | { action: 'move'; sessionId: string; day: Weekday; scope?: 'always' | 'week'; both?: boolean }
+  | { action: 'add-exercise'; sessionId: string; exerciseId: string }
+  /** One of their own, kept to pick again; into a session (in place of `from`, for a swap) when it says which. */
+  | { action: 'custom-exercise'; name: string; unit: Unit; sessionId?: string; from?: string }
+  | { action: 'remove-exercise'; sessionId: string; exerciseId: string }
+  | { action: 'reorder'; sessionId: string; order: string[] }
+  | { action: 'dose'; sessionId: string; exerciseId: string; sets?: number; low?: number; high?: number; restSec?: number }
+  /** A word or two on an exercise, for next time. Empty takes it off. */
+  | { action: 'note'; exerciseId: string; text: string }
   | { action: 'swap'; sessionId: string; from: string; to: string }
   | { action: 'rebuild-day'; sessionId: string }
   | { action: 'rebuild-week' }
-  | { action: 'done'; sessionId: string; done: boolean }
+  /** `early`: finished part-way, so only the sets they did are ticked. */
+  | { action: 'done'; sessionId: string; done: boolean; early?: boolean }
   | { action: 'sets'; sessionId: string; exerciseId: string; doneSets: number }
   | { action: 'log'; exerciseId: string; weightKg: number | null; reps: number | null }
   /** One set done, with what was lifted: ticks it and logs it together. */

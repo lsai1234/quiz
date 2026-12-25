@@ -348,6 +348,23 @@ export async function buildSampleMember(scenario: SampleScenario, now = new Date
       await saveTraining({ ...(await getTraining(user.id)), plan })
       break
     }
+    case 'plan-running-on': {
+      // No race: quicker and further, a fortnight in.
+      await oneOff(20)
+      let plan = await sampleTraining(user, now, { check: 'checked', doneUpTo: 7 })
+      const [{ mondayOf }, { withRuns }, { addDays }, { saveTraining, getTraining }] = await Promise.all([
+        import('@/lib/training/generate'),
+        import('@/lib/training/edit'),
+        import('@/lib/training/run'),
+        import('@/lib/training/store'),
+      ])
+      const monday = mondayOf(now)
+      const run: RunPlan = { mode: 'ongoing', aim: 'both', topKm: 10, distance: '5k', targetSec: null, raceOn: null, base: '5k', recent: { distance: '5k', sec: 27 * 60 }, days: [1, 3, 6], longDay: 6, startedOn: addDays(monday, -14), weeks: 0, setOn: addDays(monday, -14), done: null }
+      const prefs = { ...plan.prefs, activities: plan.prefs.activities.filter((a) => a.kind !== 'run' && a.kind !== 'jog') }
+      plan = withRuns({ ...plan, prefs, weekOf: monday, run })
+      await saveTraining({ ...(await getTraining(user.id)), plan })
+      break
+    }
     case 'plan-running': {
       // Week 6 of 14 to a half marathon in 1:55, five weeks of runs behind it.
       await oneOff(30)

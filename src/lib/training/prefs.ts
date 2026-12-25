@@ -15,7 +15,6 @@ import {
   EQUIPMENT,
   EXPERIENCES,
   FOCUSES,
-  MINUTES,
   SPLITS,
   type ActivityChoice,
   type ActivityKind,
@@ -27,6 +26,8 @@ import {
   type Weekday,
 } from './types'
 import { focusOf, normaliseGoalNote, normaliseGoals } from './goal-picks'
+import { ownName } from './own-name'
+import { sameActivity } from './generate'
 import { ACTIVITIES } from './library'
 
 const oneOf = <T extends string | number>(list: readonly T[], v: unknown): T | null => (list.includes(v as T) ? (v as T) : null)
@@ -39,24 +40,46 @@ function weekdays(raw: unknown): Weekday[] {
 function activities(raw: unknown): ActivityChoice[] {
   if (!Array.isArray(raw)) return []
   const out: ActivityChoice[] = []
-  for (const a of raw.slice(0, 10)) {
+  for (const a of raw.slice(0, 21)) {
     if (!a || typeof a !== 'object') continue
     const r = a as Record<string, unknown>
     const kind = oneOf(ACTIVITY_KINDS, r.kind)
     const day = Number.isInteger(r.day) && (r.day as number) >= 0 && (r.day as number) <= 6 ? (r.day as Weekday) : null
     if (!kind || day === null) continue
-    const minutes = typeof r.minutes === 'number' && Number.isFinite(r.minutes) ? Math.round(Math.min(180, Math.max(10, r.minutes)) / 5) * 5 : ACTIVITIES[kind].minutes
-    if (out.some((o) => o.day === day && o.kind === kind)) continue
-    out.push({ day, kind, minutes })
+    const minutes = typeof r.minutes === 'number' && Number.isFinite(r.minutes) ? Math.round(Math.min(MAX_ACTIVITY_MINUTES, Math.max(5, r.minutes))) : ACTIVITIES[kind].minutes
+    // Theirs, in their words; without any, it isn't something we can name.
+    const name = kind === 'other' ? ownName(r.name) : null
+    if (kind === 'other' && !name) continue
+    const next: ActivityChoice = { day, kind, minutes, ...(name ? { name } : {}) }
+    if (out.some((o) => sameActivity(o, next))) continue
+    out.push(next)
   }
   return out.sort((a, b) => a.day - b.day)
+}
+
+/** The longest activity and session anyone can set. */
+export const MAX_ACTIVITY_MINUTES = 600
+export const MAX_SESSION_MINUTES = 180
+
+/** A session length: any whole number of minutes from ten to three hours. */
+const sessionMinutes = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 10 && v <= MAX_SESSION_MINUTES ? Math.round(v) : null)
+
+/** A different length on some of their days. */
+function minutesOn(raw: unknown, days: readonly Weekday[], usual: number): TrainingPrefs['minutesOn'] {
+  if (!raw || typeof raw !== 'object') return undefined
+  const out: Partial<Record<Weekday, number>> = {}
+  for (const d of days) {
+    const m = sessionMinutes((raw as Record<string, unknown>)[d])
+    if (m && m !== usual) out[d] = m
+  }
+  return Object.keys(out).length ? out : undefined
 }
 
 /** A setup from outside, made safe; null when it can't make a plan. `running`: a running goal is a plan on its own. */
 export function normalisePrefs(raw: unknown, running = false): TrainingPrefs | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
-  const minutes = oneOf(MINUTES, r.minutes)
+  const minutes = sessionMinutes(r.minutes)
   // The list leads; a setup from before it has a focus only.
   const goals = normaliseGoals(r.goals)
   const goalNote = goals?.includes('other') ? normaliseGoalNote(r.goalNote) : null
@@ -65,9 +88,14 @@ export function normalisePrefs(raw: unknown, running = false): TrainingPrefs | n
   const equipment = oneOf(EQUIPMENT, r.equipment)
   const experience = oneOf(EXPERIENCES, r.experience)
   if (!minutes || !focus || !equipment || !experience) return null
+  const days = weekdays(r.days)
+  const own = minutes && minutesOn(r.minutesOn, days, minutes)
+  const twice = weekdays(r.twice).filter((d) => days.includes(d))
   const prefs: TrainingPrefs = {
-    days: weekdays(r.days),
+    days,
     minutes,
+    ...(own ? { minutesOn: own } : {}),
+    ...(twice.length ? { twice } : {}),
     focus,
     ...(goals ? { goals } : {}),
     ...(goalNote ? { goalNote } : {}),

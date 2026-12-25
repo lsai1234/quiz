@@ -3,11 +3,8 @@
  * so the screens and the log say the same thing.
  */
 
-import { exerciseById } from './library'
 import { WEEKDAY_LONG } from './copy'
 import type { Weekday } from './types'
-
-const name = (id: string) => exerciseById(id)?.name ?? id
 
 export const CHANGES_COPY = {
   title: 'What’s changed',
@@ -22,7 +19,7 @@ export const CHANGES_COPY = {
   someBody: (kept: number, total: number) => `${kept} of your ${total} exercises stay; the rest change to suit the new setup.`,
   goes: 'These go:',
   lostTrainer: (exercise: string, trainer: string) => `${exercise}, which ${trainer} chose for you`,
-  lostYou: (exercise: string) => `${exercise}, your own swap`,
+  lostYou: (exercise: string) => `${exercise}, which you chose`,
   confirmNew: 'Build my new week',
   confirmChange: 'Make the change',
   keep: 'Keep my week as it is',
@@ -31,7 +28,12 @@ export const CHANGES_COPY = {
   startAgainConfirm: 'Start again',
   // The log.
   setup: (what: string) => `Changed your setup: ${what}`,
-  swap: (from: string, to: string) => `Swapped ${name(from)} for ${name(to)}`,
+  swap: (from: string, to: string) => `Swapped ${from} for ${to}`,
+  addExercise: (exercise: string, session: string) => `Added ${exercise} to ${session}`,
+  removeExercise: (exercise: string, session: string) => `Took ${exercise} out of ${session}`,
+  reordered: (session: string) => `Changed the order of ${session}`,
+  dose: (exercise: string) => `Set your own numbers for ${exercise}`,
+  movedWeek: (what: string, day: Weekday) => `Moved ${what} to ${WEEKDAY_LONG[day]}, this week only`,
   addActivity: (what: string, day: Weekday) => `Added ${what} on ${WEEKDAY_LONG[day]}`,
   removed: (what: string) => `Took out ${what}`,
   moved: (what: string, day: Weekday) => `Moved ${what} to ${WEEKDAY_LONG[day]}`,
@@ -46,6 +48,7 @@ export const CHANGES_COPY = {
 export const SETUP_FIELD: Record<string, string> = {
   days: 'training days',
   minutes: 'session length',
+  minutesOn: 'length on some days',
   focus: 'focus',
   goals: 'what you’re after',
   goalNote: 'something else',

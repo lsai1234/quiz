@@ -78,9 +78,9 @@ export function todayFrom(guide: StackGuide, now: Date, done: readonly string[])
 /** What a strength session starts with: last time's best set, and what to aim for. */
 async function firstOf(plan: TrainingPlan, s: Session, today: string): Promise<NonNullable<HubHome['todaySession']>['first']> {
   if (s.type !== 'strength' || !s.exercises.length) return null
-  const [{ exerciseById }, { lastTime, nextStep }] = await Promise.all([import('@/lib/training/library'), import('@/lib/training/progress')])
+  const [{ exerciseOf }, { lastTime, nextStep }] = await Promise.all([import('@/lib/training/library'), import('@/lib/training/progress')])
   const p = s.exercises[0]
-  const ex = exerciseById(p.id)
+  const ex = exerciseOf(p)
   if (!ex) return null
   const last = lastTime(plan, p.id, today)
   const step = nextStep(p, last, last ? (plan.felt?.[p.id]?.find((f) => f.on === last.on)?.felt ?? null) : null)
@@ -123,7 +123,8 @@ export async function hubHome(user: Who, now = new Date()): Promise<HubHome> {
     for (const p of (await getResolvedCatalogue()).products) kindOf.set(p.id, p.swapGroup)
   }
   const today = ymd(now)
-  const done = guide && open ? await getTicks(user.id, today) : []
+  const { arrangeToday, getMyToday } = await import('./my-today')
+  const [done, my] = open ? await Promise.all([getTicks(user.id, today), getMyToday(user.id)]) : [[], null]
   const { getHubStart } = await import('@/lib/hub-plan/server')
   const start = guide ? null : await getHubStart(user.id)
   // What they've told us to call them, before what the quiz was told.
@@ -258,7 +259,7 @@ export async function hubHome(user: Who, now = new Date()): Promise<HubHome> {
     access,
     firstName,
     services,
-    today: guide && open ? { date: today, items: todayFrom(guide, now, done) } : null,
+    today: my ? { date: today, ...arrangeToday(guide ? todayFrom(guide, now, done) : [], my, done) } : null,
     guide: guide
       ? {
           token: guide.token,

@@ -7,7 +7,7 @@ import { kvDelete, kvGet, kvListPrefix, kvSet } from '@/lib/db/kv'
 import type { PrefsDraft } from './prefs'
 import type { ReadinessRecord, TrainingPlan } from './types'
 
-type KeptLogs = Pick<TrainingPlan, 'log' | 'felt' | 'activities' | 'runLog'>
+type KeptLogs = Pick<TrainingPlan, 'log' | 'felt' | 'activities' | 'runLog' | 'mine' | 'notes'>
 
 export interface TrainingRecord {
   v: 1
@@ -36,7 +36,7 @@ export async function saveTraining(record: TrainingRecord): Promise<void> {
   await kvSet(key(record.userId), record)
 }
 
-const logsOf = (p: TrainingPlan): KeptLogs => ({ log: p.log, felt: p.felt, activities: p.activities, runLog: p.runLog })
+const logsOf = (p: TrainingPlan): KeptLogs => ({ log: p.log, felt: p.felt, activities: p.activities, runLog: p.runLog, mine: p.mine, notes: p.notes })
 
 /** "Start again": the plan goes, their logs stay for the next one. */
 export function keepLogs(record: TrainingRecord): TrainingRecord {

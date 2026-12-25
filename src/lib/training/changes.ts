@@ -10,7 +10,7 @@
  * that builds a new week, or would replace something chosen, is shown first.
  */
 
-import { exerciseById } from './library'
+import { exerciseOf } from './library'
 import type { PlanChange, StrengthSession, TrainingPlan } from './types'
 
 /** Changes kept on a plan: enough for a few weeks of them. */
@@ -37,9 +37,9 @@ export function impactOf(before: Pick<TrainingPlan, 'sessions'>, after: Pick<Tra
   const trainerKept = new Set(afterEx.filter((x) => x.changedBy).map((x) => x.id))
   const kept = was.filter((x) => now.has(x.id)).length
   const lost = was
-    .filter((x) => (x.changedBy ? !trainerKept.has(x.id) : x.swapped && !now.has(x.id)))
+    .filter((x) => (x.changedBy ? !trainerKept.has(x.id) : (x.swapped || x.mine) && !now.has(x.id)))
     .map((x) => ({
-      name: exerciseById(x.id)?.name ?? x.id,
+      name: exerciseOf(x)?.name ?? x.id,
       by: x.changedBy ? ('trainer' as const) : ('you' as const),
       ...(x.changedBy ? { trainer: x.changedBy.name } : {}),
     }))

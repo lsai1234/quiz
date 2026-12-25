@@ -5,7 +5,7 @@
  * rep, or a few seconds, or the harder version); otherwise aim for the same
  * again. Pure.
  */
-import { exerciseById } from './library'
+import { exerciseById, exerciseOf } from './library'
 import type { Felt, LogEntry, PlannedExercise, TrainingPlan } from './types'
 
 export const LOG_KEEP = 12
@@ -85,9 +85,9 @@ export function isPersonalBest(entry: Pick<LogEntry, 'weightKg' | 'reps'>, best:
  * "hard" holds it where it is; "easy" moves on even short of the top of the
  * range; "about right" (or no rating) moves on once the top was reached.
  */
-export function nextStep(planned: Pick<PlannedExercise, 'id' | 'high'>, last: LogEntry | null, felt: Felt | null = null): NextStep | null {
+export function nextStep(planned: Pick<PlannedExercise, 'id' | 'high' | 'name' | 'unit'>, last: LogEntry | null, felt: Felt | null = null): NextStep | null {
   if (!last) return null
-  const ex = exerciseById(planned.id)
+  const ex = exerciseOf(planned)
   if (!ex) return null
   if (felt === 'hard') return { kind: 'same' }
   const reached = (last.reps !== null && last.reps >= planned.high) || (felt === 'easy' && last.reps !== null)

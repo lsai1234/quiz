@@ -1,8 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
-import { Card, TickRow, buttonSurface } from '@/components/system'
+import { useEffect, useRef, useState } from 'react'
+import { Button, Card, Grip, Input, Modal, ModalBody, ModalFooter, ModalHeader, Note, TickRow, buttonSurface } from '@/components/system'
+import { useDragTo } from '@/components/training/useDragTo'
+import { ownName } from '@/lib/training/own-name'
 import { HUB_COPY as C } from '@/lib/hub/copy'
 import type { HubHome, TodayItem } from '@/lib/hub/home-types'
 import { body, meta, Plate, strong } from './ui'
@@ -48,19 +50,63 @@ export function SessionCard({ session: s, quiet = false }: { session: NonNullabl
  */
 export function TodayCard({
   items: initial,
+  hidden: initialHidden = [],
   alone,
   day = null,
   onDayChanged,
+  onArranged,
 }: {
   items: TodayItem[]
+  /** Ones they've hidden from here. */
+  hidden?: TodayItem[]
   /** Nothing else is on today, so it isn't "also". */
   alone: boolean
   /** The day the guide is timed around, to set it ("Set your day"). */
   day?: NonNullable<HubHome['guide']>['day'] | null
   onDayChanged?: () => void
+  /** They added, moved or hid something: what's kept for the other tabs catches up. */
+  onArranged?: () => void
 }) {
   const [items, setItems] = useState(initial)
+  const [hidden, setHidden] = useState(initialHidden)
   const [busy, setBusy] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState(false)
+  const list = useRef<HTMLUListElement>(null)
+  // The list as the server has it, whenever the page asks again (a new thing gets its id that way).
+  useEffect(() => {
+    setItems(initial)
+    setHidden(initialHidden)
+    // Only when what came back is different, not on every draw.
+  }, [JSON.stringify([initial, initialHidden])]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Their list, changed: drawn at once, put back if it doesn't save. */
+  async function change(next: { items: TodayItem[]; hidden: TodayItem[] }, body: Record<string, unknown>): Promise<boolean> {
+    const was = { items, hidden }
+    setItems(next.items)
+    setHidden(next.hidden)
+    setError(false)
+    const res = await fetch('/api/hub/today', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
+    if (res?.ok) {
+      onArranged?.()
+      return true
+    }
+    setItems(was.items)
+    setHidden(was.hidden)
+    setError(true)
+    return false
+  }
+  const arrange = (next: TodayItem[], away: TodayItem[]) => void change({ items: next, hidden: away }, { action: 'arrange', order: next.map((x) => x.productId), hidden: away.map((x) => x.productId) })
+  const place = (id: string, at: number) => {
+    const from = items.findIndex((x) => x.productId === id)
+    const to = Math.max(0, Math.min(items.length - 1, at))
+    if (from < 0 || from === to) return
+    const next = items.filter((x) => x.productId !== id)
+    next.splice(to, 0, items[from])
+    arrange(next, hidden)
+  }
+  const drag = useDragTo({ list, places: ':scope > li', onDrop: place })
 
   async function toggle(item: TodayItem) {
     // One save at a time per product; the row stays live, so a tick never dims.
@@ -81,28 +127,92 @@ export function TodayCard({
 
   return (
     <section data-today aria-labelledby="hub-today-title">
-      <div className="flex items-baseline justify-between" style={{ gap: 'var(--space-3)', marginBottom: 'var(--space-3)' }}>
+      <div className="flex items-center justify-between" style={{ gap: 'var(--space-3)', marginBottom: 'var(--space-3)' }}>
         <h2 id="hub-today-title" style={{ ...strong, fontSize: 'var(--text-lead)' }}>
           {alone ? C.onlyToday : C.alsoToday}
         </h2>
+        <div className="flex" style={{ gap: 'var(--space-1)' }}>
+          {items.length + hidden.length > 0 && (
+            <Button variant="ghost" size="sm" aria-pressed={editing} onClick={() => setEditing((v) => !v)} data-today-edit>
+              {editing ? C.todayEditDone : C.todayEdit}
+            </Button>
+          )}
+          <Button variant="secondary" size="sm" icon="plus" onClick={() => setAdding(true)} data-today-add>
+            {C.todayAdd}
+          </Button>
+        </div>
       </div>
+      {error && (
+        <Note tone="critical" live="assertive">
+          {C.todayError}
+        </Note>
+      )}
+      {editing && <p style={{ ...meta, marginBottom: 'var(--space-2)' }}>{C.todayEditHint}</p>}
       {items.length === 0 ? (
         <p style={body}>{C.todayEmpty}</p>
       ) : (
-        <ul className="hub-list">
-          {items.map((item) => (
-            <li key={item.productId} data-today-item={item.productId} data-done={item.done}>
-              <TickRow
-                lead={<Plate imageUrl={item.imageUrl} />}
-                label={item.title}
-                sub={[item.time ?? item.moment, item.amount].filter(Boolean).join(', ')}
-                done={item.done}
-                name={item.done ? C.todayUntick(item.title) : C.todayTick(item.title)}
-                onClick={() => void toggle(item)}
-              />
+        <ul ref={list} className="hub-list">
+          {items.map((item, i) => (
+            <li key={item.productId} data-today-item={item.productId} data-done={item.done} data-over={(editing && drag.over === i) || undefined}>
+              {editing ? (
+                <div className="hub-drag-row flex items-center" {...drag.row(item.productId)}>
+                  <Grip name={C.todayMove(item.title)} onStep={(by) => place(item.productId, i + by)} drag={drag.grip(item.productId)} />
+                  <p className="min-w-0" style={{ ...strong, flex: 1, paddingInline: 'var(--space-2)' }}>
+                    {item.title}
+                  </p>
+                  {item.mine ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon="trash"
+                      aria-label={C.todayRemove(item.title)}
+                      onClick={() => void change({ items: items.filter((x) => x !== item), hidden }, { action: 'remove', id: item.productId })}
+                      data-today-remove
+                    />
+                  ) : (
+                    <Button variant="ghost" size="sm" aria-label={C.todayHideName(item.title)} onClick={() => arrange(items.filter((x) => x !== item), [...hidden, item])} data-today-hide>
+                      {C.todayHide}
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <TickRow
+                  lead={<Plate imageUrl={item.imageUrl} icon={item.mine ? 'star' : 'capsule'} />}
+                  label={item.title}
+                  sub={item.mine ? C.todayMine : [item.time ?? item.moment, item.amount].filter(Boolean).join(', ')}
+                  done={item.done}
+                  name={item.mine ? (item.done ? C.todayMineUntick(item.title) : C.todayMineTick(item.title)) : item.done ? C.todayUntick(item.title) : C.todayTick(item.title)}
+                  onClick={() => void toggle(item)}
+                />
+              )}
             </li>
           ))}
         </ul>
+      )}
+      {editing && hidden.length > 0 && (
+        <div style={{ marginTop: 'var(--space-4)' }} data-today-hidden>
+          <h3 style={{ ...meta, marginBottom: 'var(--space-2)' }}>{C.todayHidden}</h3>
+          <ul className="hub-list">
+            {hidden.map((item) => (
+              <li key={item.productId} className="flex items-center justify-between" style={{ gap: 'var(--space-3)', padding: 'var(--space-2) 0' }}>
+                <span style={body}>{item.title}</span>
+                <Button variant="ghost" size="sm" aria-label={C.todayShowName(item.title)} onClick={() => arrange([...items, item], hidden.filter((x) => x !== item))}>
+                  {C.todayShow}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {adding && (
+        <AddToDay
+          onClose={() => setAdding(false)}
+          onAdd={async (name) => {
+            // The page asks again, so it comes back with the id it was given.
+            const fresh: TodayItem = { productId: `new-${name}`, title: name, imageUrl: null, time: null, minutes: null, moment: '', amount: '', done: false, mine: true }
+            if (await change({ items: [...items, fresh], hidden }, { action: 'add', name })) setAdding(false)
+          }}
+        />
       )}
       <p className="sr-only" aria-live="polite">
         {items.length > 0 && items.every((i) => i.done) ? C.todayAllDone : ''}
@@ -114,5 +224,37 @@ export function TodayCard({
         </div>
       )}
     </section>
+  )
+}
+
+/** Something of their own to tick off each day: a name is all it needs. */
+function AddToDay({ onAdd, onClose }: { onAdd: (name: string) => Promise<void>; onClose: () => void }) {
+  const [name, setName] = useState('')
+  const [saving, setSaving] = useState(false)
+  const typed = ownName(name, 60)
+  return (
+    <Modal onClose={onClose} presentation="sheet" size="md" label={C.todayAddTitle}>
+      <ModalHeader title={C.todayAddTitle} />
+      <ModalBody>
+        <Input label={C.todayAddLabel} hint={C.todayAddHint} maxLength={60} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+      </ModalBody>
+      <ModalFooter>
+        <Button
+          variant="primary"
+          fullWidth
+          disabled={!typed}
+          loading={saving}
+          onClick={async () => {
+            if (!typed) return
+            setSaving(true)
+            await onAdd(typed)
+            setSaving(false)
+          }}
+          data-today-add-save
+        >
+          {C.todayAddCta}
+        </Button>
+      </ModalFooter>
+    </Modal>
   )
 }
