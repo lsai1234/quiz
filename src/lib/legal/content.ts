@@ -485,6 +485,7 @@ export function getPrivacyDocument(entity = LEGAL_ENTITY): LegalDocument {
         body: [
           'Stripe, for payments. PowerBody, our supplier, who receive your name, delivery address, phone and email so they can send your order — and nothing about your health. Our email provider, to deliver receipts and notices. Vercel, who host the site. OpenAI, as described above.',
           'Each of them acts on our instructions under a contract and cannot use your information for their own purposes. We do not sell your data.',
+          'If you turn on reminders, your browser’s notification service (such as Apple or Google) delivers them, and can’t read them.',
           'Meta, only if you have said yes to advertising cookies — see above. Meta is not acting only on our instructions: it uses what it receives for its own advertising too, which is exactly why we ask first.',
         ],
       },
