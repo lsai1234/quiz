@@ -57,7 +57,7 @@ export function ProgrammeCard({ plan, trainer, act, busy }: { plan: TrainingPlan
             />
             {trainer && <p style={meta}>{P.programmeChecked(trainer)}</p>}
             <div>
-              <Button variant="primary" size="sm" loading={busy === 'programme:'} disabled={busy !== null} onClick={() => void act({ action: 'programme', weeks })} data-programme-start>
+              <Button variant="secondary" size="sm" loading={busy === 'programme:'} disabled={busy !== null} onClick={() => void act({ action: 'programme', weeks })} data-programme-start>
                 {P.programmeStart(weeks)}
               </Button>
             </div>
@@ -92,7 +92,7 @@ export function ProgrammeCard({ plan, trainer, act, busy }: { plan: TrainingPlan
               <p style={meta}>{P.compareNone}</p>
             )}
             <div className="flex flex-wrap" style={{ gap: 'var(--space-2)' }}>
-              <Button variant="primary" size="sm" disabled={busy !== null} onClick={() => void act({ action: 'programme', weeks: p.weeks })} data-programme-again>
+              <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => void act({ action: 'programme', weeks: p.weeks })} data-programme-again>
                 {P.finishedNext}
               </Button>
               <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => void act({ action: 'programme-close' })}>
@@ -255,7 +255,7 @@ export function GoalCard({ plan, act, busy }: { plan: TrainingPlan; act: Act; bu
           {invalid && <Note tone="attention">{P.goalInvalid}</Note>}
           <div className="flex flex-wrap" style={{ gap: 'var(--space-2)' }}>
             <Button
-              variant="primary"
+              variant="secondary"
               size="sm"
               disabled={busy !== null || (kind === 'lift' && !(Number(target) > 0))}
               onClick={async () => {
@@ -298,7 +298,7 @@ export function MissedCard({ plan, act, busy }: { plan: TrainingPlan; act: Act; 
           <div className="flex flex-wrap" style={{ gap: 'var(--space-2)' }}>
             {free !== null ? (
               <>
-                <Button variant="primary" size="sm" disabled={busy !== null} onClick={() => void act({ action: 'missed', sessionId: missed.id, to: free })} data-missed-move>
+                <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => void act({ action: 'missed', sessionId: missed.id, to: free })} data-missed-move>
                   {P.missedMove(title, WEEKDAY_LONG[free])}
                 </Button>
                 <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => void act({ action: 'missed', sessionId: missed.id, to: null })} data-missed-drop>

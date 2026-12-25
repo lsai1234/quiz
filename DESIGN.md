@@ -223,35 +223,43 @@ the panel. Opt in.
 
 ---
 
-## My Hub on a phone is an app
+## My Hub: the shop's look, four tabs
 
-`HubShell` draws two kinds of chrome and only ever one at a time. Below `md`
-the header is just the brand mark and scrolls away with the page, and the
-places a member goes (Home, Training, Trainer) sit in a floating glass tab bar
-at the thumb (`.hub-tabbar`). From `md` up the header is sticky glass with the
-same places as links, and the tab bar is gone. That swap is what keeps the hub
-inside the three-blur budget: tab bar, sheet panel, scrim.
+`/myhub` is built from the same primitives as the other hubs and looks like the
+shop. `app/hub.css`, imported by `app/myhub/layout.tsx` only, gives the tokens
+other values on `body:has(.hub-app)` (the body, because sheets are drawn there):
+opaque surfaces from the storefront palette, no bloom, grain, glass, gradient or
+glow, no uppercase labels, nothing under 13px. Never on `:root`: the Founders
+and Partners hubs read the same names. `hub-look.test.ts` holds it.
 
-Two more things follow from "it's an app":
+Five rules:
 
-- **The type sits a step up on a phone.** `body:has(.hub-app)` re-points the
-  type roles one size larger below `md` (`--text-body` 15px, `--text-meta`
-  12px, and so on). Same roles, same components; the Founders Hub and wide
-  screens keep the scale in `tokens.css`. It is set on the body because sheets
-  are drawn there, outside the shell.
-- **The home has one hero, and it is the day.** The greeting is set straight
-  on the ground; the first card is Today, a charge ring (`ChargeRing`, in
-  `hub/home/ui.tsx`) with a segment for each product, lit as they're ticked
-  off with `TickRow`. The last tick fills the ring, swells its halo once and
-  lets a burst of sparks go. All of it holds still under reduced motion.
-- **Each screen leads with the thing to do.** Training opens on the next
-  session and its Start button; the week, then the plan's settings, follow.
+1. **One blue button per screen**: the next thing to do. Everything else is
+   `secondary` or `ghost`. White means selected (`aria-pressed`, `aria-checked`,
+   a done tick), so blue only ever means "press this".
+2. **Lists with thin lines, not boxes**: `.hub-list`, `RowLink`, `RowButton`,
+   `Tick`, `.hub-week-row`. `OptionRow` turns into a line by itself in the hub
+   (`--option-*`).
+3. **Big Shoulders** (`--font-headline`: `.hub-day`, `.hub-name`, `.hub-figure`)
+   for day names, session names and numbers. Inter for everything else.
+4. **Real pictures**: products on the shop's light plate (`Plate`, or
+   `ProductTile plate`).
+5. **Half the words.** A card doesn't explain what a card is for.
+
+Four tabs (`HubShell`): **Today** (`/myhub`: the session, what to take, a line
+for anything waiting), **Training** (`/myhub/training`: the week, goals,
+progress, the trainer's pages), **Stack** (`/myhub/stack`: products, next box,
+orders with tracking, member prices) and **You** (`/myhub/you`: details,
+membership, billing, data). `/myhub?change=`, `?add=`, `?billing=1` and
+`#deals`, from older emails, carry on to Stack.
+
+- One request (`/api/hub/home`, `useHubHome`) feeds Today, Stack and You, and
+  the last answer is kept, so tabs switch at once.
+- A monthly member's Today fits two phone screens (`e2e/specs/05-myhub`).
 - **Workout mode is three parts** (`.hub-workout`): the session's bar at the
   top (a segment per exercise, filling a set at a time), the screen for this
   moment in the middle (the only part that scrolls), and the dock at the
-  bottom, holding the one thing to press where the thumb already is. The rest
-  between sets is a ring that runs down with the clock; finishing lights a
-  `ChargeRing` with a part for each exercise.
+  bottom, holding the one thing to press where the thumb already is.
 
 ## Tokens
 

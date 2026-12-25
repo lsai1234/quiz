@@ -18,6 +18,8 @@ test('a founder signs in at /myhub with their founder login', async ({ page }) =
   await form.getByLabel(/password/i).fill(WHO.password)
   await form.getByRole('button', { name: /sign in/i }).click()
 
+  await expect(page.locator('[data-member-home]')).toBeVisible({ timeout: 45_000 })
+  await page.goto('/myhub/you')
   const pass = page.locator('[data-hub-pass]')
   await expect(pass).toContainText('Founder', { timeout: 45_000 })
   await expect(pass).toContainText('No order needed')

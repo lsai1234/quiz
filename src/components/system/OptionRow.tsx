@@ -102,12 +102,16 @@ export function OptionRow({
       style={{
         gap: 'var(--space-3)',
         minHeight: 'var(--control-lg)',
-        padding: 'var(--space-3) var(--space-4)',
-        borderRadius: 'var(--radius-row)',
-        border: `1px solid ${isSelected ? 'var(--accent-line)' : 'var(--edge)'}`,
-        background: isSelected ? 'var(--accent-fill)' : 'var(--surface-1)',
-        ['--hover-bg' as string]: isSelected ? 'var(--accent-fill)' : 'var(--surface-hover)',
-        ['--hover-edge' as string]: isSelected ? 'var(--accent-line)' : 'var(--edge-strong)',
+        // A surface can ask for plain rows with a line between them, not a box
+        // each (`--option-*`; the member hub does, in `hub.css`).
+        padding: 'var(--option-pad, var(--space-3) var(--space-4))',
+        borderRadius: 'var(--option-radius, var(--radius-row))',
+        borderStyle: 'solid',
+        borderWidth: 'var(--option-border, 1px)',
+        borderColor: isSelected ? 'var(--option-line, var(--accent-line))' : 'var(--option-line, var(--edge))',
+        background: isSelected ? 'var(--option-bg, var(--accent-fill))' : 'var(--option-bg, var(--surface-1))',
+        ['--hover-bg' as string]: isSelected ? 'var(--option-bg, var(--accent-fill))' : 'var(--option-bg, var(--surface-hover))',
+        ['--hover-edge' as string]: isSelected ? 'var(--option-line, var(--accent-line))' : 'var(--option-line, var(--edge-strong))',
       }}
     >
       {icon && (
@@ -123,7 +127,7 @@ export function OptionRow({
             fontSize: 'var(--text-body-sm)',
             fontWeight: 'var(--weight-strong)',
             lineHeight: 'var(--leading-snug)',
-            color: 'var(--ink-1)',
+            color: selected === false ? 'var(--option-ink-off, var(--ink-1))' : 'var(--ink-1)',
           }}
         >
           {label}

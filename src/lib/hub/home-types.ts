@@ -11,6 +11,8 @@ import type { DayTimes, WeekPattern } from '@/lib/routine/week'
 export interface TodayItem {
   productId: string
   title: string
+  /** Its photo, for the light plate; null for none. */
+  imageUrl: string | null
   /** "7:30am", or null for a moment with no time of its own. */
   time: string | null
   /** Minutes past midnight, for ordering; null when untimed. */
@@ -79,8 +81,20 @@ export interface HubHome {
   confirmEmail: string | null
   /** Their monthly plan, said plainly (`summary`), or null for none. */
   plan: PlanSummary | null
-  /** Today's training session for the Today card (coaching tools on): "6pm · Full body A · 45 min", with Start. */
-  todaySession: { id: string; title: string; time: string | null; minutes: number; workout: boolean } | null
+  /**
+   * Today's training session. `workout`: it opens in workout mode (coaching
+   * tools on, and it's strength). `first`: what it starts with, what they did
+   * last time and what to aim for.
+   */
+  todaySession: {
+    id: string
+    title: string
+    time: string | null
+    minutes: number
+    workout: boolean
+    done: boolean
+    first: { name: string; last: string | null; next: string | null } | null
+  } | null
   /** The hub on its own, when they've joined; null otherwise. */
   membership: HubPlanView | null
   /** While the hub is on sale on its own and theirs isn't open: an offer to join (£ a month). Never automatic. */

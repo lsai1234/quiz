@@ -62,8 +62,8 @@ export function ReconsentNotice() {
     <div
       className="rounded-2xl p-4 mb-4"
       style={{
-        background: `color-mix(in srgb, ${'var(--accent)'} 6%, transparent)`,
-        border: `1px solid color-mix(in srgb, ${'var(--accent)'} 30%, transparent)`,
+        background: 'var(--surface-1)',
+        border: '1px solid var(--edge-strong)',
       }}
     >
       <div className="flex items-start justify-between gap-3">
@@ -80,7 +80,7 @@ export function ReconsentNotice() {
       ))}
 
       <div className="flex gap-2 mt-3 flex-wrap">
-        <Button variant="primary" size="sm" onClick={accept} disabled={saving} fullWidth={false}>
+        <Button variant="secondary" size="sm" onClick={accept} disabled={saving} fullWidth={false}>
           {saving ? 'One moment…' : 'I’ve read these — accept'}
         </Button>
         <a

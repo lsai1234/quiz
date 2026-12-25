@@ -3,6 +3,8 @@ import { signUpViaApi, signInAtHub, newCustomer } from '../support/accounts'
 import { subscribeFromQuiz } from '../support/quiz'
 import { inspect, report } from '../support/inspect'
 
+const AXE = 'node_modules/axe-core/axe.min.js'
+
 /**
  * My Hub — where a member manages the plan they bought.
  *
@@ -14,8 +16,8 @@ import { inspect, report } from '../support/inspect'
 
 async function openHub(page: import('@playwright/test').Page) {
   await signUpViaApi(page)
-  await page.goto('/myhub')
-  await expect(page.getByText('YOUR SUBSCRIPTION')).toBeVisible({ timeout: 20_000 })
+  await page.goto('/myhub/stack')
+  await expect(page.locator('[data-plan]')).toBeVisible({ timeout: 20_000 })
 }
 
 /** The re-consent notice covers the dashboard until it is answered. */
@@ -39,7 +41,52 @@ test.describe('the gate', () => {
     const who = await signUpViaApi(page)
     await page.request.post('/api/auth/logout')
     await signInAtHub(page, who)
-    await expect(page.getByText('YOUR SUBSCRIPTION')).toBeVisible({ timeout: 20_000 })
+    // Today first, with the way to the box; the plan's controls are on Stack.
+    await expect(page.locator('[data-row="box"]')).toBeVisible({ timeout: 20_000 })
+    await page.locator('[data-hub-tab="stack"]').or(page.locator('[data-hub-nav="stack"]')).filter({ visible: true }).click()
+    await expect(page.locator('[data-plan]')).toBeVisible({ timeout: 20_000 })
+  })
+})
+
+test.describe('Today', () => {
+  test('fits two phone screens, with one blue button at most', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await signUpViaApi(page)
+    await page.goto('/myhub')
+    await expect(page.locator('[data-member-home]')).toBeVisible({ timeout: 20_000 })
+    await expect(page.locator('[data-hub-tabbar] a')).toHaveText(['Today', 'Training', 'Stack', 'You'])
+    const { height, blue } = await page.evaluate(() => ({
+      height: document.documentElement.scrollHeight,
+      blue: [...document.querySelectorAll('main a, main button')].filter((e) => getComputedStyle(e).backgroundColor === 'rgb(0, 212, 255)').length,
+    }))
+    expect(height).toBeLessThanOrEqual(844 * 2)
+    expect(blue).toBeLessThanOrEqual(1)
+  })
+
+  test('every tab passes the accessibility check', async ({ page }) => {
+    await signUpViaApi(page)
+    for (const path of ['/myhub', '/myhub/stack', '/myhub/you', '/myhub/training']) {
+      await page.goto(path)
+      await expect(page.locator('main h1').first()).toBeVisible({ timeout: 20_000 })
+      await page.waitForTimeout(800)
+      await page.addScriptTag({ path: AXE })
+      const violations = await page.evaluate(async () => {
+        // The site-wide viewport tag is a whole-site setting, not these pages'.
+        const axe = (window as unknown as { axe: { run: (ctx: unknown, opts: unknown) => Promise<{ violations: { id: string; nodes: { target: string[] }[] }[] }> } }).axe
+        const r = await axe.run(document.querySelector('.hub-app'), { resultTypes: ['violations'] })
+        return r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 4).join(', ')}`)
+      })
+      expect(violations, `axe on ${path}`).toEqual([])
+    }
+  })
+
+  test('links from before the tabs still land in the right place', async ({ page }) => {
+    await signUpViaApi(page)
+    await page.goto('/myhub?billing=1')
+    await expect(page).toHaveURL(/\/myhub\/stack/)
+    await expect(page.locator('[data-billing-settings]')).toBeVisible({ timeout: 20_000 })
+    await page.goto('/myhub#deals')
+    await expect(page).toHaveURL(/\/myhub\/stack#deals/, { timeout: 20_000 })
   })
 })
 
@@ -48,8 +95,8 @@ test.describe('the dashboard', () => {
     await openHub(page)
     await dismissReconsent(page)
 
-    // The dashboard's own heading ("Your next box · ships in …"), not "What you have"'s shop link.
-    await expect(page.getByText(/^YOUR NEXT BOX ·/i)).toBeVisible()
+    // The dashboard's own heading ("Your next box, ships in …"), not "What you have"'s shop link.
+    await expect(page.getByText(/^YOUR NEXT BOX,/i)).toBeVisible()
     await expect(page.getByText(/HOW YOU’RE BILLED/i)).toBeVisible()
     await expect(page.getByText(/Next charge/i)).toBeVisible()
 
@@ -68,7 +115,7 @@ test.describe('the dashboard', () => {
     await openHub(page)
     await dismissReconsent(page)
     await expect(page.getByText(/DELIVERY CALENDAR/i)).toBeVisible()
-    const months = page.getByRole('button').filter({ hasText: /^(NEXT|SEPT|OCT|NOV|DEC|JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG)/ })
+    const months = page.getByRole('button').filter({ hasText: /^(Next|Sept?|Oct|Nov|Dec|Jan|Feb|Mar|Apr|May|June?|July?|Aug)/ })
     expect(await months.count()).toBeGreaterThan(2)
   })
 
@@ -106,7 +153,7 @@ test.describe('re-consent', () => {
     await page.getByRole('button', { name: /I’ve read these — accept/ }).click()
     await expect(page.getByText(/subscription terms have changed/i)).toBeHidden({ timeout: 15_000 })
     await page.reload()
-    await expect(page.getByText('YOUR SUBSCRIPTION')).toBeVisible({ timeout: 20_000 })
+    await expect(page.locator('[data-plan]')).toBeVisible({ timeout: 20_000 })
     await expect(page.getByText(/subscription terms have changed/i)).toBeHidden()
   })
 
@@ -155,8 +202,8 @@ test.describe('a brand-new subscriber', () => {
     const who = newCustomer('fresh')
     await subscribeFromQuiz(page, who)
 
-    await page.goto('/myhub')
-    await expect(page.getByText('YOUR SUBSCRIPTION')).toBeVisible({ timeout: 20_000 })
+    await page.goto('/myhub/stack')
+    await expect(page.locator('[data-plan]')).toBeVisible({ timeout: 20_000 })
     await dismissReconsent(page)
 
     // The long-form status pill is on screen — otherwise this is testing nothing.
@@ -169,8 +216,8 @@ test.describe('a brand-new subscriber', () => {
   test('the delivery calendar boxes hold their own contents', async ({ page }) => {
     const who = newCustomer('fresh-cal')
     await subscribeFromQuiz(page, who)
-    await page.goto('/myhub')
-    await expect(page.getByText('YOUR SUBSCRIPTION')).toBeVisible({ timeout: 20_000 })
+    await page.goto('/myhub/stack')
+    await expect(page.locator('[data-plan]')).toBeVisible({ timeout: 20_000 })
     await dismissReconsent(page)
     await expect(page.getByText(/DELIVERY CALENDAR/i)).toBeVisible()
 
@@ -178,7 +225,7 @@ test.describe('a brand-new subscriber', () => {
        button carrying four stacked children, which laid them out side by side
        inside a 160px card and — being centred — spilled out of both edges at
        once, so the dates and prices were cut off left and right. */
-    const boxes = page.getByRole('button').filter({ hasText: /^(NEXT|SEPT|OCT|NOV|DEC|JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SKIPPED)/ })
+    const boxes = page.getByRole('button').filter({ hasText: /^(Next|Sept?|Oct|Nov|Dec|Jan|Feb|Mar|Apr|May|June?|July?|Aug|Skipped)/ })
     expect(await boxes.count()).toBeGreaterThan(2)
 
     for (let i = 0; i < Math.min(3, await boxes.count()); i++) {
@@ -209,7 +256,7 @@ test.describe('the empty hub', () => {
     // Signed in, no plan — and the screen has to say both halves.
     await expect(page.getByText(/no plan on this account yet/i)).toBeVisible({ timeout: 20_000 })
     await expect(page.getByRole('link', { name: /Build your stack/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: /Buy it once from the shop/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /Buy from the shop once/ })).toBeVisible()
 
     /* The most useful sentence on the page: a plan lives with the address that
        paid for it, and the hub names the address it is actually showing — which

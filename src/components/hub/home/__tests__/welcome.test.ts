@@ -11,9 +11,9 @@ const home = (over: Partial<Pick<HubHome, 'plan' | 'access' | 'membership'>>) =>
 
 describe('the welcome', () => {
   it('names a shop basket, a bundle and a plan from answers, each with its day', () => {
-    expect(welcomeLine('arrived', home({ plan: plan('shop'), access: access('subscriber') }))).toBe('Your monthly basket is set up. It comes on the 24th of each month, at the shop’s price. What’s on it, and how to change it, is below.')
+    expect(welcomeLine('arrived', home({ plan: plan('shop'), access: access('subscriber') }))).toBe('Your monthly basket is set up. It comes on the 24th of each month, at the shop’s price. What’s on it, and how to change it, is on Stack.')
     expect(welcomeLine('arrived', home({ plan: plan('bundle'), access: access('subscriber') }))).toMatch(/^Your bundle is set up and your first box is on its way\. After that it comes on the 24th/)
-    expect(welcomeLine('arrived', home({ plan: plan('answers'), access: access('subscriber') }))).toMatch(/your guide below says when to take each product\.$/)
+    expect(welcomeLine('arrived', home({ plan: plan('answers'), access: access('subscriber') }))).toMatch(/Today says when to take each product\.$/)
   })
 
   it('says an order is on its way, and the hub joined on its own is open', () => {

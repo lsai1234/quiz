@@ -52,7 +52,7 @@ test('the reveal shows the hub; the hub keeps the member prices', async ({ page 
   await box.locator('[data-box-cta]').click()
   await expect(page.locator('[data-guide-link]')).toBeVisible({ timeout: 30_000 })
 
-  await page.goto('/myhub')
+  await page.goto('/myhub/stack')
   const deals = page.locator('[data-deals]')
   await expect(deals).toBeVisible({ timeout: 20_000 })
   // Just bought: each opens when it's due to run out.

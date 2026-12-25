@@ -12,8 +12,8 @@ import { signUpViaApi } from './accounts'
 /** A signed-in member on the dashboard, past the re-consent notice. */
 export async function openHub(page: Page) {
   const who = await signUpViaApi(page)
-  await page.goto('/myhub')
-  await expect(page.getByText('YOUR SUBSCRIPTION')).toBeVisible({ timeout: 20_000 })
+  await page.goto('/myhub/stack')
+  await expect(page.locator('[data-plan]')).toBeVisible({ timeout: 20_000 })
   const notNow = page.getByRole('button', { name: /Not now/ })
   if (await notNow.count()) await notNow.click()
   return who

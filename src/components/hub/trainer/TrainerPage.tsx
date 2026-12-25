@@ -32,9 +32,9 @@ export function TrainerPage() {
 
   const back = buttonSurface('ghost', 'sm')
   return (
-    <HubShell onSignOut={logout} nav="trainer">
+    <HubShell onSignOut={logout} nav="training">
       <div className="hub-back-top" style={{ marginBottom: 'var(--space-4)' }}>
-        <Link href="/myhub" className={back.className} style={back.style} data-back-hub>
+        <Link href="/myhub/training" className={back.className} style={back.style} data-back-hub>
           ← {C.backToHub}
         </Link>
       </div>

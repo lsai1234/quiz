@@ -329,7 +329,7 @@ function MemberPlanChoice({ product, variant, children }: { product: CataloguePr
           {said.text}
         </p>
       )}
-      <Link href={onPlan ? '/myhub' : `/myhub?add=${encodeURIComponent(product.swapGroup)}`} className="sf-pdp-mine-link">
+      <Link href={onPlan ? '/myhub/stack' : `/myhub/stack?add=${encodeURIComponent(product.swapGroup)}`} className="sf-pdp-mine-link">
         {onPlan ? 'Manage it on your plan, in your hub' : 'Or add it to every delivery, in your hub'}
       </Link>
     </div>

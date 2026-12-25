@@ -26,7 +26,7 @@ export function WeekModeCard({ plan, act, busy }: { plan: TrainingPlan; act: Act
   const mode: WeekMode | 'normal' = plan.weekMode?.kind ?? 'normal'
   return (
     <div data-week-mode={mode}>
-      <Card padding="normal">
+      <div>
         <div style={stack('var(--space-3)')}>
           <Segmented<WeekMode | 'normal'>
             label={W.weekTitle}
@@ -41,7 +41,7 @@ export function WeekModeCard({ plan, act, busy }: { plan: TrainingPlan; act: Act
           />
           {mode !== 'normal' && <p style={meta}>{mode === 'busy' ? W.weekBusyLine : W.weekAwayLine}</p>}
         </div>
-      </Card>
+      </div>
     </div>
   )
 }
@@ -49,7 +49,7 @@ export function WeekModeCard({ plan, act, busy }: { plan: TrainingPlan; act: Act
 /** Subscribe once, and the calendar follows every change. */
 export function LiveCalendarCard({ url, act, busy }: { url: string | null; act: Act; busy: string | null }) {
   const [copied, setCopied] = useState(false)
-  const add = buttonSurface('primary', 'sm')
+  const add = buttonSurface('secondary', 'sm')
   return (
     <div data-live-calendar={url ? 'on' : 'off'}>
       <Card padding="normal">
@@ -118,7 +118,7 @@ export function MeetTrainerCard({ trainer, plan, act, busy }: { trainer: PublicT
   const first = [...plan.sessions].filter((s) => !s.done).sort((a, b) => ((a.day - today + 7) % 7) - ((b.day - today + 7) % 7))[0] ?? null
   return (
     <div data-meet-trainer>
-      <Card padding="roomy" tone="accent">
+      <Card padding="normal">
         <div style={stack('var(--space-2)')}>
           <p style={eyebrow}>{W.metTitle(trainer.name)}</p>
           <p style={strong}>{trainer.role}</p>
@@ -126,7 +126,7 @@ export function MeetTrainerCard({ trainer, plan, act, busy }: { trainer: PublicT
           <p style={body}>{W.metLine(trainer.name)}</p>
           {first && <p style={strong}>{plan.prefs.trainAt != null ? W.metFirst(WEEKDAY_LONG[first.day], clock(plan.prefs.trainAt)) : W.metFirstNoTime(WEEKDAY_LONG[first.day])}</p>}
           <div>
-            <Button variant="primary" size="sm" disabled={busy !== null} onClick={() => void act({ action: 'intro-seen' })} data-meet-done>
+            <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => void act({ action: 'intro-seen' })} data-meet-done>
               {W.metCta}
             </Button>
           </div>

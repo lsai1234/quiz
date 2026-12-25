@@ -11,8 +11,7 @@ import type { ActivityKind, Area, Equipment, Experience, Focus, Intensity, Minut
 
 export const TRAINING_COPY = {
   eyebrow: 'Your training plan',
-  title: 'Your week',
-  intro: 'Built from your answers. Change any part of it, any time.',
+  title: 'This week',
 
   /* ── Getting in ── */
   signInTitle: 'Your training plan',
@@ -83,7 +82,7 @@ export const TRAINING_COPY = {
   progress: (done: number, planned: number) => `${done} of ${planned} done this week`,
   today: 'Today',
   rest: 'Rest',
-  restBody: 'Rest day. A walk is always welcome.',
+  restBody: 'Rest',
   aboutMinutes: (m: number) => `About ${m} min`,
   exercisesCount: (n: number) => `${n} exercise${n === 1 ? '' : 's'}`,
   suggested: 'Suggested',
@@ -166,6 +165,13 @@ export const TRAINING_COPY = {
   changeTitle: 'Change your plan',
   changeBody: 'Each change re-plans only what it touches.',
   changeCta: 'Change your plan',
+  startShort: 'Start',
+  planTitle: 'Your plan',
+  progressRow: 'Progress',
+  progressRowLine: 'Your lifts, your runs and your weeks',
+  jackRow: (name: string) => `Talk to ${name}`,
+  jackRowLine: (role: string) => role,
+  calendarRow: 'In your calendar',
   save: 'Save changes',
   saving: 'Saving…',
   rebuildWeek: 'Rebuild the whole week',

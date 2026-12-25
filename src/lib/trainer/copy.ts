@@ -42,7 +42,7 @@ export const TRAINER_COPY = {
   notOpenOrder: 'Your hub isn’t open yet. It opens with any order, for 90 days each time.',
   offTitle: 'Your trainer',
   offBody: 'Your trainer isn’t taking feedback right now. Everything else in your hub is just where you left it.',
-  backToHub: 'Back to your hub',
+  backToHub: 'Training',
   today: 'Today',
   yesterday: 'Yesterday',
   clearAbout: 'Remove',

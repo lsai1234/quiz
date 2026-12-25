@@ -1,19 +1,19 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { TellTrainer, feedbackKey } from './TellTrainer'
 import type { FeedbackTarget } from '@/lib/trainer/feedback'
-import { Badge, Button, Card, ChargeMeter, Note, buttonSurface } from '@/components/system'
+import { Button, Note, RowButton, Tick, buttonSurface } from '@/components/system'
+import { PageHead, RowLink, SectionHead } from '@/components/hub/home/ui'
 import { Icon } from '@/components/ui/Icon'
-import Link from 'next/link'
 import { TRAINER_COPY } from '@/lib/trainer/copy'
 import type { PublicTrainer } from '@/lib/trainer/types'
 import type { PlanCheck } from '@/lib/training/types'
-import { FOCUS_COPY, SPLIT_COPY, TRAINING_COPY as C, WEEKDAY_LONG, WEEKDAY_SHORT, areasPhrase } from '@/lib/training/copy'
+import { TRAINING_COPY as C, WEEKDAY_LONG, WEEKDAY_SHORT, areasPhrase } from '@/lib/training/copy'
 import { weekdayOf } from '@/lib/training/generate'
 import type { TrainingAction, TrainingState } from '@/lib/training/state'
 import { WEEKDAYS, type Session, type TrainingPlan } from '@/lib/training/types'
-import { longDay, nextSession, progressOf, sessionSummary, sessionTitle } from '@/lib/training/view'
+import { longDay, nextSession, progressOf, sessionSummary, sessionTitle, setupLine } from '@/lib/training/view'
 import { ChangePlanSheet } from './ChangePlanSheet'
 import { BackAfterGapCard, ChangedBy, LiveCalendarCard, MeetTrainerCard, TrainingEmailsCard, WeekModeCard, backAfterGap } from './CoachingBits'
 import { RunSheet, RunningCard } from './Running'
@@ -24,14 +24,14 @@ import { neverPlanned } from '@/lib/training/missed'
 import { isRun } from '@/lib/training/run'
 import { PROGRAMME_COPY as P } from '@/lib/training/programme-copy'
 import { COACHING_COPY as W } from '@/lib/training/coaching-copy'
-import { body, display, eyebrow, meta, stack, strong } from './styles'
+import { body, meta, stack, strong } from './styles'
 import { emailSwitchedOn } from '@/lib/notify/switched'
 
 type Act = (a: TrainingAction) => Promise<boolean>
 
 /**
- * The week: Monday to Sunday, today marked, each session one tap from its
- * detail and one tap from done. "Change your plan" holds the setup.
+ * The week: Monday to Sunday, a line each, today marked. Each session is one
+ * tap from its detail and one from done; the next one has the blue button.
  */
 export function Week({
   state,
@@ -52,7 +52,11 @@ export function Week({
   const coaching = Boolean(state.coaching?.coaching)
   // Programmes and goals (Phase 3).
   const programmes = Boolean(state.coaching?.programmes)
-  const [openId, setOpenId] = useState<string | null>(null)
+  // `?open=<session id>`: straight to that session (Today's "Look inside").
+  const [openId, setOpenId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('open'))
+  useEffect(() => {
+    if (window.location.search.includes('open=')) window.history.replaceState(window.history.state, '', window.location.pathname)
+  }, [])
   const [changing, setChanging] = useState(false)
   const [running, setRunning] = useState(false)
   // Feedback sent from this page, on top of what the server says is with the trainer.
@@ -64,112 +68,96 @@ export function Week({
   const open = plan.sessions.find((s) => s.id === openId) ?? null
   const last = plan.history[0]
 
+  const next = nextSession(plan, today as Session['day'])
+  const checker = state.trainer && plan.check ? state.trainer : null
+
   return (
-    <div style={stack('var(--stack)')} data-week>
-      <header>
-        <p style={eyebrow}>{C.eyebrow}</p>
-        <h1 style={{ ...display, marginTop: 'var(--space-2)' }}>{C.title}</h1>
-        <p style={{ ...body, marginTop: 'var(--space-2)' }}>{C.intro}</p>
-      </header>
+    <div className="hub-page" data-week>
+      <PageHead title={C.title} sub={planned > 0 ? `${C.progress(done, planned)}.` : undefined} />
 
-      {/* What changes the next session comes before it; then the session itself,
-          one tap from starting; then the week it sits in. Setting the plan up
-          (programme, goal, calendar, emails) follows the week. */}
-      {coaching && backAfterGap(plan) && <BackAfterGapCard next={nextSession(plan, today as Session['day'])} act={act} busy={busy} />}
-
+      {/* What changes the next session comes before it. */}
+      {coaching && backAfterGap(plan) && <BackAfterGapCard next={next} act={act} busy={busy} />}
       {programmes && <MissedCard plan={plan} act={act} busy={busy} />}
-
-      <Up plan={plan} today={today} onOpen={setOpenId} onStart={coaching ? onStart : undefined} />
-
-      {coaching && state.trainer && !plan.introSeen && <MeetTrainerCard trainer={state.trainer} plan={plan} act={act} busy={busy} />}
-
-      <Card padding="roomy">
-        <div style={stack('var(--space-3)')}>
-          <ChargeMeter label={C.progressLabel} value={planned ? (done / planned) * 100 : 0} showValue valueText={C.progress(done, planned)} tone="positive" />
-          <WeekStrip plan={plan} today={today} />
-          <div className="flex flex-wrap" style={{ gap: 'var(--space-1)' }}>
-            <Badge tone="accent">{FOCUS_COPY[plan.prefs.focus].label}</Badge>
-            {plan.prefs.focus !== 'mobility' && <Badge>{SPLIT_COPY[plan.prefs.split].label}</Badge>}
-            <Badge>{C.minutesOption(plan.prefs.minutes)}</Badge>
-          </div>
-          <p style={meta}>
-            {plan.source === 'ai' ? C.builtWithAi : C.builtWithRules}
-            {last ? ` ${C.lastWeek(last.done, last.planned)}` : ''}
-          </p>
-          <div className="flex flex-wrap" style={{ gap: 'var(--space-2)' }}>
-            <Button variant="secondary" icon="sliders" onClick={() => setChanging(true)} data-change>
-              {C.changeCta}
-            </Button>
-            {!plan.run && (
-              <Button variant="secondary" icon="activity" onClick={() => setRunning(true)} data-run-open>
-                {R.setCta}
-              </Button>
-            )}
-            {programmes && (
-              <Link href="/myhub/training/progress" className={buttonSurface('ghost', 'md').className} style={buttonSurface('ghost', 'md').style} data-progress-link>
-                {P.progressLink} →
-              </Link>
-            )}
-          </div>
-          {state.trainer && <TellTrainer trainer={state.trainer} target={{ kind: 'plan' }} about={null} waiting={waiting.has('plan')} onSent={onTold} />}
-        </div>
-      </Card>
-
-      {state.trainer && plan.check && <PlanCheckCard trainer={state.trainer} check={plan.check} />}
-
-      {/* A running goal they've set sits with the week it's shaping; setting one is further down, and a button above. */}
-      {plan.run && <RunningCard plan={plan} act={act} busy={busy} onSet={() => setRunning(true)} />}
-
-      {coaching && <WeekModeCard plan={plan} act={act} busy={busy} />}
-
+      {checker && plan.check && <PlanCheckLine trainer={checker} check={plan.check} />}
       {error && (
         <Note tone="critical" live="assertive">
           {error}
         </Note>
       )}
 
-      <ol style={stack('var(--space-4)')} aria-label={C.title}>
+      <ol className="hub-week" aria-label={C.title}>
         {WEEKDAYS.map((d) => {
           const sessions = plan.sessions.filter((s) => s.day === d)
-          const isToday = d === today
           return (
-            <li key={d} data-weekday={d}>
-              <div
-                className="flex items-center"
-                style={{
-                  gap: 'var(--space-2)',
-                  marginBottom: 'var(--space-2)',
-                }}
-              >
-                <h2
-                  style={{
-                    ...eyebrow,
-                    color: isToday ? 'var(--accent)' : 'var(--ink-2)',
-                  }}
-                >
-                  {WEEKDAY_LONG[d]}
-                </h2>
-                {isToday && (
-                  <Badge tone="accent" dot>
-                    {C.today}
-                  </Badge>
-                )}
-              </div>
-              {sessions.length === 0 ? (
-                <p style={meta}>{C.restBody}</p>
-              ) : (
-                <div style={stack('var(--space-2)')}>
-                  {sessions.map((s) => (
-                    <SessionCard key={s.id} later={neverPlanned(plan, s)} session={s} act={act} busy={busy} onOpen={() => setOpenId(s.id)} video={coaching && s.type === 'strength' && s.exercises.some((p) => state.videos?.[p.id])} />
-                  ))}
+            <li key={d} data-weekday={d} data-now={d === today}>
+              {(sessions.length ? sessions : [null]).map((s, i) => (
+                <div key={s?.id ?? 'rest'} className="hub-week-row" data-now={d === today} data-quiet={!s || s.done || Boolean(s.skipped)}>
+                  <h2 className={i > 0 ? 'sr-only' : undefined}>
+                    <span className="hub-name" aria-hidden style={{ display: 'block' }}>
+                      {WEEKDAY_SHORT[d]}
+                    </span>
+                    <span className="sr-only">{WEEKDAY_LONG[d]}</span>
+                    <span style={{ ...meta, display: 'block', fontWeight: 'var(--weight-body)' }}>{d === today ? C.today : dateOf(plan.weekOf, d)}</span>
+                  </h2>
+                  {i > 0 && <span aria-hidden />}
+                  {s ? (
+                    <SessionLine
+                      session={s}
+                      later={neverPlanned(plan, s)}
+                      up={next?.id === s.id}
+                      act={act}
+                      busy={busy}
+                      onOpen={() => setOpenId(s.id)}
+                      onStart={coaching ? onStart : undefined}
+                    />
+                  ) : (
+                    <p style={{ ...meta, gridColumn: 'span 2' }}>{C.restBody}</p>
+                  )}
                 </div>
-              )}
+              ))}
             </li>
           )
         })}
       </ol>
+      {!next && (plan.sessions.some((s) => s.done) && plan.sessions.every((s) => s.done || s.skipped) ? <Note tone="positive">{C.allDone}</Note> : <Note tone="neutral">{C.weekLeft}</Note>)}
 
-      {!plan.run && <RunningCard plan={plan} act={act} busy={busy} onSet={() => setRunning(true)} />}
+      {coaching && state.trainer && !plan.introSeen && <MeetTrainerCard trainer={state.trainer} plan={plan} act={act} busy={busy} />}
+      {coaching && <WeekModeCard plan={plan} act={act} busy={busy} />}
+
+      <section>
+        <SectionHead title={C.planTitle} />
+        <ul className="hub-list">
+          <li>
+            <RowButton onClick={() => setChanging(true)}>
+              <RowText title={C.changeCta} line={setupLine(plan.prefs)} data="change" />
+            </RowButton>
+          </li>
+          {!plan.run && (
+            <li>
+              <RowButton onClick={() => setRunning(true)}>
+                <RowText title={R.setCta} line={R.cardLine} data="run-open" />
+              </RowButton>
+            </li>
+          )}
+          {programmes && (
+            <li>
+              <RowLink href="/myhub/training/progress" title={C.progressRow} line={last ? C.lastWeek(last.done, last.planned) : C.progressRowLine} data="progress" />
+            </li>
+          )}
+          {state.trainer && (
+            <li>
+              <RowLink href="/myhub/trainer" title={C.jackRow(state.trainer.name)} line={C.jackRowLine(state.trainer.role)} data="trainer" />
+            </li>
+          )}
+        </ul>
+        {state.trainer && (
+          <div style={{ marginTop: 'var(--space-3)' }}>
+            <TellTrainer trainer={state.trainer} target={{ kind: 'plan' }} about={null} waiting={waiting.has('plan')} onSent={onTold} />
+          </div>
+        )}
+      </section>
+
+      {plan.run && <RunningCard plan={plan} act={act} busy={busy} onSet={() => setRunning(true)} />}
       {programmes && <ProgrammeCard plan={plan} trainer={state.trainer?.checksPlans ? state.trainer.name : null} act={act} busy={busy} />}
       {programmes && <GoalCard plan={plan} act={act} busy={busy} />}
 
@@ -228,181 +216,109 @@ export function Week({
   )
 }
 
-function SessionCard({ session, act, busy, onOpen, video = false, later = false }: { session: Session; later?: boolean; act: Act; busy: string | null; onOpen: () => void; video?: boolean }) {
+/** One session on its line: open it, tick it off, or (the next one) start it. */
+function SessionLine({
+  session: s,
+  later,
+  up,
+  act,
+  busy,
+  onOpen,
+  onStart,
+}: {
+  session: Session
+  /** Its day had gone before the plan was made, so nobody's late for it. */
+  later: boolean
+  /** The next one: its button starts it. */
+  up: boolean
+  act: Act
+  busy: string | null
+  onOpen: () => void
+  onStart?: (id: string) => void
+}) {
+  const workout = Boolean(onStart) && s.type === 'strength'
+  // One quiet line of what's different about it; never more than the one that matters.
+  const note = s.skipped
+    ? P.dropped
+    : later
+      ? C.beforeYouStarted
+      : s.movedFrom != null
+        ? P.movedFrom(WEEKDAY_LONG[s.movedFrom])
+        : isRun(s) && s.easier
+          ? R.easierBadge
+          : s.type === 'strength' && s.changedBy
+            ? W.changedBy(s.changedBy.name)
+            : s.type === 'strength' && s.lighter
+              ? W.lighterBadge
+              : s.type === 'activity' && s.suggested
+                ? C.suggested
+                : null
   return (
-    <div data-session={session.id} data-session-type={session.type} data-done={session.done}>
-      <Card padding="normal" tone={session.done ? 'positive' : undefined}>
-        <div className="flex items-center justify-between" style={{ gap: 'var(--space-3)' }}>
-          <div className="min-w-0">
-            <p style={strong}>{sessionTitle(session)}</p>
-            <p style={meta}>{sessionSummary(session)}</p>
-            {session.type === 'activity' && session.suggested && (
-              <div style={{ marginTop: 'var(--space-1)' }}>
-                <Badge tone="info">{C.suggested}</Badge>
-              </div>
-            )}
-            {later && !session.skipped && (
-              <div style={{ marginTop: 'var(--space-1)' }} data-session-later>
-                <Badge tone="neutral">{C.beforeYouStarted}</Badge>
-              </div>
-            )}
-            {(session.movedFrom != null || session.skipped) && (
-              <div style={{ marginTop: 'var(--space-1)' }} data-session-moved>
-                <Badge tone={session.skipped ? 'neutral' : 'info'}>{session.skipped ? P.dropped : P.movedFrom(WEEKDAY_LONG[session.movedFrom ?? session.day])}</Badge>
-              </div>
-            )}
-            {isRun(session) && session.easier && (
-              <div style={{ marginTop: 'var(--space-1)' }}>
-                <Badge tone="attention">{R.easierBadge}</Badge>
-              </div>
-            )}
-            {session.type === 'strength' && (session.lighter || session.changedBy || video) && (
-              <div className="flex flex-wrap" style={{ marginTop: 'var(--space-1)', gap: 'var(--space-1)' }}>
-                {session.lighter && <Badge tone="attention">{W.lighterBadge}</Badge>}
-                {session.changedBy && <ChangedBy change={session.changedBy} />}
-                {video && (
-                  <span aria-label="Has video" style={{ color: 'var(--accent)', display: 'inline-flex' }}>
-                    <Icon name="play" size={14} />
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center" style={{ gap: 'var(--space-2)' }}>
-            <Button
-              variant={session.done ? 'primary' : 'secondary'}
-              size="sm"
-              icon="check"
-              aria-pressed={session.done}
-              aria-label={`${session.done ? C.markNotDone : C.markDone}: ${sessionTitle(session)}`}
-              loading={busy === `done:${session.id}`}
-              disabled={busy !== null}
-              onClick={() =>
-                void act({
-                  action: 'done',
-                  sessionId: session.id,
-                  done: !session.done,
-                })
-              }
-            />
-            <Button variant="secondary" size="sm" iconRight="chevron-right" onClick={onOpen} aria-label={`${C.open} ${sessionTitle(session)}`} data-open-session>
-              {C.open}
-            </Button>
-          </div>
-        </div>
-      </Card>
-    </div>
-  )
-}
-
-/** The one next thing: today's session, or the next one, a tap from starting. */
-function Up({ plan, today, onOpen, onStart }: { plan: TrainingPlan; today: number; onOpen: (id: string) => void; onStart?: (id: string) => void }) {
-  const next = nextSession(plan, today as Session['day'])
-  if (!next) return plan.sessions.some((s) => s.done) && plan.sessions.every((s) => s.done || s.skipped) ? <Note tone="positive">{C.allDone}</Note> : <Note tone="neutral">{C.weekLeft}</Note>
-  const isToday = next.day === today
-  return (
-    <div data-up={next.id}>
-      <Card padding="roomy" elevation={2} glow="accent">
-        <p style={eyebrow}>{isToday ? C.todayTitle : C.nextTitle(WEEKDAY_LONG[next.day])}</p>
-        <p style={{ ...display, letterSpacing: 'var(--tracking-display)', marginTop: 'var(--space-2)' }}>{sessionTitle(next)}</p>
-        <p style={{ ...meta, fontSize: 'var(--text-body-sm)', marginTop: 'var(--space-1)' }}>{sessionSummary(next)}</p>
-        <div className="flex items-center" style={{ gap: 'var(--space-2)', marginTop: 'var(--space-5)' }}>
-          {onStart && next.type === 'strength' ? (
-            <>
-              <div className="min-w-0" style={{ flex: 1 }}>
-                <Button variant="primary" size="lg" fullWidth icon="play" onClick={() => onStart(next.id)} data-start-workout>
-                  {W.start}
-                </Button>
-              </div>
-              <Button variant="secondary" size="lg" onClick={() => onOpen(next.id)} data-start>
-                {C.open}
-              </Button>
-            </>
-          ) : (
-            <Button variant="primary" size="lg" fullWidth iconRight="chevron-right" onClick={() => onOpen(next.id)} data-start>
-              {C.start}
-            </Button>
+    <div className="contents" data-session={s.id} data-session-type={s.type} data-done={s.done} {...(up ? { 'data-up': s.id } : {})}>
+      <RowButton onClick={onOpen} name={`${C.open} ${sessionTitle(s)}`} className="min-w-0">
+        <span className="min-w-0" data-open-session>
+          <span className="hub-week-title" style={{ ...strong, display: 'block' }}>
+            {sessionTitle(s)}
+          </span>
+          <span style={{ ...meta, display: 'block' }}>{sessionSummary(s)}</span>
+          {note && (
+            <span style={{ ...meta, display: 'block', color: 'var(--ink-2)' }} {...(later && !s.skipped ? { 'data-session-later': '' } : s.movedFrom != null || s.skipped ? { 'data-session-moved': '' } : {})}>
+              {note}
+            </span>
           )}
-        </div>
-      </Card>
+        </span>
+      </RowButton>
+      {up && !s.done ? (
+        <Button variant="primary" onClick={() => (workout && onStart ? onStart(s.id) : onOpen())} {...(workout ? { 'data-start-workout': '' } : { 'data-start': '' })}>
+          {C.startShort}
+        </Button>
+      ) : (
+        <Tick
+          done={s.done}
+          name={`${s.done ? C.markNotDone : C.markDone}: ${sessionTitle(s)}`}
+          disabled={busy !== null}
+          onClick={() => void act({ action: 'done', sessionId: s.id, done: !s.done })}
+        />
+      )}
     </div>
   )
 }
 
-/**
- * The week at a glance, as the reveal drew it before they bought: a block on
- * each day with a session, filled once it's done, today's day lit. The list
- * under the card says the same in words, so this is decoration to a reader.
- */
-function WeekStrip({ plan, today }: { plan: TrainingPlan; today: number }) {
+/** The words of a row that opens something here, with the chevron. */
+function RowText({ title, line, data }: { title: string; line: string; data: string }) {
   return (
-    <div className="grid grid-cols-7" style={{ gap: 'var(--space-1)' }} aria-hidden data-week-strip>
-      {WEEKDAYS.map((d) => {
-        const sessions = plan.sessions.filter((s) => s.day === d)
-        const strength = sessions.some((s) => s.type === 'strength')
-        const allDone = sessions.some((s) => s.done) && sessions.every((s) => s.done || s.skipped)
-        const ground = allDone
-          ? { background: 'var(--fill-positive)', color: 'var(--ink-on-accent)' }
-          : strength
-            ? { background: 'var(--fill-accent)', color: 'var(--ink-on-accent)', boxShadow: '0 var(--space-1) var(--space-3) calc(var(--space-1) * -1) var(--accent-glow)' }
-            : sessions.length
-              ? { border: '1.5px solid var(--accent-line)', color: 'var(--accent)' }
-              : { background: 'var(--surface-1)' }
-        return (
-          <div key={d} className="flex flex-col items-center" style={{ gap: 'var(--space-1)' }}>
-            <span style={{ ...meta, fontSize: 'var(--text-micro)', fontWeight: 'var(--weight-strong)', color: d === today ? 'var(--accent)' : 'var(--ink-3)' }}>
-              {WEEKDAY_SHORT[d].charAt(0)}
-            </span>
-            <span
-              className="flex w-full items-center justify-center"
-              style={{
-                height: 'var(--space-8)',
-                borderRadius: 'var(--radius-chip)',
-                outline: d === today ? '1.5px solid var(--accent)' : 'none',
-                outlineOffset: 2,
-                ...ground,
-              }}
-            >
-              {sessions.length > 0 && <Icon name={allDone ? 'check' : strength ? 'dumbbell' : 'activity'} size={13} />}
-            </span>
-          </div>
-        )
-      })}
-    </div>
+    <>
+      <span className="min-w-0" style={{ flex: 1 }} {...{ [`data-${data}`]: '' }}>
+        <span style={{ ...strong, display: 'block' }}>{title}</span>
+        <span style={{ ...meta, display: 'block' }}>{line}</span>
+      </span>
+      <span aria-hidden className="shrink-0" style={{ color: 'var(--ink-3)' }}>
+        <Icon name="chevron-right" size={16} />
+      </span>
+    </>
   )
 }
 
+/** The day of the month, for a day of this week. */
+function dateOf(weekOf: string, day: number): string {
+  const d = new Date(`${weekOf}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + day)
+  return String(d.getUTCDate())
+}
+
 /**
- * The trainer's check on this plan: waiting (start anyway, ask anything), or
- * checked, by name. Only while the trainer checks plans.
+ * The trainer's check on this plan: waiting (start anyway), or checked, by
+ * name. Only while the trainer checks plans.
  */
-function PlanCheckCard({ trainer, check }: { trainer: PublicTrainer; check: PlanCheck }) {
+function PlanCheckLine({ trainer, check }: { trainer: PublicTrainer; check: PlanCheck }) {
   const checked = check.state === 'checked'
   return (
     <div data-plan-check={check.state}>
-      <Card padding="normal" tone={checked ? 'positive' : 'info'}>
-        <div className="flex items-start" style={{ gap: 'var(--space-3)' }}>
-          <span
-            aria-hidden
-            className="inline-flex shrink-0 items-center justify-center"
-            style={{
-              width: 'var(--space-8)',
-              height: 'var(--space-8)',
-              borderRadius: 'var(--radius-pill)',
-              background: checked ? 'var(--fill-positive)' : 'var(--fill-accent)',
-              color: 'var(--ink-on-accent)',
-            }}
-          >
-            <Icon name={checked ? 'check' : 'clock'} size={16} />
-          </span>
-          <div className="min-w-0" style={{ flex: 1 }}>
-            <p style={strong}>{checked ? TRAINER_COPY.planChecked(trainer.name) : TRAINER_COPY.planChecking(trainer.name)}</p>
-            <p style={{ ...body, marginTop: 'var(--space-1)' }}>
-              {checked ? TRAINER_COPY.planCheckedLine(trainer.name) : TRAINER_COPY.planCheckingLine(trainer.name, trainer.replyHours)}
-            </p>
-          </div>
-        </div>
-      </Card>
+      <p className="flex items-center" style={{ ...strong, gap: 'var(--space-2)' }}>
+        <Icon name={checked ? 'check' : 'clock'} size={16} />
+        {checked ? TRAINER_COPY.planChecked(trainer.name) : TRAINER_COPY.planChecking(trainer.name)}
+      </p>
+      <p style={{ ...body, marginTop: 'var(--space-1)' }}>{checked ? TRAINER_COPY.planCheckedLine(trainer.name) : TRAINER_COPY.planCheckingLine(trainer.name, trainer.replyHours)}</p>
     </div>
   )
 }

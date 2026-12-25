@@ -5,10 +5,6 @@ import { HubPage } from '../HubPage'
 import { useHubStore } from '@/lib/hub-store'
 
 jest.mock('@/lib/hub-store', () => ({ useHubStore: jest.fn() }))
-jest.mock('../SubscriptionDashboard', () => ({
-  SubscriptionDashboard: () => <div>Your next box</div>,
-}))
-
 const mockStore = useHubStore as unknown as jest.Mock
 
 /** The store is read with selectors, so the mock has to answer like one. */
@@ -28,7 +24,7 @@ function withState(state: Record<string, unknown>) {
 }
 
 const SESSION = { email: 'member@example.com', name: 'Sam Reed' }
-/** Enough of a plan to pick the dashboard branch; the dashboard itself is mocked. */
+/** Enough of a plan to count as one. */
 const PLAN = { status: 'active', lines: [] }
 
 describe('HubPage', () => {
@@ -51,13 +47,12 @@ describe('HubPage', () => {
     expect(screen.getByRole('heading', { name: /your member hub/i })).toBeInTheDocument()
   })
 
-  it('shows the dashboard, with somewhere to sign out, once the session lands', () => {
+  it('opens on Today, with the four tabs, once the session lands', () => {
     withState({ hydrated: true, session: SESSION, subscription: PLAN })
-    render(<HubPage />)
+    const { container } = render(<HubPage />)
 
-    expect(screen.getByText('Your next box')).toBeInTheDocument()
-    // Sign-out was a naked underlined link floating next to the greeting.
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+    expect(container.querySelector('[data-hub-tab="today"]')).toHaveAttribute('aria-current', 'page')
+    expect(container.querySelectorAll('[data-hub-tab]')).toHaveLength(4)
   })
 
   /**
@@ -75,16 +70,10 @@ describe('HubPage', () => {
 
     expect(await screen.findByRole('heading', { name: /hi sam/i })).toBeInTheDocument()
     expect(screen.getByText(/no plan on this account yet/i)).toBeInTheDocument()
-    expect(screen.queryByText('Your next box')).not.toBeInTheDocument()
-    delete (global as { fetch?: unknown }).fetch
-  })
-
-  it('keeps the sign-out action on the no-plan screen', () => {
     // Getting to a different account is the fix for the member whose plan is
-    // under another email — it must not need a sign-out that isn't there.
-    withState({ hydrated: true, session: SESSION, subscription: null })
-    render(<HubPage />)
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+    // under another email.
+    expect(screen.getByRole('button', { name: 'Use a different email' })).toBeInTheDocument()
+    delete (global as { fetch?: unknown }).fetch
   })
 
   it('never shows the no-plan screen while it is still finding out', () => {

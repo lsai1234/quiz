@@ -28,12 +28,16 @@ test('a founder opens test views and leaves', async ({ page }) => {
   await page.goto('/api/portal/test-views/open?view=hub-day10')
   await expect(page).toHaveURL(/\/myhub$/)
   await expect(page.locator('[data-test-view-banner]')).toContainText('Test view · sample data')
-  await expect(page.locator('[data-hub-hero]')).toContainText('80 days left')
+  await expect(page.locator('[data-member-home]')).toBeVisible({ timeout: 30_000 })
+  await page.goto('/myhub/you')
+  await expect(page.locator('[data-hub-pass]')).toContainText('80 days left')
   await shot(page, 'hub-day10')
 
   // A monthly subscriber.
   await page.goto('/api/portal/test-views/open?view=hub-monthly')
-  await expect(page.locator('[data-hub-hero]')).toContainText('Monthly member')
+  await expect(page.locator('[data-member-home]')).toBeVisible({ timeout: 30_000 })
+  await page.goto('/myhub/you')
+  await expect(page.locator('[data-hub-pass]')).toContainText('Monthly member')
 
   // A sample person's results page, built in the tab.
   await page.goto('/api/portal/test-views/open?view=results-gym')
@@ -184,6 +188,8 @@ test('programmes and goals: the lighter week, a goal, the cool-down, the progres
   await page.locator('[data-session-type="strength"] [data-open-session]').first().click()
   await expect(page.locator('[data-cooldown]')).toBeVisible()
   await page.keyboard.press('Escape')
+  // The sheet's own step in the browser's history goes with it.
+  await page.waitForFunction(() => !window.history.state?.chrgdBack)
 
   await page.goto('/myhub/training/progress')
   await expect(page.locator('[data-progress-months]')).toBeVisible({ timeout: 30_000 })
@@ -258,7 +264,7 @@ test('the newer views: setting up the hub, weekends that differ, approved plan f
   await expect(page.locator('[data-welcome-card]')).toBeVisible({ timeout: 30_000 })
   // Everyone else has set theirs up: no card.
   await page.goto('/api/portal/test-views/open?view=hub-day10')
-  await expect(page.locator('[data-hub-hero]')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('[data-member-home]')).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('[data-welcome-card]')).toHaveCount(0)
 
   // Weekends different: "Change your day" opens on the week, with the short-night note.

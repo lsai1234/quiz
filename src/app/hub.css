@@ -1,0 +1,262 @@
+/**
+ * The member hub's look (`/myhub`): the shop's, brought over.
+ *
+ * Flat surfaces, thin lines, white for whatever's selected and cyan for the one
+ * thing to press. Big Shoulders carries day names, session names and numbers;
+ * Inter does everything else, at 13px or more.
+ *
+ * ── How it works ────────────────────────────────────────────────────────────
+ * The hub is built from the same primitives as the Founders and Partners hubs
+ * (`tokens.css`, `components/system`), which read every value from a custom
+ * property. This file gives those properties other values, on the body while
+ * the hub is on the page: the body, not the shell, because sheets are drawn
+ * there. Never on `:root`, so nothing else changes. `hub-look.test.ts` holds
+ * both halves of that.
+ *
+ * Imported by `app/myhub/layout.tsx` only.
+ */
+
+@font-face {
+  font-family: 'Big Shoulders Display';
+  src: url('../lib/share-card/fonts/BigShouldersDisplay-600.ttf') format('truetype');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Big Shoulders Display';
+  src: url('../lib/share-card/fonts/BigShouldersDisplay-800.ttf') format('truetype');
+  font-weight: 800;
+  font-display: swap;
+}
+
+body:has(.hub-app) {
+  /* ── Ground and surfaces: the shop's, opaque ── */
+  --ground-base: #050608;
+  --bloom-1-alpha: 0;
+  --bloom-2-alpha: 0;
+  --bloom-3-alpha: 0;
+  --grain-opacity: 0;
+  --surface-1: #0b0d10;
+  --surface-2: #13161b;
+  --surface-3: #1b1f25;
+  --surface-solid: #0f1115;
+  --surface-input: #13161b;
+  --surface-hover: #1b1f25;
+  --surface-press: #262b33;
+  --surface-scrim: rgba(0, 0, 0, 0.72);
+
+  /* ── No light on anything ── */
+  --specular-strength: 0;
+  --specular-line: transparent;
+  --edge: rgba(255, 255, 255, 0.1);
+  --edge-strong: rgba(255, 255, 255, 0.2);
+  --edge-top: rgba(255, 255, 255, 0.1);
+  --inset-highlight: 0 0 transparent;
+  --inset-hairline: 0 0 transparent;
+  --inset-well: 0 0 transparent;
+  --shadow-card: 0 0 transparent;
+  --shadow-raised: 0 0 transparent;
+  --glow-accent: 0 0 transparent;
+  --glow-accent-strong: 0 0 transparent;
+  --glow-critical: 0 0 transparent;
+  --accent-glow: transparent;
+  --positive-glow: transparent;
+  --attention-glow: transparent;
+  --critical-glow: transparent;
+  --info-glow: transparent;
+
+  /* ── No tinted boxes: blue is the thing to press ── */
+  --accent-fill: var(--surface-2);
+  --accent-line: var(--edge-strong);
+
+  /* ── Flat fills ── */
+  --fill-accent: var(--accent);
+  --fill-positive: var(--tone-positive);
+  --fill-attention: var(--tone-attention);
+  --fill-critical: var(--tone-critical);
+  --fill-info: var(--tone-info);
+  --fill-neutral: var(--ink-2);
+  --fill-glass: var(--surface-2);
+
+  /* ── Type ── */
+  --font-headline: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+  --font-display: var(--font-body), 'Inter', system-ui, sans-serif;
+  --weight-headline: 800;
+  --weight-strong: 600;
+  --weight-display: 700;
+  --text-micro: 13px;
+  --text-meta: 13px;
+  --text-body-sm: 14px;
+  --text-body: 15px;
+  --text-lead: 17px;
+  --text-title: 20px;
+  --text-headline: 32px;
+  --text-display: 40px;
+  --text-hero: 60px;
+  --ink-label: var(--ink-2);
+  --tracking-display: 0;
+  --tracking-title: 0;
+  --tracking-eyebrow: 0;
+  --case-label: none;
+
+  /* ── Answers as lines, not boxes (`OptionRow`) ── */
+  --option-pad: var(--space-3) 0;
+  --option-radius: 0;
+  --option-border: 0 0 1px;
+  --option-line: var(--edge);
+  --option-bg: transparent;
+  --option-ink-off: var(--ink-2);
+
+  --focus-ring: 0 0 0 2px var(--ground-base), 0 0 0 4px var(--accent);
+  --focus-ring-critical: 0 0 0 2px var(--ground-base), 0 0 0 4px var(--tone-critical);
+}
+
+/* ── White for whatever's selected ────────────────────────────────────────
+   A pressed or chosen control reads the accent's names; here they are white. */
+body:has(.hub-app)
+  :is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true'], .system-tick[data-done='true'], .system-checkbox:checked) {
+  --accent: var(--ink-1);
+  --fill-accent: var(--ink-1);
+  --accent-fill: var(--surface-3);
+  --accent-line: var(--ink-1);
+  --ink-on-accent: var(--ground-base);
+}
+
+body:has(.hub-app) .system-segment[aria-checked='true'] {
+  --accent: var(--ground-base);
+  --accent-fill: var(--ink-1);
+  --ink-3: var(--ground-base);
+}
+
+/* ── The chrome ── */
+body .my-hub.hub-app .hub-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-strong);
+}
+body .my-hub.hub-app .hub-tabbar {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  transform: none;
+  padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+  border: 0;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+  background: var(--ground-base);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+body .my-hub.hub-app .hub-tab {
+  border-radius: var(--radius-row);
+  color: var(--ink-3);
+}
+body .my-hub.hub-app .hub-tab[data-on='true'] {
+  color: var(--ink-1);
+}
+body .my-hub.hub-app .hub-tab[data-on='true'] svg {
+  transform: none;
+}
+@media (min-width: 768px) {
+  body .my-hub.hub-app .hub-header {
+    background: var(--ground-base);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ── Big type ── */
+body .my-hub.hub-app .hub-day,
+body:has(.hub-app) .hub-figure,
+body:has(.hub-app) .hub-name {
+  font-family: var(--font-headline, var(--font-display));
+  font-weight: var(--weight-headline, var(--weight-display));
+  letter-spacing: 0;
+  line-height: 0.95;
+  color: var(--ink-1);
+}
+body .my-hub.hub-app .hub-day {
+  font-size: var(--text-hero);
+}
+
+/* ── A list with thin lines ── */
+body:has(.hub-app) .hub-list {
+  border-top: 1px solid var(--edge);
+}
+body:has(.hub-app) .hub-list > li,
+body:has(.hub-app) .hub-row {
+  border-bottom: 1px solid var(--edge);
+}
+body:has(.hub-app) .hub-row-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-lg);
+  padding: var(--space-3) 0;
+  color: inherit;
+  text-decoration: none;
+}
+@media (hover: hover) {
+  body:has(.hub-app) .hub-row-link:hover {
+    background: var(--surface-1);
+  }
+}
+/* A product on the shop's light plate. */
+body:has(.hub-app) .hub-plate {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  overflow: hidden;
+  border-radius: var(--radius-chip);
+  background: linear-gradient(160deg, var(--plate-hi), var(--plate) 60%, var(--plate-lo));
+  color: var(--ink-print-2);
+}
+body:has(.hub-app) .hub-plate > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+/* ── The week ── */
+body:has(.hub-app) .hub-week-row {
+  display: grid;
+  grid-template-columns: calc(var(--space-8) * 1.6) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--control-lg) + var(--space-3));
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--edge);
+}
+body:has(.hub-app) .hub-week-row[data-now='true'] {
+  margin-inline: calc(var(--space-3) * -1);
+  padding-inline: var(--space-3);
+  background: var(--surface-2);
+}
+body:has(.hub-app) .hub-week-row .hub-name {
+  font-size: 26px;
+}
+body:has(.hub-app) .hub-week-row[data-quiet='true'] .hub-name,
+body:has(.hub-app) .hub-week-row[data-quiet='true'] .hub-week-title {
+  color: var(--ink-3);
+}
+/* A tab's sections, one under another, with room between them. */
+body:has(.hub-app) .hub-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+body:has(.hub-app) .hub-week {
+  border-top: 1px solid var(--edge);
+}

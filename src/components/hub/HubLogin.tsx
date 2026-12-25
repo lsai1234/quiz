@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Eyebrow } from './Eyebrow'
 import { Button, Input, Note } from '@/components/system'
 import { ForgotPassword } from '@/components/auth/ForgotPassword'
 import { ProviderButtons } from '@/components/auth/ProviderButtons'
@@ -92,15 +91,15 @@ export function HubLogin({ onAuthenticate, loading, providers = [], canResetPass
 
 
   return (
-    <div className="min-h-[80vh] flex flex-col items-center justify-center px-6 max-w-sm mx-auto text-center">
+    // `hub-app` turns on the hub's look (`app/hub.css`); there's no shell here to do it.
+    <div className="my-hub hub-app min-h-[80vh] flex flex-col justify-center px-6 max-w-sm mx-auto">
       {/* The one screen in the app that greets a member by name carried no
           brand mark at all. */}
       <CHRGDMark size={34} className="mb-5" />
-      <Eyebrow color="var(--accent)" className="mb-2">Member hub</Eyebrow>
-      <h1 className="text-3xl font-black mb-2" style={{ color: 'var(--ink-1)', fontFamily: 'var(--font-display)' }}>
+      <h1 className="hub-name mb-3" style={{ fontSize: 'var(--text-hero)' }}>
         {mode === 'forgot' ? 'Forgotten password' : 'Your member hub'}
       </h1>
-      <p className="text-sm text-[var(--ink-3)] leading-relaxed mb-7">
+      <p className="text-sm text-[var(--ink-2)] leading-relaxed mb-7">
         {mode === 'forgot'
           ? 'Happens to everyone. We’ll email you a link and you’ll be back in a minute.'
           : mode === 'login'
@@ -164,8 +163,8 @@ export function HubLogin({ onAuthenticate, loading, providers = [], canResetPass
               </Note>
             )}
 
-            <Button type="submit" variant="primary" size="lg" disabled={!valid || loading || submitting}>
-              {submitting ? 'One sec…' : mode === 'login' ? 'Sign in →' : 'Create account →'}
+            <Button type="submit" variant="primary" size="lg" fullWidth disabled={!valid || loading || submitting}>
+              {submitting ? 'One sec…' : mode === 'login' ? 'Sign in' : 'Create account'}
             </Button>
           </form>
 

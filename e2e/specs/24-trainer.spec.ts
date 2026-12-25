@@ -67,13 +67,12 @@ test('a member tells the trainer an exercise is too hard; the founders approve t
   await box.locator('[data-box-cta]').click()
   await expect(page.locator('[data-guide-link]')).toBeVisible({ timeout: 30_000 })
 
-  // The hub: the trainer's card leads to the plan, where feedback starts. General questions are closed.
+  // The hub: Today leads to the plan, where feedback starts. General questions are closed.
   await page.goto('/myhub')
-  const trainerCard = page.locator('[data-trainer-card]')
-  await expect(trainerCard).toBeVisible({ timeout: 20_000 })
-  await expect(page.locator('[data-hub-tab="trainer"]')).toBeVisible()
+  const toTraining = page.locator('[data-row="training"]')
+  await expect(toTraining).toBeVisible({ timeout: 20_000 })
   expect((await page.request.post('/api/hub/trainer', { data: { text: 'How heavy should I go?' } })).status()).toBe(410)
-  await trainerCard.locator('[data-trainer-open]').click()
+  await toTraining.click()
 
   // Every plan is checked: built, it waits for the trainer.
   const ready = page.locator('[data-readiness]')

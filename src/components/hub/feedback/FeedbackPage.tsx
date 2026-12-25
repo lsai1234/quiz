@@ -70,7 +70,7 @@ export function FeedbackPage() {
 
   const back = buttonSurface('ghost', 'sm')
   return (
-    <HubShell onSignOut={logout} nav="home">
+    <HubShell onSignOut={logout} nav="you">
       <div className="hub-back-top" style={{ marginBottom: 'var(--space-4)' }}>
         <Link href="/myhub" className={back.className} style={back.style} data-back-hub>
           ← Back to your hub

@@ -7,7 +7,7 @@ import type { GuideProductLite, HubHome } from '@/lib/hub/home-types'
 import { careTipsFor, faqsFor } from '@/lib/tips/pick'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import type { SwapGroup } from '@/lib/catalogue/types'
-import { body, col, eyebrow, meta, SectionHead, strong } from './ui'
+import { body, col, eyebrow, meta, Plate, SectionHead, strong } from './ui'
 
 /** A glyph for a product with no photo, from its type and kind. */
 function glyphFor(type: string, kind: string | null): IconName {
@@ -18,8 +18,8 @@ function glyphFor(type: string, kind: string | null): IconName {
 }
 
 /**
- * Their stack: a row of their products, each with its moment on their day,
- * that opens into "more on this product": on your day, what's in a serving,
+ * Their stack: a line for each product, with its moment on their day, that
+ * opens into "more on this product": on your day, what's in a serving,
  * the approved science with its condition of use, the label's warnings,
  * storing and mixing, and common questions.
  */
@@ -29,57 +29,37 @@ export function StackSection({ guide }: { guide: NonNullable<HubHome['guide']> }
   return (
     <section data-stack>
       <SectionHead
-        eyebrowText={guide.stackName ?? undefined}
         title={C.guideTitle}
         action={
           <a href={`/stack-guide/${guide.token}`} className={page.className} style={page.style}>
-            {C.guideOpen} →
+            {C.guideOpen}
           </a>
         }
       />
-      <div className="hub-rail" role="list">
+      <ul className="hub-list">
         {guide.products.map((p) => (
-          <div key={p.id} role="listitem" style={{ width: 'calc(var(--space-8) * 5)' }}>
-            <Card padding="normal" interactive>
-              <a
-                href={`#product-${p.id}`}
-                onClick={(e) => {
-                  e.preventDefault()
-                  setOpen(p)
-                }}
-                className="block w-full text-left"
-                style={{ color: 'inherit' }}
-                aria-label={p.title}
-                data-stack-product={p.id}
-              >
-                <div
-                  className="relative flex items-center justify-center"
-                  style={{
-                    height: 'calc(var(--space-8) * 2.75)',
-                    borderRadius: 'var(--radius-row)',
-                    background: 'radial-gradient(120% 90% at 30% 20%, var(--accent-fill), var(--surface-2) 70%)',
-                    border: '1px solid var(--edge)',
-                    marginBottom: 'var(--space-3)',
-                    overflow: 'hidden',
-                  }}
-                >
-                  {p.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.imageUrl} alt="" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }} />
-                  ) : (
-                    <span aria-hidden style={{ color: 'var(--accent)', filter: 'drop-shadow(0 0 var(--space-3) var(--accent-glow))' }}>
-                      <Icon name={glyphFor(p.type, p.kind)} size={40} />
-                    </span>
-                  )}
-                </div>
-                <p style={{ ...strong, fontSize: 'var(--text-body-sm)' }}>{p.short}</p>
-                <p style={{ ...meta, marginTop: 'var(--space-1)' }}>{[p.time, p.moment].filter(Boolean).join(' · ')}</p>
-                <p style={{ ...meta, color: 'var(--accent)', marginTop: 'var(--space-2)', fontWeight: 'var(--weight-strong)' }}>{C.productMore} →</p>
-              </a>
-            </Card>
-          </div>
+          <li key={p.id}>
+            <a
+              href={`#product-${p.id}`}
+              onClick={(e) => {
+                e.preventDefault()
+                setOpen(p)
+              }}
+              className="hub-row-link system-focus"
+              data-stack-product={p.id}
+            >
+              <Plate imageUrl={p.imageUrl} icon={glyphFor(p.type, p.kind)} />
+              <span className="min-w-0" style={{ flex: 1 }}>
+                <span style={{ ...strong, display: 'block' }}>{p.short}</span>
+                <span style={{ ...meta, display: 'block' }}>{[p.time ?? p.moment, p.amount].filter(Boolean).join(', ')}</span>
+              </span>
+              <span aria-hidden className="shrink-0" style={{ color: 'var(--ink-3)' }}>
+                <Icon name="chevron-right" size={16} />
+              </span>
+            </a>
+          </li>
         ))}
-      </div>
+      </ul>
       {open && <ProductSheet product={open} onClose={() => setOpen(null)} />}
     </section>
   )

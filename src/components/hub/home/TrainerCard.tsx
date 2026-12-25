@@ -34,7 +34,7 @@ export function TrainerCard({ trainer: t }: { trainer: NonNullable<HubHome['trai
                   fontSize: 'var(--text-micro)',
                   fontWeight: 'var(--weight-strong)',
                   letterSpacing: 'var(--tracking-eyebrow)',
-                  textTransform: 'uppercase',
+                  textTransform: 'var(--case-label, uppercase)' as 'uppercase',
                 }}
               >
                 {C.homeTitle}

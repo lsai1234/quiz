@@ -56,7 +56,7 @@ export function TrainerAboutPage() {
   const ask = buttonSurface('primary', 'md')
   const t = view?.trainer
   return (
-    <HubShell onSignOut={logout} nav="trainer">
+    <HubShell onSignOut={logout} nav="training">
       <div style={{ marginBottom: 'var(--space-4)' }}>
         <Link href="/myhub/trainer" className={back.className} style={back.style} data-back-trainer>
           ← {V.aboutBack}

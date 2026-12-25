@@ -18,9 +18,9 @@ interface Props {
 function parts(iso: string) {
   const d = new Date(iso)
   return {
-    weekday: d.toLocaleDateString('en-GB', { weekday: 'short' }).toUpperCase(),
+    weekday: d.toLocaleDateString('en-GB', { weekday: 'short' }),
     day: d.getDate(),
-    month: d.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase(),
+    month: d.toLocaleDateString('en-GB', { month: 'short' }),
   }
 }
 
@@ -57,7 +57,7 @@ export function DeliveryCalendar({ deliveries, catalogue = [], onSelect }: Props
           {deliveries.map((d) => {
             const { weekday, day, month } = parts(d.date)
             const skipped = d.status === 'skipped'
-            const tone = d.isNext ? 'var(--accent)' : skipped ? 'var(--tone-attention)' : 'var(--ink-3)'
+            const tone = d.isNext ? 'var(--ink-1)' : skipped ? 'var(--tone-attention)' : 'var(--ink-3)'
             return (
               // `glow` on the next box only: it is the one card on this rail
               // that is the point of the rail. More than one and it stops
@@ -66,8 +66,8 @@ export function DeliveryCalendar({ deliveries, catalogue = [], onSelect }: Props
                 key={d.id}
                 padding="none"
                 interactive
-                tone={d.isNext ? 'accent' : skipped ? 'attention' : undefined}
-                glow={d.isNext ? 'accent' : undefined}
+                tone={skipped ? 'attention' : undefined}
+                elevation={d.isNext ? 2 : 1}
                 className="shrink-0 w-40"
               >
               <Button
@@ -82,7 +82,7 @@ export function DeliveryCalendar({ deliveries, catalogue = [], onSelect }: Props
                 </span>
 
                 <span className="flex items-baseline gap-1.5">
-                  <span style={{ fontSize: 'var(--text-hero)', fontFamily: 'var(--font-display)', lineHeight: 'var(--leading-tight)', color: 'var(--ink-1)' }}>
+                  <span className="hub-figure" style={{ fontSize: 'var(--text-hero)', color: 'var(--ink-1)' }}>
                     {day}
                   </span>
                   <span style={{ fontSize: 'var(--text-body-sm)', color: 'var(--ink-2)' }}>{weekday}</span>
@@ -98,8 +98,8 @@ export function DeliveryCalendar({ deliveries, catalogue = [], onSelect }: Props
                 ) : (
                   <>
                     <span className="flex items-center gap-1 mt-2.5">
-                      {d.items.slice(0, 4).map((it, i) => (
-                        <ProductTile
+                      {d.items.slice(0, 3).map((it, i) => (
+                        <ProductTile plate
                           key={`${it.productId}-${i}`}
                           imageUrl={productFor(it.productId)?.imageUrl}
                           formats={productFor(it.productId)?.formats}
@@ -107,9 +107,9 @@ export function DeliveryCalendar({ deliveries, catalogue = [], onSelect }: Props
                           size={26}
                         />
                       ))}
-                      {d.items.length > 4 && (
+                      {d.items.length > 3 && (
                         <span style={{ fontSize: 'var(--text-micro)', fontFamily: 'var(--font-display)', color: 'var(--ink-3)', marginLeft: 'var(--space-1)' }}>
-                          +{d.items.length - 4}
+                          +{d.items.length - 3}
                         </span>
                       )}
                     </span>
@@ -117,7 +117,7 @@ export function DeliveryCalendar({ deliveries, catalogue = [], onSelect }: Props
                       <span style={{ fontSize: 'var(--text-micro)', color: 'var(--ink-2)' }}>
                         {d.items.length} item{d.items.length === 1 ? '' : 's'}
                       </span>
-                      <span style={{ fontSize: 'var(--text-meta)', fontFamily: 'var(--font-display)', color: 'var(--accent)' }}>
+                      <span style={{ fontSize: 'var(--text-meta)', fontFamily: 'var(--font-display)', color: 'var(--ink-1)' }}>
                         {formatGBP(d.total)}
                       </span>
                     </span>

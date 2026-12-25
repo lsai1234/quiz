@@ -59,9 +59,9 @@ test('a founder switches it on; an order opens it; the member builds and changes
 
   // From the hub, into the plan.
   await page.goto('/myhub')
-  const card = page.locator('[data-tile="week"]')
-  await expect(card).toBeVisible({ timeout: 20_000 })
-  await card.locator('[data-tile-link="week"]').click()
+  const row = page.locator('[data-row="training"]')
+  await expect(row).toBeVisible({ timeout: 20_000 })
+  await row.click()
 
   // Readiness: all seven, and nothing is kept but that it was done.
   const ready = page.locator('[data-readiness]')
@@ -152,13 +152,13 @@ test('a founder switches it on; an order opens it; the member builds and changes
   await expect(sheet.locator('[data-session-done]')).toHaveText('Not done yet')
   await page.keyboard.press('Escape')
   await expect(sheet).toBeHidden()
-  await expect(week.getByText(/^1 of \d+ done this week$/).first()).toBeVisible()
+  await expect(week.getByText(/^1 of \d+ done this week\.$/).first()).toBeVisible()
 
   // The week as a calendar file, and the next session a tap away.
   const ics = await page.request.get('/api/hub/training/calendar')
   expect(ics.status()).toBe(200)
   expect(await ics.text()).toContain('RRULE:FREQ=WEEKLY')
-  await expect(page.locator('[data-up] [data-start]')).toBeVisible()
+  await expect(page.locator('[data-up]').getByRole('button', { name: 'Start' })).toBeVisible()
   if (SHOTS) await page.locator('[data-up]').screenshot({ path: path.join(SHOTS, '4b-up.png') })
 
   // Change the plan: one more day.
@@ -178,5 +178,5 @@ test('a founder switches it on; an order opens it; the member builds and changes
 
   // And it waits in the hub.
   await page.goto('/myhub')
-  await expect(page.locator('[data-tile="week"]')).toContainText(/\d+\/\d+/, { timeout: 20_000 })
+  await expect(page.locator('[data-member-home]')).toContainText(/\d+ to go/, { timeout: 20_000 })
 })

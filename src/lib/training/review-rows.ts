@@ -59,7 +59,6 @@ export function trainingCopyRows(): ReviewRow[] {
     ...Object.values(EQUIPMENT_COPY).map((f): ReviewRow => [s, `${at}, setup`, `${f.label}: ${f.sub}`, 'Kit option']),
     ...Object.values(EXPERIENCE_COPY).map((f): ReviewRow => [s, `${at}, setup`, `${f.label}: ${f.sub}`, 'Experience option']),
     [s, `${at}, setup`, Object.values(AREA_COPY).join(', '), 'Areas to work around'],
-    [s, `${at}, the week`, C.intro, 'Under "Your week"'],
     [s, `${at}, the week`, C.builtWithAi, 'When AI built the training sessions'],
     [s, `${at}, the week`, C.builtWithRules, 'When the rules did'],
     [s, `${at}, the week`, C.restBody, 'A day with nothing on'],

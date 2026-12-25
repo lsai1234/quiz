@@ -27,7 +27,7 @@ async function audit(page: Page, where: string) {
 
 test('a member sends feedback from the hub, and the founders read it in Settings', async ({ page, browser }) => {
   const who = await signUpViaApi(page, newCustomer('feedback'))
-  await page.goto('/myhub')
+  await page.goto('/myhub/you')
   await page.getByRole('link', { name: 'Tell us what you think' }).click()
   await expect(page).toHaveURL(/\/myhub\/feedback$/)
   await expect(page.getByRole('heading', { name: 'Tell us what you think' })).toBeVisible()

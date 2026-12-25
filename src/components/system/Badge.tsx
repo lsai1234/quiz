@@ -91,7 +91,7 @@ export function Badge({ children, tone = 'neutral', variant = 'soft', icon, dot,
         fontFamily: 'var(--font-display)',
         lineHeight: 'var(--leading-tight)',
         letterSpacing: 'var(--tracking-eyebrow)',
-        textTransform: 'uppercase',
+        textTransform: 'var(--case-label, uppercase)' as 'uppercase',
         whiteSpace: 'nowrap',
         ...paint,
       }}

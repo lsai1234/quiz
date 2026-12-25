@@ -25,25 +25,8 @@ type RunSession = ActivitySession & { run: RunWorkout }
 
 export function RunningCard({ plan, act, busy, onSet }: { plan: TrainingPlan; act: Act; busy: string | null; onSet: () => void }) {
   const run = plan.run
-  if (!run) {
-    return (
-      <div data-running="none">
-        <Card padding="normal">
-          <div style={stack('var(--space-3)')}>
-            <div style={stack('var(--space-1)')}>
-              <p style={eyebrow}>{R.title}</p>
-              <p style={body}>{R.cardLine}</p>
-            </div>
-            <div>
-              <Button variant="primary" size="sm" disabled={busy !== null} onClick={onSet} data-run-set>
-                {R.setCta}
-              </Button>
-            </div>
-          </div>
-        </Card>
-      </div>
-    )
-  }
+  // No runs planned: "Your plan" on the training page offers them.
+  if (!run) return null
 
   const st = runStatus(plan, run)
   const name = DISTANCE_COPY[run.distance].name
@@ -58,7 +41,7 @@ export function RunningCard({ plan, act, busy, onSet }: { plan: TrainingPlan; ac
               <p style={body}>{run.done ? R.finishedOn(dayText(run.done.on, plan.weekOf), run.done.sec ? timeText(run.done.sec) : null) : R.finishedUnlogged}</p>
             </div>
             <div className="flex flex-wrap" style={{ gap: 'var(--space-2)' }}>
-              <Button variant="primary" size="sm" disabled={busy !== null} onClick={onSet} data-run-again>
+              <Button variant="secondary" size="sm" disabled={busy !== null} onClick={onSet} data-run-again>
                 {R.again}
               </Button>
               <Button variant="ghost" size="sm" disabled={busy !== null} loading={busy === 'run:'} onClick={() => void act({ action: 'run', run: null })} data-run-close>

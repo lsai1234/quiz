@@ -13,6 +13,7 @@ import { dayOn, varies } from '@/lib/routine/week'
 import type { PourAnchor, SwapGroup } from '@/lib/catalogue/types'
 import { pickTips } from '@/lib/tips/pick'
 import { hubAccess, isOpen } from './access'
+import type { Session, TrainingPlan } from '@/lib/training/types'
 import type { HubHome, TodayItem } from './home-types'
 
 type Who = Pick<UserRecord, 'id' | 'email' | 'name'>
@@ -59,6 +60,7 @@ export function todayFrom(guide: StackGuide, now: Date, done: readonly string[])
       items.push({
         productId: i.productId,
         title: i.title,
+        imageUrl: guide.products?.find((p) => p.id === i.productId)?.imageUrl ?? null,
         time: minutes === null ? null : spokenClock(minutes),
         minutes,
         moment: i.moment,
@@ -71,6 +73,22 @@ export function todayFrom(guide: StackGuide, now: Date, done: readonly string[])
   // A later start can't reorder a day, but keep the timed ones in the order of today's day all the same.
   const fromWake = (m: number | null) => (m === null ? Infinity : (m - today.wake + 1440) % 1440)
   return items.map((item, n) => ({ item, n })).sort((a, b) => fromWake(a.item.minutes) - fromWake(b.item.minutes) || a.n - b.n).map((x) => x.item)
+}
+
+/** What a strength session starts with: last time's best set, and what to aim for. */
+async function firstOf(plan: TrainingPlan, s: Session, today: string): Promise<NonNullable<HubHome['todaySession']>['first']> {
+  if (s.type !== 'strength' || !s.exercises.length) return null
+  const [{ exerciseById }, { lastTime, nextStep }] = await Promise.all([import('@/lib/training/library'), import('@/lib/training/progress')])
+  const p = s.exercises[0]
+  const ex = exerciseById(p.id)
+  if (!ex) return null
+  const last = lastTime(plan, p.id, today)
+  const step = nextStep(p, last, last ? (plan.felt?.[p.id]?.find((f) => f.on === last.on)?.felt ?? null) : null)
+  return {
+    name: ex.name,
+    last: last?.weightKg && last.reps ? `${last.weightKg} kg for ${last.reps}` : null,
+    next: step?.kind === 'weight' ? `${step.kg} kg` : null,
+  }
 }
 
 /* ── Seen tips ──────────────────────────────────────────────────────────── */
@@ -108,7 +126,8 @@ export async function hubHome(user: Who, now = new Date()): Promise<HubHome> {
   const done = guide && open ? await getTicks(user.id, today) : []
   const { getHubStart } = await import('@/lib/hub-plan/server')
   const start = guide ? null : await getHubStart(user.id)
-  const firstName = guide?.firstName ?? start?.seed.firstName ?? (user.name ? user.name.trim().split(/\s+/)[0] : null)
+  // What they've told us to call them, before what the quiz was told.
+  const firstName = (user.name ? user.name.trim().split(/\s+/)[0] : null) || guide?.firstName || start?.seed.firstName || null
 
   // Check-ins on that guide.
   let checkIn: HubHome['checkIn'] = null
@@ -152,17 +171,20 @@ export async function hubHome(user: Who, now = new Date()): Promise<HubHome> {
     const plan = rec.plan ? rollWeek(rec.plan, now) : null
     const next = plan ? nextSession(plan, weekdayOf(now)) : null
     const p = plan ? progressOf(plan) : { done: 0, planned: 0 }
-    // Today's session, on the Today card at their training time (coaching tools on).
+    // Today's session, at their training time: the next not done, or the one they've done.
     const { coachingOn } = await import('@/lib/offer/settings')
-    const todays = plan && coachingOn(settings, 'coaching') ? plan.sessions.find((x) => x.day === weekdayOf(now) && !x.done) : null
-    if (todays) {
+    const onToday = plan ? plan.sessions.filter((x) => x.day === weekdayOf(now) && !x.skipped) : []
+    const todays = onToday.find((x) => !x.done) ?? onToday[0] ?? null
+    if (plan && todays) {
       const { sessionLength } = await import('@/lib/training/view')
       todaySession = {
         id: todays.id,
         title: sessionTitle(todays),
-        time: plan?.prefs.trainAt != null ? spokenClock(plan.prefs.trainAt) : null,
+        time: plan.prefs.trainAt != null ? spokenClock(plan.prefs.trainAt) : null,
         minutes: sessionLength(todays),
-        workout: todays.type === 'strength',
+        workout: todays.type === 'strength' && coachingOn(settings, 'coaching'),
+        done: todays.done,
+        first: await firstOf(plan, todays, today),
       }
     }
     training = {

@@ -283,12 +283,12 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
 
           {/* Hero — next box */}
           <div
-            className="rounded-3xl p-5 mb-5 relative overflow-hidden"
+            className="p-5 mb-6"
             data-reveal
-            style={{ background: 'var(--surface-1)', border: `1px solid ${tint('var(--accent)', 30)}` }}
+            data-next-box
+            style={{ background: 'var(--surface-2)', border: '1px solid var(--edge)', borderRadius: 'var(--radius-card)' }}
           >
-            <div className="absolute -top-16 -right-16 w-40 h-40 rounded-full" style={{ background: `radial-gradient(circle, ${tint('var(--accent)', 22)}, transparent 70%)` }} />
-            <div className="relative">
+            <div>
               {/* A scheduled free exit. Shown above everything else because it is
                   the most consequential thing about the plan right now — and
                   because the copy promised they could change their mind, which
@@ -333,11 +333,10 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
                 </>
               ) : next ? (
                 <>
-                  <div className="flex items-center gap-2 mb-1.5" style={{ color: 'var(--accent)' }}>
-                    <Icon name="truck" size={14} />
-                    <Eyebrow color="var(--accent)">Your next box · {countdownLabel(next.date)}</Eyebrow>
+                  <div className="mb-1.5">
+                    <Eyebrow color="var(--ink-2)">Your next box, {countdownLabel(next.date)}</Eyebrow>
                   </div>
-                  <p className="text-2xl font-black text-[var(--ink-1)]" style={{ fontFamily: 'var(--font-display)' }}>
+                  <p className="hub-name" style={{ fontSize: 'var(--text-headline)' }}>
                     {new Date(next.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
                   </p>
 
@@ -348,7 +347,7 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
                   {next.items.length > 0 && (
                     <div className="flex items-center gap-2 mt-3.5">
                       {next.items.slice(0, 5).map((it, i) => (
-                        <ProductTile
+                        <ProductTile plate
                           key={`${it.productId}-${i}`}
                           imageUrl={productById[it.productId]?.imageUrl}
                           formats={productById[it.productId]?.formats}
@@ -375,7 +374,7 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
                   )}
 
                   <div className="flex gap-2 mt-4">
-                    <Button variant="primary" icon="box" onClick={() => setSelectedDeliveryId(next.id)}>
+                    <Button variant={sub.billingStatus === 'past_due' ? 'secondary' : 'primary'} icon="box" onClick={() => setSelectedDeliveryId(next.id)}>
                       Edit next box
                     </Button>
                     <Button variant="secondary" icon="plus" onClick={() => setShowAdd(true)} fullWidth={false} className="px-4">
@@ -395,29 +394,10 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
             </div>
           </div>
 
-          {/* What you're actually billed */}
-          <div className="mb-5" data-reveal>
-            <BillingSummary subscription={sub} deliveries={deliveries} />
-          </div>
-
-          {/* One product they might like to try, at a first-time price, while the plan runs. */}
-          {sub.status === 'active' && (
-            <div className="mb-5" data-reveal>
-              <TryNewCard offer={perks.offer} onAdd={addTry} onDismiss={dismissTry} onTaken={perks.clearOffer} />
-            </div>
-          )}
-
-          {/* Delivery calendar */}
-          <div className="mb-6" data-reveal>
-            <DeliveryCalendar deliveries={deliveries} catalogue={products} onSelect={(d) => setSelectedDeliveryId(d.id)} />
-          </div>
-
-          {/* The old "How are you feeling?" check-in is gone: changes to the plan are made from each product. */}
-
           {/* Your stack */}
           <div className="flex items-end justify-between gap-3 mt-8 mb-3" data-reveal>
             <div>
-              <Eyebrow>Your stack</Eyebrow>
+              <Eyebrow>On your plan</Eyebrow>
               <p className="text-xs font-semibold text-[var(--ink-2)] mt-1">
                 {summary || `${sub.lines.length} products`}
               </p>
@@ -448,6 +428,23 @@ export function SubscriptionDashboard({ embedded = false }: { embedded?: boolean
                 next={sub.status === 'active' ? upcomingBoxesForLine(sub, line.id, 1)[0]?.date ?? null : null}
               />
             ))}
+          </div>
+
+          {/* One product they might like to try, at a first-time price, while the plan runs. */}
+          {sub.status === 'active' && (
+            <div className="mt-6" data-reveal>
+              <TryNewCard offer={perks.offer} onAdd={addTry} onDismiss={dismissTry} onTaken={perks.clearOffer} />
+            </div>
+          )}
+
+          {/* Delivery calendar */}
+          <div className="mt-8" data-reveal>
+            <DeliveryCalendar deliveries={deliveries} catalogue={products} onSelect={(d) => setSelectedDeliveryId(d.id)} />
+          </div>
+
+          {/* What you're actually billed */}
+          <div className="mt-6" data-reveal>
+            <BillingSummary subscription={sub} deliveries={deliveries} />
           </div>
 
           {/* Settings (collapsed) */}

@@ -213,7 +213,7 @@ export function MembershipCard({
 
 /** While the hub is on sale on its own and theirs isn't open: an offer to join. Never automatic. */
 export function JoinOfferCard({ monthly }: { monthly: number }) {
-  const cta = buttonSurface("primary", "md");
+  const cta = buttonSurface("secondary", "md");
   return (
     <div data-join-offer>
       <Card padding="roomy" tone="accent">

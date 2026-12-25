@@ -1,6 +1,8 @@
 'use client'
 
+import Link from 'next/link'
 import type { CSSProperties, ReactNode } from 'react'
+import { Icon, type IconName } from '@/components/ui/Icon'
 
 /** Shared pieces of the member hub's home: tokens only. */
 
@@ -9,8 +11,8 @@ export const eyebrow: CSSProperties = {
   fontSize: 'var(--text-micro)',
   fontWeight: 'var(--weight-strong)',
   letterSpacing: 'var(--tracking-eyebrow)',
-  textTransform: 'uppercase',
-  color: 'var(--accent)',
+  textTransform: 'var(--case-label, uppercase)' as 'uppercase',
+  color: 'var(--ink-label, var(--accent))',
 }
 export const quietEyebrow: CSSProperties = { ...eyebrow, color: 'var(--ink-3)' }
 export const titleStyle: CSSProperties = {
@@ -39,6 +41,49 @@ export function Rise({
     <div id={id} className={`hub-rise ${className ?? ''}`} style={{ ['--rise-i' as string]: i, ...style } as CSSProperties} {...rest}>
       {children}
     </div>
+  )
+}
+
+/** A tab's heading, in the big type. */
+export function PageHead({ title, sub, action }: { title: string; sub?: ReactNode; action?: ReactNode }) {
+  return (
+    <header className="flex items-end justify-between" style={{ gap: 'var(--space-3)' }}>
+      <div className="min-w-0">
+        <h1 className="hub-day">{title}</h1>
+        {sub && <p style={{ ...body, marginTop: 'var(--space-2)' }}>{sub}</p>}
+      </div>
+      {action}
+    </header>
+  )
+}
+
+/** One line of a thin-lined list (`.hub-list`) that leads somewhere. */
+export function RowLink({ href, title, line, icon, data }: { href: string; title: ReactNode; line?: ReactNode; icon?: IconName; data?: string }) {
+  return (
+    <Link href={href} className="hub-row-link system-focus" data-row={data}>
+      {icon && (
+        <span aria-hidden className="shrink-0" style={{ color: 'var(--ink-3)' }}>
+          <Icon name={icon} size={20} />
+        </span>
+      )}
+      <span className="min-w-0" style={{ flex: 1 }}>
+        <span style={{ ...strong, display: 'block' }}>{title}</span>
+        {line && <span style={{ ...meta, display: 'block' }}>{line}</span>}
+      </span>
+      <span aria-hidden className="shrink-0" style={{ color: 'var(--ink-3)' }}>
+        <Icon name="chevron-right" size={16} />
+      </span>
+    </Link>
+  )
+}
+
+/** A product's photo on the shop's light plate; its glyph when there's none. */
+export function Plate({ imageUrl, icon = 'capsule' }: { imageUrl: string | null; icon?: IconName }) {
+  return (
+    <span aria-hidden className="hub-plate">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {imageUrl ? <img src={imageUrl} alt="" loading="lazy" /> : <Icon name={icon} size={20} />}
+    </span>
   )
 }
 

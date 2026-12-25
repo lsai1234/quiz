@@ -43,7 +43,7 @@ export function TrainingCard() {
             fontSize: 'var(--text-micro)',
             fontWeight: 'var(--weight-strong)',
             letterSpacing: 'var(--tracking-eyebrow)',
-            textTransform: 'uppercase',
+            textTransform: 'var(--case-label, uppercase)' as 'uppercase',
             color: 'var(--accent)',
           }}
         >

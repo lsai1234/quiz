@@ -136,10 +136,11 @@ test('the hub on its own: shop, join, quiz, hub, cancel', async ({ page, browser
   await expect(page).toHaveURL(/\/myhub/, { timeout: 30_000 })
   await expect(page.locator('[data-hub-welcome]')).toContainText('Your hub is open')
   await throughWelcome(page)
+  await page.goto('/myhub/you')
   const membership = page.locator('[data-membership]')
   await expect(membership).toHaveAttribute('data-membership-status', 'active')
   await expect(membership.locator('[data-membership-line]')).toContainText('£10 a month · next payment')
-  await expect(page.locator('[data-hub-hero]')).toContainText('Hub member')
+  await expect(page.locator('[data-hub-pass]')).toContainText('Hub member')
   await audit(page, 'hub with membership', '[data-membership]')
   await shot(page, 'hub-membership')
 

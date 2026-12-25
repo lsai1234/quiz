@@ -58,7 +58,7 @@ export function TryNewCard({
           {offer && (
             <>
               <div className="flex items-start" style={{ gap: 'var(--space-3)' }}>
-                <ProductTile imageUrl={offer.imageUrl ?? undefined} title={offer.title} size={48} />
+                <ProductTile plate imageUrl={offer.imageUrl ?? undefined} title={offer.title} size={48} />
                 <p style={body}>
                   <span style={{ color: 'var(--ink-1)' }}>{offer.title}</span> in your box on {boxDateLabel(offer.box.date)} for{' '}
                   <strong style={{ color: 'var(--ink-1)' }}>{formatGBP(offer.price)}</strong> (usually {formatGBP(offer.usual)}). A first-time price, once
@@ -66,7 +66,7 @@ export function TryNewCard({
                 </p>
               </div>
               <div className="flex flex-wrap" style={{ gap: 'var(--space-2)' }}>
-                <Button variant="primary" size="sm" icon="plus" onClick={add} disabled={busy} loading={busy}>
+                <Button variant="secondary" size="sm" icon="plus" onClick={add} disabled={busy} loading={busy}>
                   Add to my next box
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => { onDismiss(offer.productId); onTaken() }} disabled={busy}>

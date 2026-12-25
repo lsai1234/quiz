@@ -145,6 +145,6 @@ test('part-way there: a run opened and logged, the progress, the calendar, then 
   await expect(sheet.getByRole('alertdialog')).toBeVisible()
   await sheet.locator('[data-run-stop-yes]').click()
   await expect(sheet).toBeHidden()
-  await expect(page.locator('[data-running="none"]')).toBeVisible()
+  await expect(page.locator('[data-run-open]')).toBeVisible()
   await expect(page.locator('[data-session-type="strength"]').first()).toBeVisible()
 })

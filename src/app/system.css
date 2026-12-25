@@ -1025,21 +1025,6 @@
   backdrop-filter: blur(var(--blur-nav)) saturate(var(--blur-saturate));
   box-shadow: var(--shadow-panel);
 }
-/* The light under the current tab. It slides between tabs on the spring. */
-.hub-tabbar-light {
-  position: absolute;
-  top: var(--space-1);
-  bottom: var(--space-1);
-  left: var(--space-1);
-  width: calc((100% - var(--space-1) * 2) / var(--tabs));
-  border-radius: calc(var(--radius-sheet) - var(--space-1));
-  background: var(--accent-fill);
-  border: 1px solid var(--accent-line);
-  box-shadow: var(--glow-accent);
-  transform: translateX(calc(var(--tab-at) * 100%));
-  transition: transform var(--duration-slow) var(--ease-spring);
-  pointer-events: none;
-}
 .hub-tab {
   position: relative;
   display: flex;
@@ -1071,19 +1056,7 @@
 .hub-tab:active {
   transform: scale(0.94);
 }
-/* On a phone the hub is read at arm's length, mid-set or with a shaker in the
-   other hand, so its type sits a step up from the dense tools: the same roles,
-   a size larger. On the body, because sheets are drawn there, outside the
-   shell. The Founders Hub and wide screens keep the scale in `tokens.css`. */
 @media (max-width: 767px) {
-  body:has(.hub-app) {
-    --text-meta: 12px;
-    --text-body-sm: 13px;
-    --text-body: 15px;
-    --text-lead: 17px;
-    --text-title: 21px;
-    --text-display: 28px;
-  }
   /* The tab bar is the way home; a second link to it is clutter. */
   .hub-app .hub-back-top {
     display: none;
@@ -1145,25 +1118,6 @@ body:has([data-workout]) {
 .hub-rise {
   animation: hub-rise var(--duration-slow) var(--ease-spring) both;
   animation-delay: calc(var(--rise-i, 0) * var(--duration-fast) * 0.45);
-}
-/* A sideways row that snaps: the stack's products, the week's days. */
-.hub-rail {
-  display: flex;
-  gap: var(--space-3);
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  padding-bottom: var(--space-2);
-  margin-inline: calc(var(--gutter) * -1);
-  padding-inline: var(--gutter);
-  scroll-padding-inline: var(--gutter);
-}
-.hub-rail::-webkit-scrollbar {
-  display: none;
-}
-.hub-rail > * {
-  scroll-snap-align: start;
-  flex: 0 0 auto;
 }
 /* A ring of progress: the track, and the fill drawn on with a glow. */
 .hub-ring-track {
@@ -1563,94 +1517,6 @@ body:has([data-workout]) {
   letter-spacing: var(--tracking-display);
   line-height: var(--leading-tight);
 }
-/* Today, as a timeline: a node per moment on a line down the left; the next
-   moment's node lit, a moment whose products are all taken filled. */
-.hub-timeline {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.hub-timeline-moment {
-  position: relative;
-  padding-left: var(--space-6);
-}
-.hub-timeline-moment::before {
-  content: '';
-  position: absolute;
-  left: calc(var(--space-1) + 1px);
-  top: var(--space-5);
-  bottom: calc(var(--space-4) * -1);
-  width: 2px;
-  border-radius: var(--radius-pill);
-  background: var(--edge);
-}
-.hub-timeline-moment:last-child::before {
-  display: none;
-}
-.hub-timeline-node {
-  position: absolute;
-  left: 0;
-  top: var(--space-1);
-  width: var(--space-3);
-  height: var(--space-3);
-  border-radius: var(--radius-pill);
-  border: 2px solid var(--edge-strong);
-  background: var(--surface-solid);
-  transition:
-    background var(--duration-base) var(--ease-settle),
-    border-color var(--duration-base) var(--ease-settle),
-    box-shadow var(--duration-base) var(--ease-settle);
-}
-.hub-timeline-moment[data-lit='true'] .hub-timeline-node {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 var(--space-1) var(--accent-fill), 0 0 var(--space-3) var(--accent-glow);
-}
-.hub-timeline-moment[data-over='true'] .hub-timeline-node {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-.hub-today-row {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-row);
-  background: var(--surface-1);
-  border: 1px solid var(--edge);
-  transition: background var(--duration-base) var(--ease-settle), border-color var(--duration-base) var(--ease-settle);
-}
-.hub-today-row[data-done='true'] {
-  background: transparent;
-  border-color: transparent;
-}
-
-/* The home. On a phone, one column in reading order: the two column wrappers
-   step aside (`display: contents`) and each section's `order` places it. On a
-   wide screen, the hero across the top and two columns under it, each its own
-   stack, so a tall section never leaves a hole beside a short one. */
-.hub-home {
-  display: flex;
-  flex-direction: column;
-  gap: var(--stack);
-}
-.hub-home-col {
-  display: contents;
-}
-@media (min-width: 1024px) {
-  .hub-home {
-    display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-    gap: var(--space-5);
-    align-items: start;
-  }
-  .hub-home-wide {
-    grid-column: 1 / -1;
-  }
-  .hub-home-col {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
-    min-width: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .hub-workout-steps > span > span,
   .hub-set-dots > span,
@@ -1672,10 +1538,6 @@ body:has([data-workout]) {
     animation: none;
   }
   .hub-ring-fill {
-    transition: none;
-  }
-  .hub-timeline-node,
-  .hub-today-row {
     transition: none;
   }
 }

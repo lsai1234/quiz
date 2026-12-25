@@ -27,13 +27,13 @@ const eyebrow = {
   fontSize: 'var(--text-micro)',
   fontWeight: 'var(--weight-strong)',
   letterSpacing: 'var(--tracking-eyebrow)',
-  textTransform: 'uppercase' as const,
-  color: 'var(--accent)',
+  textTransform: 'var(--case-label, uppercase)' as 'uppercase',
+  color: 'var(--ink-label, var(--accent))',
 }
 const meta = { color: 'var(--ink-3)', fontSize: 'var(--text-meta)', lineHeight: 'var(--leading-snug)' }
 const strong = { color: 'var(--ink-1)', fontSize: 'var(--text-body)', fontWeight: 'var(--weight-strong)', lineHeight: 'var(--leading-snug)' }
 
-export function DealsCard() {
+export function DealsCard({ quiet = false }: { /** Something else on the page is the thing to press. */ quiet?: boolean }) {
   const [state, setState] = useState<DealsState | null>(null)
   const [picked, setPicked] = useState<string[] | null>(null)
   const [box, setBox] = useState<PublicBox | null>(null)
@@ -175,7 +175,7 @@ export function DealsCard() {
                 </div>
               )}
               <div style={{ marginTop: 'var(--space-4)' }}>
-                <Button variant="primary" size="lg" fullWidth disabled={!canBuy || quoting} loading={busy} onClick={() => box && void buy(box)} data-deal-buy>
+                <Button variant={quiet ? 'secondary' : 'primary'} size="lg" fullWidth disabled={!canBuy || quoting} loading={busy} onClick={() => box && void buy(box)} data-deal-buy>
                   {busy ? C.buying : box ? C.buy(box.total) : C.boxEmpty}
                 </Button>
               </div>

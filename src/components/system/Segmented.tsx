@@ -78,7 +78,7 @@ export function Segmented<T extends string | number>({
             aria-label={option.ariaLabel}
             disabled={option.disabled}
             onClick={() => onChange(option.value)}
-            className="system-control system-focus flex flex-col items-center justify-center text-center"
+            className="system-control system-focus system-segment flex flex-col items-center justify-center text-center"
             style={{
               minHeight: 'var(--control-md)',
               padding: 'var(--space-2) var(--space-3)',

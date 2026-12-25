@@ -5,37 +5,42 @@ import { Button, Card, Input, Note, buttonSurface } from '@/components/system'
 import { HUB_COPY as C } from '@/lib/hub/copy'
 import type { HubHome } from '@/lib/hub/home-types'
 import { body, col, meta, SectionHead, strong } from './ui'
+import { BuyAgain } from './WhatYouHave'
 
-/** Their orders, newest first: reference, date, total, what was in it. */
-export function OrdersSection({ orders }: { orders: HubHome['orders'] }) {
+/** Their orders, newest first: what was in each, where it is, and buying it again. */
+export function OrdersSection({ orders, hasPlan }: { orders: HubHome['orders']; hasPlan: boolean }) {
   const track = buttonSurface('secondary', 'sm')
+  const date = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
   return (
     <section data-orders>
       <SectionHead title={C.ordersTitle} />
       {orders.length === 0 ? (
         <p style={meta}>{C.ordersEmpty}</p>
       ) : (
-        <Card padding="none">
-          <ul>
-            {orders.map((o, i) => (
-              <li key={o.reference} style={{ padding: 'var(--space-4)', borderTop: i === 0 ? 'none' : '1px solid var(--edge)' }}>
-                <p style={{ ...strong, fontSize: 'var(--text-body-sm)' }}>
-                  {C.orderLine(o.reference, new Date(o.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), o.total)}
-                </p>
-                <p style={meta}>{o.items.join(', ')}</p>
-                <p style={{ ...meta, color: 'var(--ink-2)', overflowWrap: 'anywhere' }} data-order-status={o.status}>
-                  {o.statusLine}
-                  {o.tracking && !o.tracking.url && ` · ${C.trackingNumber(o.tracking.number)}`}
-                </p>
-                {o.tracking?.url && (
-                  <a href={o.tracking.url} target="_blank" rel="noopener noreferrer" className={track.className} style={{ ...track.style, marginTop: 'var(--space-2)' }} data-order-track>
-                    {C.track}
-                  </a>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <ul className="hub-list">
+          {orders.map((o) => (
+            <li key={o.reference} style={{ padding: 'var(--space-4) 0' }} data-have-order={o.kind}>
+              <p style={strong} data-order-status={o.status}>
+                {o.statusLine}
+              </p>
+              <p style={{ ...body, marginTop: 'var(--space-1)' }}>{o.items.join(', ')}</p>
+              <p style={{ ...meta, overflowWrap: 'anywhere' }}>
+                {C.orderLine(o.reference, date(o.createdAt), o.total)}
+                {o.tracking && !o.tracking.url && ` · ${C.trackingNumber(o.tracking.number)}`}
+              </p>
+              {(o.tracking?.url || o.kind === 'once') && (
+                <div className="flex flex-wrap items-center" style={{ gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
+                  {o.tracking?.url && (
+                    <a href={o.tracking.url} target="_blank" rel="noopener noreferrer" className={track.className} style={track.style} data-order-track>
+                      {C.track}
+                    </a>
+                  )}
+                  {o.kind === 'once' && <BuyAgain order={o} hasPlan={hasPlan} />}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   )

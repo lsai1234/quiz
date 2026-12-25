@@ -38,7 +38,7 @@ export function BillingSummary({ subscription: sub, deliveries }: Props) {
             fontWeight: 'var(--weight-display)',
             fontFamily: 'var(--font-display)',
             fontVariantNumeric: 'tabular-nums',
-            color: 'var(--accent)',
+            color: 'var(--ink-1)',
           }}
         >
           {formatGBP(sub.flatMonthly + charge.delivery)}/mo
@@ -69,7 +69,7 @@ export function BillingSummary({ subscription: sub, deliveries }: Props) {
           </div>
         )}
 
-        <MoneyRow label="Next charge" value={formatGBP(charge.net)} color="var(--accent)" strong sub={fmtDate(charge.date)} />
+        <MoneyRow label="Next charge" value={formatGBP(charge.net)} color="var(--ink-1)" strong sub={fmtDate(charge.date)} />
 
         {charge.skippedUpcoming > 0 && (
           <p style={{ fontSize: 'var(--text-meta)', color: 'var(--tone-positive)', marginTop: 'var(--space-2)' }}>

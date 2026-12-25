@@ -109,6 +109,7 @@ const GLYPHS = {
   pause: <path d="M9 5v14M15 5v14" />,
   play: <path d="M7 4.5 19 12 7 19.5z" />,
   send: <><path d="M21 3 10 14" /><path d="M21 3l-7 18-4-7-7-4z" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4.5 21a7.5 7.5 0 0 1 15 0" /></>,
   chat: <><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9.5h8M8 12.5h5" /></>,
   gift: <><rect x="3.5" y="9" width="17" height="11.5" rx="1.5" /><path d="M2.5 9h19v3.5h-19zM12 9v11.5" /><path d="M12 9C10.5 5 7 4.5 7 6.8 7 8.5 9.5 9 12 9c2.5 0 5-.5 5-2.2C17 4.5 13.5 5 12 9z" /></>,
   percent: <><path d="M19 5 5 19" /><circle cx="7" cy="7" r="2.5" /><circle cx="17" cy="17" r="2.5" /></>,

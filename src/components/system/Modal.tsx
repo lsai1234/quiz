@@ -292,7 +292,7 @@ export function ModalHeader({
               fontWeight: 'var(--weight-strong)',
               fontFamily: 'var(--font-display)',
               letterSpacing: 'var(--tracking-eyebrow)',
-              textTransform: 'uppercase',
+              textTransform: 'var(--case-label, uppercase)' as 'uppercase',
               color: 'var(--accent)',
               marginBottom: 'var(--space-1)',
             }}

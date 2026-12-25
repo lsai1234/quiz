@@ -144,7 +144,7 @@ test('after an order, the hub sets itself up a step at a time', async ({ page })
   await shot(page, '25-welcome-done')
   await page.locator('[data-welcome-finish]').click()
   await expect(page).toHaveURL(/\/myhub$/)
-  await expect(page.locator('[data-hub-hero]')).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('[data-member-home]')).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('[data-welcome-card]')).toHaveCount(0)
 
   // What they set is in the hub: the plan, and the guide at their times.
@@ -167,7 +167,7 @@ test('"Do this later": the hub offers the rest, and "I’ll do it myself" puts i
   await card.locator('[data-welcome-card-dismiss]').click()
   await expect(card).toHaveCount(0)
   await page.reload()
-  await expect(page.locator('[data-hub-hero]')).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('[data-member-home]')).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('[data-welcome-card]')).toHaveCount(0)
 
   // Arriving again later doesn't send them back in once they've said no.

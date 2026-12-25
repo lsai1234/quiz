@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Badge, Button, ChargeScale } from '@/components/system'
+import { Button, ChargeScale } from '@/components/system'
 import { formatGBP } from '@/lib/stack-blueprint/pricing'
 import { dimensionForSlot } from '@/lib/feedback'
 import { Icon } from '@/components/ui/Icon'
@@ -58,6 +58,8 @@ export function StackItemCard({
   next,
 }: Props) {
   const review = rec.phase === 'review'
+  // Nothing to say about a product that's simply on the plan.
+  const settled = rec.statusTone === 'good' || rec.statusTone === 'essential'
   const dimension = dimensionForSlot(line.stackSlot)
   const canMicro = dimension != null && (rec.phase === 'working' || rec.phase === 'review' || rec.phase === 'check')
   const [tapped, setTapped] = useState<number | null>(null)
@@ -71,29 +73,26 @@ export function StackItemCard({
   return (
     <div
       data-stack-line={line.productId}
-      className="rounded-2xl overflow-hidden"
       style={{
-        background: 'var(--surface-1)',
         // The review state is a tinted hairline, not a heavy amber box. It needs
         // to be findable in a scroll, not to shout over the four cards that are
         // perfectly fine.
-        border: `1px solid ${review ? tint('var(--tone-attention)', 40) : 'var(--edge)'}`,
+        borderBottom: `1px solid ${review ? tint('var(--tone-attention)', 40) : 'var(--edge)'}`,
       }}
     >
-      <div className="p-4">
+      <div className="py-4">
         {/* Wraps, because the status label is a sentence rather than a word:
             "Building long-term health · wk 0 of 6" beside a slot name is wider
             than a phone. `Badge` is `shrink-0` with `white-space: nowrap` — it
             will not give way — so without this the status pill ran out of the
             card and the card's rounded overflow sliced it off mid-word. */}
-        <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
-          <Badge tone="accent">{line.slotTitle}</Badge>
+        {!settled && <div className="flex flex-wrap items-start gap-2 mb-3">
           <StatusBadge label={rec.statusLabel} icon={rec.statusIcon} tone={rec.statusTone} />
-        </div>
+        </div>}
 
         <div className="flex items-start gap-3">
           <div className="relative shrink-0">
-            <ProductTile
+            <ProductTile plate
               imageUrl={product?.imageUrl}
               formats={product?.formats}
               title={line.productTitle}
@@ -118,14 +117,16 @@ export function StackItemCard({
 
           {/* Weight is rationed to the number. Everything else on this card is
               medium or semibold, so the price is the thing the eye lands on. */}
-          <span className="text-sm font-black shrink-0" style={{ color: 'var(--accent)', fontFamily: 'var(--font-display)' }}>
+          <span className="text-sm font-black shrink-0" style={{ color: 'var(--ink-1)', fontFamily: 'var(--font-display)' }}>
             {formatGBP(line.pricePerDelivery)}
           </span>
         </div>
 
-        <p className="text-xs leading-relaxed mt-3" style={{ color: 'var(--ink-2)' }}>
-          {rec.reason}
-        </p>
+        {!settled && (
+          <p className="text-xs leading-relaxed mt-3" style={{ color: 'var(--ink-2)' }}>
+            {rec.reason}
+          </p>
+        )}
 
         {/* Inline micro check-in — only when the benefit can be felt */}
         {canMicro && (

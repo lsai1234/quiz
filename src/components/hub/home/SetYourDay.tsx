@@ -24,7 +24,7 @@ export function SetYourDayButton({ day, onSaved }: { day: Day; onSaved: () => vo
   return (
     <>
       <Button variant="ghost" size="sm" icon="clock" onClick={() => setOpen(true)} data-set-day>
-        {day.assumed ? 'Not your times? Set your day' : 'Change your day'}
+        {day.assumed ? 'Set your day' : 'Change your day'}
       </Button>
       {open && (
         <SetYourDaySheet

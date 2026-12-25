@@ -806,7 +806,7 @@ the last 28 days; and, from browsers that report them, long animation frames
 
 **Settings → Member feedback** (`components/portal/MemberFeedbackInbox.tsx`)
 lists what members wrote on the hub's feedback page (`/myhub/feedback`, linked
-from the bottom of the hub's home as "Tell us what you think"), newest first.
+from the hub's You tab as "Tell us what you think"), newest first.
 Each message shows who sent it, where they were with us at the time (on a plan,
 bought recently, hub closed, no order yet), the time, a **Reply** link that
 opens an email to them, and **Delete**. Messages since the inbox was last
