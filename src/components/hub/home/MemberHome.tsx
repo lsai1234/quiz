@@ -176,7 +176,7 @@ function waitingRows(home: HubHome): { data: string; href: string; icon: IconNam
     open && home.trainer && home.trainer.unread > 0
       ? { data: 'trainer', href: '/myhub/trainer', icon: 'chat' as const, title: C.rowTrainer(home.trainer.name, home.trainer.unread), line: C.rowTrainerLine }
       : null,
-    open && home.training && !home.training.hasPlan ? { data: 'training', href: '/myhub/training', icon: 'dumbbell' as const, title: C.rowPlan, line: C.rowPlanLine } : null,
+    open && home.training && !home.training.hasPlan && !home.welcome?.due ? { data: 'training', href: '/myhub/training', icon: 'dumbbell' as const, title: C.rowPlan, line: C.rowPlanLine } : null,
     home.checkIn?.due && !home.checkIn.stopped ? { data: 'checkin', href: `/checkin/${home.checkIn.token}`, icon: 'sparkle' as const, title: C.rowCheckIn, line: C.rowCheckInLine } : null,
     open && home.deals?.best ? { data: 'deals', href: '/myhub/stack#deals', icon: 'star' as const, title: C.rowDeal(home.deals.best.short), line: `£${home.deals.best.total.toFixed(2)}` } : null,
     box

@@ -60,15 +60,31 @@ export function monthlyTransition(body: string): { from: number; to: number } | 
 }
 
 /**
- * Just arrived (after an order, a plan or joining): the hub sends a member
- * with anything to set up into "Set up your hub" first. Checks the arrival's
- * words there, then takes "Do this later" to the hub's home.
+ * Just arrived (after an order, a plan or joining): with a training week to
+ * build, the hub opens its setup first; without one, the hub itself. Checks
+ * the arrival's words, wherever they are, and ends on the hub's home.
  */
 export async function throughWelcome(page: Page, line?: RegExp | string) {
-  await page.waitForURL(/\/myhub\/welcome/, { timeout: 30_000 })
-  const flow = page.locator('[data-welcome-flow]')
-  await expect(flow).toHaveAttribute('data-welcome-step', 'hello', { timeout: 30_000 })
-  if (line) await expect(flow.locator('[data-hub-welcome]')).toContainText(line)
-  await flow.locator('[data-welcome-later]').first().click()
+  await page.waitForURL(/\/myhub/, { timeout: 30_000 })
+  const said = page.locator('[data-hub-welcome]')
+  await expect(said).toBeVisible({ timeout: 30_000 })
+  if (line) await expect(said).toContainText(line)
+  const later = page.locator('[data-setup] [data-welcome-later]')
+  if (await later.count()) await later.click()
   await page.waitForURL(/\/myhub$/)
+}
+
+/** The setup's days screen, once a kit and an experience are picked. */
+export async function pickKit(page: Page) {
+  const setup = page.locator('[data-setup]')
+  await expect(setup).toHaveAttribute('data-setup-step', 'days')
+  await setup.getByRole('radio', { name: /A gym/ }).click()
+  await setup.getByRole('radio', { name: /^Some/ }).click()
+}
+
+/** From "Here's your week" to the plan itself: "That's my plan", then "None of these apply". */
+export async function takeThePlan(page: Page) {
+  await expect(page.locator('[data-setup]')).toHaveAttribute('data-setup-step', 'week')
+  await page.locator('[data-build]').click()
+  await page.locator('[data-ready]').click()
 }

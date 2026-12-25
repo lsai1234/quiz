@@ -101,8 +101,8 @@ export const TEST_VIEWS: TestViewDef[] = [
   member('after-guide', 'After ordering', 'Stack guide', 'The guide and its image, with reminders', 'oneoff-day10', '/stack-guide/{guide}'),
   member('after-checkin', 'After ordering', 'Amp check-in', 'The two-weekly check-in, from the hub (its email is switched off for now)', 'oneoff-day10', '/checkin/{guide}'),
 
-  member('welcome-start', 'Set up your hub', 'From the start', 'Just ordered: hello, their day, the questions and their week, Sam, then the charged cell. Steps follow what’s switched on', 'welcome-new', '/myhub/welcome?from=arrived'),
-  member('welcome-later', 'Set up your hub', 'Left for later', 'Said “Do this later”: the hub’s home offers the rest', 'welcome-later'),
+  member('welcome-start', 'Set up your hub', 'From the start', 'Just ordered: what they’re after, how they’d like to run, their days, then their week already built', 'welcome-new', '/myhub/welcome?from=arrived'),
+  member('welcome-later', 'Set up your hub', 'Left for later', 'Said “Do this later”: Today offers it until there’s a week', 'welcome-later'),
   member('day-weekends', 'Set up your hub', 'Your day · weekends different', 'A lie-in and a 1am bedtime at the weekend; “Change your day” opens with the week and the short-night note', 'day-weekends', '/myhub?set=day'),
 
   member('hub-none', 'Member hub', 'Never ordered', 'Signed in with no order yet', 'none'),

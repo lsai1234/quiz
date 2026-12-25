@@ -9,14 +9,16 @@ import { Icon } from '@/components/ui/Icon'
 import { TRAINER_COPY } from '@/lib/trainer/copy'
 import type { PublicTrainer } from '@/lib/trainer/types'
 import type { PlanCheck } from '@/lib/training/types'
-import { TRAINING_COPY as C, WEEKDAY_LONG, WEEKDAY_SHORT, areasPhrase } from '@/lib/training/copy'
+import { BALANCED, GOAL_COPY, TRAINING_COPY as C, WEEKDAY_LONG, WEEKDAY_SHORT, areasPhrase } from '@/lib/training/copy'
 import { weekdayOf } from '@/lib/training/generate'
 import type { TrainingAction, TrainingState } from '@/lib/training/state'
 import { WEEKDAYS, type Session, type TrainingPlan } from '@/lib/training/types'
-import { longDay, nextSession, progressOf, sessionSummary, sessionTitle, setupLine } from '@/lib/training/view'
+import { longDay, nextSession, progressOf, planGoals, sessionSummary, sessionTitle, daysLine } from '@/lib/training/view'
 import { ChangePlanSheet } from './ChangePlanSheet'
 import { BackAfterGapCard, ChangedBy, LiveCalendarCard, MeetTrainerCard, TrainingEmailsCard, WeekModeCard, backAfterGap } from './CoachingBits'
 import { RunSheet, RunningCard } from './Running'
+import { GoalsSheet } from './GoalsSheet'
+import { goalText } from '@/lib/training/run-view'
 import { SessionSheet } from './SessionSheet'
 import { GoalCard, MissedCard, ProgrammeCard } from './ProgrammeBits'
 import { RUN_COPY as R } from '@/lib/training/run-copy'
@@ -59,6 +61,8 @@ export function Week({
   }, [])
   const [changing, setChanging] = useState(false)
   const [running, setRunning] = useState(false)
+  const [aiming, setAiming] = useState(false)
+  const goals = planGoals(plan)
   // Feedback sent from this page, on top of what the server says is with the trainer.
   const [told, setTold] = useState<string[]>([])
   const waiting = new Set([...(state.feedback?.exercises ?? []), ...(state.feedback?.plan ? ['plan'] : []), ...told])
@@ -103,6 +107,7 @@ export function Week({
                   {s ? (
                     <SessionLine
                       session={s}
+                      plan={plan}
                       later={neverPlanned(plan, s)}
                       up={next?.id === s.id}
                       act={act}
@@ -124,21 +129,45 @@ export function Week({
       {coaching && state.trainer && !plan.introSeen && <MeetTrainerCard trainer={state.trainer} plan={plan} act={act} busy={busy} />}
       {coaching && <WeekModeCard plan={plan} act={act} busy={busy} />}
 
+      <section data-goals>
+        <SectionHead title={C.goalsHead} />
+        <ol className="hub-list">
+          {goals.map((g, i) => (
+            <li key={g} className="flex items-center" style={{ gap: 'var(--space-3)', minHeight: 'var(--control-lg)', padding: 'var(--space-2) 0' }} data-goal-pick={g}>
+              <span
+                aria-hidden
+                className="inline-flex shrink-0 items-center justify-center"
+                style={{ width: 'var(--space-6)', height: 'var(--space-6)', borderRadius: 'var(--radius-pill)', background: 'var(--ink-1)', color: 'var(--ground-base)', fontSize: 'var(--text-meta)', fontWeight: 'var(--weight-strong)' }}
+              >
+                {i + 1}
+              </span>
+              <span className="min-w-0">
+                <span style={{ ...strong, display: 'block' }}>{g === 'other' && plan.prefs.goalNote ? plan.prefs.goalNote : GOAL_COPY[g]}</span>
+                {g === 'run' && plan.run && <span style={{ ...meta, display: 'block' }}>{goalText(plan.run)}</span>}
+              </span>
+            </li>
+          ))}
+          {goals.length === 0 && <li style={{ ...strong, padding: 'var(--space-3) 0' }}>{BALANCED}</li>}
+          <li>
+            <RowButton onClick={() => setAiming(true)}>
+              <RowText title={C.goalsChange} line={C.goalsChangeLine} data="goals-open" />
+            </RowButton>
+          </li>
+        </ol>
+      </section>
+
+      {plan.run && <RunningCard plan={plan} act={act} busy={busy} onSet={() => setRunning(true)} />}
+      {programmes && <ProgrammeCard plan={plan} trainer={state.trainer?.checksPlans ? state.trainer.name : null} act={act} busy={busy} />}
+      {programmes && <GoalCard plan={plan} act={act} busy={busy} />}
+
       <section>
         <SectionHead title={C.planTitle} />
         <ul className="hub-list">
           <li>
             <RowButton onClick={() => setChanging(true)}>
-              <RowText title={C.changeCta} line={setupLine(plan.prefs)} data="change" />
+              <RowText title={C.changeCta} line={daysLine(plan.prefs)} data="change" />
             </RowButton>
           </li>
-          {!plan.run && (
-            <li>
-              <RowButton onClick={() => setRunning(true)}>
-                <RowText title={R.setCta} line={R.cardLine} data="run-open" />
-              </RowButton>
-            </li>
-          )}
           {programmes && (
             <li>
               <RowLink href="/myhub/training/progress" title={C.progressRow} line={last ? C.lastWeek(last.done, last.planned) : C.progressRowLine} data="progress" />
@@ -156,10 +185,6 @@ export function Week({
           </div>
         )}
       </section>
-
-      {plan.run && <RunningCard plan={plan} act={act} busy={busy} onSet={() => setRunning(true)} />}
-      {programmes && <ProgrammeCard plan={plan} trainer={state.trainer?.checksPlans ? state.trainer.name : null} act={act} busy={busy} />}
-      {programmes && <GoalCard plan={plan} act={act} busy={busy} />}
 
       {coaching ? (
         <>
@@ -211,6 +236,21 @@ export function Week({
         />
       )}
       {running && <RunSheet plan={plan} trainer={state.trainer?.checksPlans ? state.trainer.name : null} act={act} busy={busy} error={error} onClose={() => setRunning(false)} />}
+      {aiming && (
+        <GoalsSheet
+          plan={plan}
+          trainer={state.trainer?.checksPlans ? state.trainer.name : null}
+          programmes={programmes}
+          act={act}
+          busy={busy}
+          error={error}
+          onClose={() => setAiming(false)}
+          onRun={() => {
+            setAiming(false)
+            setRunning(true)
+          }}
+        />
+      )}
       {changing && <ChangePlanSheet plan={plan} act={act} busy={busy} error={error} onClose={() => setChanging(false)} />}
     </div>
   )
@@ -219,6 +259,7 @@ export function Week({
 /** One session on its line: open it, tick it off, or (the next one) start it. */
 function SessionLine({
   session: s,
+  plan,
   later,
   up,
   act,
@@ -227,6 +268,7 @@ function SessionLine({
   onStart,
 }: {
   session: Session
+  plan: TrainingPlan
   /** Its day had gone before the plan was made, so nobody's late for it. */
   later: boolean
   /** The next one: its button starts it. */
@@ -260,7 +302,7 @@ function SessionLine({
           <span className="hub-week-title" style={{ ...strong, display: 'block' }}>
             {sessionTitle(s)}
           </span>
-          <span style={{ ...meta, display: 'block' }}>{sessionSummary(s)}</span>
+          <span style={{ ...meta, display: 'block' }}>{sessionSummary(s, plan.prefs)}</span>
           {note && (
             <span style={{ ...meta, display: 'block', color: 'var(--ink-2)' }} {...(later && !s.skipped ? { 'data-session-later': '' } : s.movedFrom != null || s.skipped ? { 'data-session-moved': '' } : {})}>
               {note}

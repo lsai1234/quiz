@@ -23,6 +23,9 @@ const act = () => jest.fn().mockResolvedValue(true)
 const pick = (name: string | RegExp) => fireEvent.click(screen.getByRole('radio', { name }))
 const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
+beforeAll(() => {
+  window.scrollTo = jest.fn()
+})
 beforeEach(() => jest.useFakeTimers({ now: MON, doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'queueMicrotask', 'nextTick', 'setImmediate', 'requestAnimationFrame', 'cancelAnimationFrame'] }))
 afterEach(() => jest.useRealTimers())
 
@@ -38,10 +41,28 @@ describe('setting a running goal', () => {
   }
   const save = () => document.querySelector<HTMLButtonElement>('[data-run-save]')!
 
+  const more = () => fireEvent.click(screen.getByRole('button', { name: RUN_COPY.moreLabel }))
+
+  it('needs no race: a way to run, how far now, and how often', async () => {
+    const doIt = open()
+    pick(/^Go further/)
+    pick(/^5 km/)
+    pick('10 km')
+    pick('1 run a week')
+    expect(document.querySelector('[data-run-outcome]')).toHaveTextContent('Every fourth week is lighter, and it rolls on until you change it.')
+    expect(document.querySelectorAll('[data-run-strip] > span').length).toBeGreaterThanOrEqual(8)
+    await clean(document.querySelector('[role="dialog"]')!)
+    fireEvent.click(save())
+    await waitFor(() => expect(doIt).toHaveBeenCalledTimes(1))
+    expect(doIt.mock.calls[0][0].run).toMatchObject({ mode: 'ongoing', aim: 'further', topKm: 10, base: '5k', raceOn: null, targetSec: null })
+    expect(doIt.mock.calls[0][0].run.days).toHaveLength(1)
+  })
+
   it('takes the distance, the time, the day and how often, and sends just that', async () => {
     const doIt = open()
     expect(save()).toBeDisabled()
     expect(document.querySelector('[data-run-missing]')).toHaveTextContent('Choose how far you can run now.')
+    pick(/^Train for an event/)
     pick('Half marathon')
     pick(/^10 km/)
     pick(/^A time/)
@@ -66,6 +87,7 @@ describe('setting a running goal', () => {
 
   it('says when a race is too close, the soonest that works, and what there is time for', async () => {
     const doIt = open()
+    pick(/^Train for an event/)
     pick('Marathon')
     pick(/^5 km/)
     type('Race day', '2027-03-14')
@@ -83,6 +105,7 @@ describe('setting a running goal', () => {
     open()
     pick(/^10 km/)
     pick('6 runs a week')
+    more()
     expect(document.querySelectorAll('[data-run-days] [aria-pressed="true"]')).toHaveLength(6)
     // Six runs and three gym days still leave a day off, until they take it.
     expect(screen.queryByText(RUN_COPY.noRestDay)).toBeNull()
@@ -119,35 +142,99 @@ describe('setting a running goal', () => {
   })
 })
 
-describe('with the first plan', () => {
-  it('goes with everything else they set, and run days they haven’t chosen follow the gym days', () => {
-    const build = jest.fn()
-    render(<Setup draft={prefs} onBuild={build} busy={false} error={null} />)
-    fireEvent.click(document.querySelector('[data-build]')!)
-    expect(build).toHaveBeenLastCalledWith(prefs, null)
+describe('the first setup', () => {
+  const draft = { ...prefs, goals: [], ownDays: false }
+  const step = () => document.querySelector('[data-setup]')!.getAttribute('data-setup-step')
+  const next = () => fireEvent.click(document.querySelector('[data-setup-next]')!)
+  const goal = (name: string) => fireEvent.click(within(document.querySelector<HTMLElement>('[data-goals-picker]')!).getByRole('button', { name: new RegExp(`^${name}`) }))
 
-    pick('10K')
+  it('takes several goals in order, running with no race, and shows the week before anything is built', async () => {
+    const build = jest.fn()
+    const keep = jest.fn()
+    render(<Setup draft={draft} onBuild={build} onDraft={keep} busy={false} error={null} />)
+    expect(document.querySelector('[data-setup-next]')).toBeDisabled()
+    goal('Get stronger')
+    goal('Run more')
+    goal('Move better')
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '4')
+    await clean(document.querySelector('[data-setup]')!)
+    next()
+    expect(step()).toBe('run')
     // Not ready until they say how far they run now.
-    expect(document.querySelector('[data-build]')).toBeDisabled()
+    expect(document.querySelector('[data-setup-next]')).toBeDisabled()
     pick(/^5 km/)
-    const gym = screen.getByRole('group', { name: 'Training days' })
-    fireEvent.click(within(gym).getByRole('button', { name: 'Tuesday' }))
+    next()
+    expect(step()).toBe('days')
+    next()
+    expect(step()).toBe('week')
+    const rows = document.querySelectorAll('[data-setup-week] > li')
+    expect(rows).toHaveLength(7)
+    expect(document.querySelectorAll('[data-setup-week] [data-session-type="strength"]').length).toBeGreaterThanOrEqual(2)
+    expect(document.querySelector('[data-setup-week]')).toHaveTextContent('plus 10 of mobility')
+    expect(document.querySelector('[data-setup-week]')).toHaveTextContent('Easy run')
+    expect(document.querySelector('[data-health-line]')).not.toBeNull()
+    await clean(document.querySelector('[data-setup]')!)
+    // The health questions come after the week; one tap when none apply.
     fireEvent.click(document.querySelector('[data-build]')!)
-    const [sent, run] = build.mock.calls[build.mock.calls.length - 1]
-    expect(sent.days).toEqual([0, 1, 2, 4])
-    expect(run).toMatchObject({ distance: '10k', base: '5k' })
-    // Four in the gym and three runs still leaves a day off.
-    expect(new Set([...sent.days, ...run.days]).size).toBeLessThan(7)
+    expect(step()).toBe('health')
+    expect(build).not.toHaveBeenCalled()
+    fireEvent.click(document.querySelector('[data-ready]')!)
+    const [sent, run, cleared] = build.mock.calls[0]
+    expect(sent.goals).toEqual(['stronger', 'run', 'move'])
+    expect(sent.ownDays).toBeUndefined()
+    expect(run).toMatchObject({ mode: 'ongoing', aim: 'steady', base: '5k' })
+    expect(cleared).toBe(true)
+    await waitFor(() => expect(keep).toHaveBeenCalled())
   })
 
-  it('is enough on its own: no gym days needed', () => {
+  it('has three screens without running, and builds straight away on the line alone', () => {
     const build = jest.fn()
-    render(<Setup draft={{ ...prefs, days: [] }} onBuild={build} busy={false} error={null} />)
-    expect(document.querySelector('[data-build]')).toBeDisabled()
-    pick('5K')
-    pick(/^Not running yet/)
+    render(<Setup draft={{ ...draft, days: [0, 2, 4] }} health="statement" onBuild={build} busy={false} error={null} />)
+    fireEvent.click(document.querySelector('[data-goals-none]')!)
+    expect(step()).toBe('days')
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '3')
+    next()
     fireEvent.click(document.querySelector('[data-build]')!)
-    expect(build).toHaveBeenCalledWith(expect.objectContaining({ days: [] }), expect.objectContaining({ distance: '5k', base: 'none' }))
+    expect(build).toHaveBeenCalledWith(expect.objectContaining({ goals: [] }), null, false)
+  })
+
+  it('moves a session, and takes one out, from the week itself', () => {
+    const build = jest.fn()
+    render(<Setup draft={{ ...draft, goals: ['stronger'], ownDays: true }} health={null} onBuild={build} busy={false} error={null} />)
+    next()
+    next()
+    const open = (d: number) => fireEvent.click(document.querySelector(`[data-weekday="${d}"] [data-session-type="strength"] button`)!)
+    open(0)
+    pick('Tuesday')
+    expect(document.querySelector('[data-weekday="1"] [data-session-type="strength"]')).not.toBeNull()
+    open(4)
+    fireEvent.click(document.querySelector('[data-setup-out]')!)
+    fireEvent.click(document.querySelector('[data-build]')!)
+    expect(build.mock.calls[0][0].days).toEqual([1, 2])
+  })
+
+  it('sends someone to their GP when one applies, and saves nothing', () => {
+    const build = jest.fn()
+    render(<Setup draft={{ ...draft, goals: ['stronger'] }} onBuild={build} busy={false} error={null} />)
+    next()
+    next()
+    fireEvent.click(document.querySelector('[data-build]')!)
+    fireEvent.click(document.querySelector('[data-ready-some]')!)
+    expect(document.querySelector('[data-gp]')).toHaveTextContent('GP')
+    expect(build).not.toHaveBeenCalled()
+    fireEvent.click(document.querySelector('[data-gp-cleared]')!)
+    expect(build).toHaveBeenCalledTimes(1)
+  })
+
+  it('needs no gym days for someone who only runs', () => {
+    const build = jest.fn()
+    render(<Setup draft={{ ...draft, days: [], goals: ['run'], ownDays: true }} health={null} onBuild={build} busy={false} error={null} />)
+    next()
+    pick(/^Not running yet/)
+    next()
+    next()
+    fireEvent.click(document.querySelector('[data-build]')!)
+    expect(build).toHaveBeenCalledWith(expect.objectContaining({ days: [] }), expect.objectContaining({ base: 'none' }), false)
   })
 })
 
@@ -183,7 +270,7 @@ describe('a run', () => {
   })
 
   it('can’t take out a run day below the fewest the plan works with', () => {
-    const plan = running({ days: [1, 6] })
+    const plan = running({ days: [6] })
     sheet(plan, plan.sessions.find(isRun)!.id)
     expect(document.querySelector('[data-session-actions]')).not.toBeNull()
     expect(document.querySelector('[data-remove-session]')).toBeNull()
@@ -203,13 +290,29 @@ describe('a run', () => {
 describe('the card, the progress and the rest of the plan', () => {
   it('says the goal, the week and the day, with every week in words', async () => {
     const { container } = render(<RunningCard plan={running()} act={act()} busy={null} onSet={jest.fn()} />)
-    expect(container).toHaveTextContent('Week 1 of 14')
+    expect(container).toHaveTextContent('Running, week 1 of 14')
     expect(container).toHaveTextContent('Half marathon in 1:55:00')
     expect(container).toHaveTextContent('Race day: Sunday 11 April')
     fireEvent.click(screen.getByRole('button', { name: 'See every week' }))
     expect(container.querySelectorAll('[data-run-weeks] > li')).toHaveLength(14)
     expect(container.querySelector('[data-run-paces="recent"]')).toHaveTextContent('Goal pace')
     await clean(container)
+  })
+
+  it('has no end without a race: what’s getting better, and a run of their own added', async () => {
+    const plan = running({ mode: 'ongoing', aim: 'both', topKm: 16, raceOn: null, targetSec: null })
+    const doIt = act()
+    const { container } = render(<RunningCard plan={{ ...plan, runLog: [{ on: '2027-01-02', km: 5, sec: 1500, kind: 'easy', session: 'own-1' }] }} act={doIt} busy={null} onSet={jest.fn()} />)
+    expect(container).toHaveTextContent('Quicker and further, up to 16 km')
+    expect(container).toHaveTextContent('Every fourth week is lighter')
+    expect(container).not.toHaveTextContent(/week \d+ of/i)
+    expect(container.querySelector('[data-run-now="both"]')).toHaveTextContent('Longest run5 km')
+    expect(container.querySelector('[data-run-now="both"]')).toHaveTextContent('25:00')
+    await clean(container)
+    fireEvent.click(container.querySelector('[data-run-own]')!)
+    type(/Distance/, '6.5')
+    fireEvent.click(document.querySelector('[data-run-own-save]')!)
+    await waitFor(() => expect(doIt).toHaveBeenCalledWith({ action: 'log-run', on: '2027-01-04', km: 6.5, sec: null }))
   })
 
   it('says well done with their time, once', async () => {

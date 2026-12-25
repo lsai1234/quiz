@@ -3,7 +3,9 @@
  * a plan has to stay inside (whoever built it), and how long a session takes.
  * Pure.
  */
-import type { Exercise, Experience, Focus, PlannedExercise, Role } from './types'
+import type { Exercise, Experience, Focus, PlannedExercise, Role, TrainingPrefs } from './types'
+
+import { focusFor } from './goal-picks'
 
 export interface Dose {
   sets: number
@@ -69,6 +71,9 @@ export function doseFor(ex: Pick<Exercise, 'role' | 'unit'>, focus: Focus, exper
   if (experience === 'experienced' && ex.role === 'compound' && (focus === 'strength' || focus === 'muscle')) d.sets = Math.min(5, d.sets + 1)
   return d
 }
+
+/** What this exercise gets in their plan: from the goal it's there for (`focusFor`). */
+export const doseIn = (ex: Pick<Exercise, 'role' | 'unit'>, prefs: Pick<TrainingPrefs, 'focus' | 'goals' | 'experience'>): Dose => doseFor(ex, focusFor(ex, prefs), prefs.experience)
 
 /**
  * The bounds any plan must keep to, AI-built or not: the checker

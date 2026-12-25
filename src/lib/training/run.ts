@@ -18,6 +18,12 @@
  * ankles or hips gets easy runs only. When long runs are missed, the next one
  * steps back to what they've actually been running.
  *
+ * Without an event (`mode: 'ongoing'`) it goes in blocks of four weeks, three
+ * full and one lighter, and rolls on until they change it: no taper and no race
+ * week. What they're after decides what moves: nothing (`steady`), a faster run
+ * a week (`quicker`), the long run in small steps up to the longest they'd like
+ * (`further`), or both.
+ *
  * Someone starting from nothing runs and walks for eight weeks first. A race
  * too close for a safe build isn't planned at all: `runFit` says how many weeks
  * it needs (`minWeeks`).
@@ -41,17 +47,17 @@ import type {
   TrainingPrefs,
   Weekday,
 } from './types'
-import { RUN_BASES, RUN_DISTANCES } from './types'
+import { RUN_AIMS, RUN_BASES, RUN_DISTANCES } from './types'
 
 export const DISTANCE_KM: Record<RunDistance, number> = { '5k': 5, '10k': 10, half: 21.1, marathon: 42.2 }
 export const BASE_KM: Record<RunBase, number> = { none: 0, '3k': 3, '5k': 5, '10k': 10, '15k': 15 }
 /** Runs a week, by where they're starting from. */
 export const RUNS_PER_WEEK: Record<RunBase, { min: number; max: number }> = {
-  none: { min: 2, max: 3 },
-  '3k': { min: 2, max: 4 },
-  '5k': { min: 2, max: 5 },
-  '10k': { min: 2, max: 6 },
-  '15k': { min: 2, max: 6 },
+  none: { min: 1, max: 3 },
+  '3k': { min: 1, max: 4 },
+  '5k': { min: 1, max: 5 },
+  '10k': { min: 1, max: 6 },
+  '15k': { min: 1, max: 6 },
 }
 export const MAX_WEEKS = 52
 export const RUN_LOG_KEEP = 250
@@ -100,6 +106,19 @@ export function stepUp(km: number): number {
   if (km < 10) return 1
   return km < 16 ? 2 : 2.5
 }
+
+/** Running with no event at the end. */
+export const isOngoing = (s: Pick<RunSetup, 'mode'>): boolean => s.mode === 'ongoing'
+/** The long run grows. */
+const goesFurther = (s: Pick<RunSetup, 'aim'>) => s.aim === 'further' || s.aim === 'both'
+/** A faster run in the week. */
+const goesQuicker = (s: Pick<RunSetup, 'aim'>) => s.aim === 'quicker' || s.aim === 'both'
+/** The longest runs they can choose to work up to. */
+export const TOP_KM = [5, 8, 10, 13, 16, 21, 30] as const
+/** The ones worth offering from here; the first is what we suggest. */
+export const topChoices = (base: RunBase): number[] => TOP_KM.filter((km) => km > BASE_KM[base]).slice(0, 4)
+/** Weeks shown ahead when there's no last one. */
+const BLOCK = 4
 
 /** Aiming for a time, from 10 km or more: the longer peak and pace inside long runs. */
 const strong = (s: Pick<RunSetup, 'targetSec' | 'base'>) => s.targetSec != null && BASE_KM[s.base] >= 10
@@ -156,8 +175,26 @@ export interface RunWeek {
   longKm: number
 }
 
-/** Every week from the first to race week: its kind and its long run. */
-export function runWeeks(p: Pick<RunPlan, 'distance' | 'base' | 'targetSec' | 'weeks' | 'startedOn'>): RunWeek[] {
+/** Weeks 1 to `count` of running without an event: three full, one lighter, and round again. */
+function ongoingWeeks(p: Pick<RunPlan, 'aim' | 'topKm' | 'base' | 'startedOn'>, count: number): RunWeek[] {
+  const walk = p.base === 'none' ? WALK_WEEKS : 0
+  const from = BASE_KM[p.base] || 5
+  const rungs = goesFurther(p) ? ladder(from, Math.max(from, p.topKm ?? from)) : [from]
+  let full = 0
+  return Array.from({ length: Math.max(1, count) }, (_, i): RunWeek => {
+    const n = i + 1
+    const weekOf = addDays(p.startedOn, i * 7)
+    if (n <= walk) return { n, weekOf, kind: 'run-walk', longKm: 0 }
+    const now = rungs[Math.min(rungs.length - 1, Math.max(0, full - 1))]
+    if (n % BLOCK === 0) return { n, weekOf, kind: 'lighter', longKm: roundKm(now * 0.7) }
+    full++
+    return { n, weekOf, kind: 'build', longKm: rungs[Math.min(rungs.length - 1, full - 1)] }
+  })
+}
+
+/** Every week from the first to race week (or `through`, when it rolls on): its kind and its long run. */
+export function runWeeks(p: Pick<RunPlan, 'mode' | 'aim' | 'topKm' | 'distance' | 'base' | 'targetSec' | 'weeks' | 'startedOn'>, through?: number): RunWeek[] {
+  if (isOngoing(p)) return ongoingWeeks(p, through ?? BLOCK * 2)
   const taper = TAPER[p.distance]
   const walk = p.base === 'none' ? (p.distance === '5k' ? p.weeks - 1 : WALK_WEEKS) : 0
   const b = Math.max(0, p.weeks - 1 - taper.length - walk)
@@ -339,10 +376,10 @@ export function easierRun(w: RunWorkout, s: PaceFrom): RunWorkout {
 
 /* ── A week of runs ─────────────────────────────────────────────────────── */
 
-/** The Monday-first week the plan is in, from 1; null before it starts or after race week. */
-export function runWeekOn(p: Pick<RunPlan, 'startedOn' | 'weeks'>, monday: string): number | null {
+/** The Monday-first week the plan is in, from 1; null before it starts or after race week. It rolls on without an event. */
+export function runWeekOn(p: Pick<RunPlan, 'mode' | 'startedOn' | 'weeks'>, monday: string): number | null {
   const n = weeksBetween(p.startedOn, monday) + 1
-  return n >= 1 && n <= p.weeks ? n : null
+  return n >= 1 && (isOngoing(p) || n <= p.weeks) ? n : null
 }
 
 export const raceDayOf = (p: Pick<RunPlan, 'raceOn' | 'startedOn' | 'weeks' | 'longDay'>): string => p.raceOn ?? addDays(p.startedOn, (p.weeks - 1) * 7 + p.longDay)
@@ -391,11 +428,11 @@ export interface PlannedRun {
 export function runsForWeek({ run, prefs, gym = new Map(), log = null, busy = false }: WeekInput, monday: string): PlannedRun[] {
   const n = runWeekOn(run, monday)
   if (n === null) return []
-  const weeks = runWeeks(run)
+  const weeks = runWeeks(run, isOngoing(run) ? n : undefined)
   const week = weeks[n - 1]
   const easySec = secPerKm('easy', run)
   // Midweek runs keep to their time per session; a half or a marathon asks for 45 minutes at least.
-  const floor = run.distance === 'half' || run.distance === 'marathon' ? 45 : 30
+  const floor = !isOngoing(run) && (run.distance === 'half' || run.distance === 'marathon') ? 45 : 30
   const midMinutes = busy ? 30 : Math.max(prefs.minutes, floor)
   const midKm = Math.min(12, (midMinutes * 60) / easySec)
 
@@ -425,6 +462,21 @@ export function runsForWeek({ run, prefs, gym = new Map(), log = null, busy = fa
   const into = build.findIndex((w) => w.n === n)
   const settled = BASE_KM[run.base] >= 5 ? 1 : 4
   const canPush = !busy && week.kind !== 'lighter' && eased === planned && !prefs.avoid.some((a) => EASY_ONLY.includes(a)) && (into >= settled || week.kind === 'taper')
+
+  if (isOngoing(run)) {
+    const push = canPush && goesQuicker(run)
+    const turn = build.slice(0, Math.max(0, into)).filter((w) => w.kind === 'build').length
+    // Harder a little at a time over the first few blocks, and never at a race pace: there's no race.
+    const through = Math.min(0.65, turn * 0.07)
+    // One run a week: getting quicker, it has the pace in it; both, it takes turns with the long one.
+    if (others.length === 0) {
+      if (!push || (run.aim === 'both' && turn % 2 === 0)) return [long]
+      return [{ day: run.longDay, workout: paceSession(run, run.aim === 'both' ? Math.floor(turn / 2) : turn, through, clamp(eased, 5, midKm + 1)) }]
+    }
+    const hard = push ? paceDay(run, others, gym) : null
+    return [...others.map((day): PlannedRun => ({ day, workout: day === hard ? paceSession(run, turn, through, clamp(eased * 0.6, 5, midKm + 1)) : plain('easy', Math.max(2, easyKm)) })), long].sort((a, b) => a.day - b.day)
+  }
+
   // Two runs a week: the other one takes turns, a week easy and a week with some pace.
   const push = canPush && others.length > 0 && (others.length > 1 || n % 2 === 0)
   const hard = push ? paceDay(run, others, gym) : null
@@ -531,7 +583,17 @@ export function suggestRunDays(gym: readonly Weekday[], count: number): { days: 
   return { days: best!.days, longDay: best!.longDay }
 }
 
-/** The Monday a plan set up today starts: this week while the long run is still to come, else the next. */
+/** The Monday a plan set up today starts: this week, from their next running day, while there's one still to come. */
+export function startsFrom(today: string, days: readonly Weekday[]): string {
+  const monday = mondayOn(today)
+  return days.some((d) => d >= weekdayOn(today)) ? monday : addDays(monday, 7)
+}
+
+/**
+ * The first week that counts towards being ready for a race: this one while the
+ * long run is still to come, else the next. Only for how soon a race can be;
+ * the running itself starts on their next day (`startsFrom`).
+ */
 export function startMonday(today: string, longDay: Weekday): string {
   const monday = mondayOn(today)
   return weekdayOn(today) <= Math.min(longDay, 3) ? monday : addDays(monday, 7)
@@ -553,7 +615,11 @@ const timeOk = (sec: number, d: RunDistance) => sec / DISTANCE_KM[d] >= PACE_LIM
  * point: new days or a new time carry on from the week they've reached.
  */
 export function carriesOn(s: RunSetup, was: RunPlan | null | undefined, today: string): was is RunPlan {
-  return Boolean(was && !was.done && was.distance === s.distance && was.base === s.base && was.raceOn === s.raceOn && mondayOn(today) <= addDays(was.startedOn, (was.weeks - 1) * 7))
+  if (isOngoing(s)) {
+    // The aim decides what grows, so a new one starts its own block from where they are now.
+    return Boolean(was && isOngoing(was) && was.base === s.base && was.aim === s.aim && (was.topKm ?? null) === (s.topKm ?? null))
+  }
+  return Boolean(was && !isOngoing(was) && !was.done && was.distance === s.distance && was.base === s.base && was.raceOn === s.raceOn && mondayOn(today) <= addDays(was.startedOn, (was.weeks - 1) * 7))
 }
 
 /** What's wrong with a setup, or null when it can be planned. `was`: the plan it changes, whose race day is already set. */
@@ -562,6 +628,7 @@ export function runProblem(s: RunSetup, today: string, was?: RunPlan | null): Ru
   if (s.days.length < per.min || s.days.length > per.max || !s.days.includes(s.longDay)) return 'days'
   if (s.targetSec != null && !timeOk(s.targetSec, s.distance)) return 'time'
   if (s.recent && !timeOk(s.recent.sec, s.recent.distance)) return 'recent'
+  if (isOngoing(s)) return null
   if (s.raceOn && !carriesOn(s, was, today)) {
     if (s.raceOn < soonestRace(s, today)) return 'too-soon'
     if (weeksBetween(startMonday(today, s.longDay), mondayOn(s.raceOn)) + 1 > MAX_WEEKS) return 'too-far'
@@ -573,23 +640,31 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/
 const isDate = (v: unknown): v is string => typeof v === 'string' && ISO.test(v) && !Number.isNaN(at(v)) && ymd(at(v)) === v
 const seconds = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 100_000 ? Math.round(v) : null)
 
+/** Without an event: the distance their faster runs are shaped for. */
+export const shapedFor = (base: RunBase): RunDistance => (BASE_KM[base] >= 10 ? '10k' : '5k')
+/** The longest run they'd like, within what we offer; the first step up from here without one. */
+export const topFor = (base: RunBase, want: unknown): number => TOP_KM.find((km) => km === want && km >= BASE_KM[base]) ?? topChoices(base)[0]
+
 /** A setup from outside, made safe; null when it isn't one. Whether it can be planned is `runProblem`. */
 export function normaliseRun(raw: unknown): RunSetup | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
-  const distance = RUN_DISTANCES.find((d) => d === r.distance)
   const base = RUN_BASES.find((b) => b === r.base)
+  const ongoing = r.mode === 'ongoing'
+  const distance = ongoing && base ? shapedFor(base) : RUN_DISTANCES.find((d) => d === r.distance)
   if (!distance || !base || !Array.isArray(r.days)) return null
   const days = [...new Set(r.days.filter((d): d is Weekday => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b)
   if (!days.length) return null
   const rec = r.recent && typeof r.recent === 'object' ? (r.recent as Record<string, unknown>) : null
   const recDistance = RUN_DISTANCES.find((d) => d === rec?.distance)
   const recSec = seconds(rec?.sec)
+  const aim = RUN_AIMS.find((a) => a === r.aim) ?? 'steady'
   return {
+    ...(ongoing ? { mode: 'ongoing' as const, aim, ...(goesFurther({ aim }) ? { topKm: topFor(base, r.topKm) } : {}) } : {}),
     distance,
     base,
-    targetSec: seconds(r.targetSec),
-    raceOn: isDate(r.raceOn) ? r.raceOn : null,
+    targetSec: ongoing ? null : seconds(r.targetSec),
+    raceOn: !ongoing && isDate(r.raceOn) ? r.raceOn : null,
     recent: recDistance && recSec ? { distance: recDistance, sec: recSec } : null,
     days,
     longDay: days.includes(r.longDay as Weekday) ? (r.longDay as Weekday) : days[days.length - 1],
@@ -603,7 +678,8 @@ export function normaliseRun(raw: unknown): RunSetup | null {
  */
 export function newRunPlan(s: RunSetup, today: string, was?: RunPlan | null): RunPlan {
   if (carriesOn(s, was, today)) return { ...s, startedOn: was.startedOn, weeks: was.weeks, setOn: was.setOn, done: null }
-  const startedOn = startMonday(today, s.longDay)
+  const startedOn = startsFrom(today, s.days)
+  if (isOngoing(s)) return { ...s, startedOn, weeks: 0, setOn: today, done: null }
   const weeks = s.raceOn ? weeksBetween(startedOn, mondayOn(s.raceOn)) + 1 : usualWeeks(s)
   return { ...s, startedOn, weeks, setOn: today, done: null }
 }
@@ -629,6 +705,13 @@ export interface RunMilestone {
 /** The first run, each new furthest on the way, and the day itself. Never a streak. */
 export function runMilestones(plan: Pick<TrainingPlan, 'runLog'>, run: RunPlan): RunMilestone[] {
   const log = (plan.runLog ?? []).filter((e) => e.on >= run.startedOn).sort((a, b) => a.on.localeCompare(b.on))
+  if (isOngoing(run)) {
+    const to = goesFurther(run) ? (run.topKm ?? 0) : run.base === 'none' ? 5 : 0
+    return [
+      { id: 'first', kind: 'first', on: log[0]?.on ?? null },
+      ...[3, 5, 8, 10, 13, 16, 21, 25, 30].filter((km) => km > BASE_KM[run.base] && km <= to).map((km) => ({ id: `km-${km}`, kind: 'km' as const, km, on: log.find((e) => e.km >= km)?.on ?? null })),
+    ]
+  }
   const peak = Math.max(0, ...runWeeks(run).map((w) => w.longKm))
   const marks = [3, 5, 8, 10, 15, 20, 25, 30].filter((km) => km > BASE_KM[run.base] && km <= peak && km < DISTANCE_KM[run.distance])
   // From nothing to 5K: the run-walk weeks have no long run, so 3 km is the mark on the way.
@@ -640,10 +723,16 @@ export function runMilestones(plan: Pick<TrainingPlan, 'runLog'>, run: RunPlan):
   ]
 }
 
-/** Kilometres run, week by week, against the plan's; from week 1 to this one or race week. */
-export function runTotals(plan: TrainingPlan, run: RunPlan): { n: number; weekOf: string; kind: RunWeekKind; planned: number; done: number }[] {
+/**
+ * Kilometres run, week by week, against the plan's: the whole plan to race
+ * week; without an event, the last block, this one and the next.
+ */
+export function runTotals(plan: Pick<TrainingPlan, 'sessions' | 'weekOf' | 'runLog'> & { run?: RunPlan | null; prefs: Pick<TrainingPrefs, 'minutes' | 'avoid'> }, run: RunPlan): { n: number; weekOf: string; kind: RunWeekKind; planned: number; done: number }[] {
   const gym = gymDays(plan.sessions)
-  return runWeeks(run).map((w) => ({
+  const now = runWeekOn(run, plan.weekOf) ?? 1
+  const first = isOngoing(run) ? Math.max(1, (Math.ceil(now / BLOCK) - 2) * BLOCK + 1) : 1
+  const weeks = isOngoing(run) ? runWeeks(run, (Math.ceil(now / BLOCK) + 1) * BLOCK).slice(first - 1) : runWeeks(run)
+  return weeks.map((w) => ({
     n: w.n,
     weekOf: w.weekOf,
     kind: w.kind,
@@ -659,8 +748,9 @@ export interface RunStatus {
   kind: RunWeekKind | null
   /** Starts on a Monday still to come. */
   startsOn: string | null
-  raceOn: string
-  /** Race day done, or its week gone by. */
+  /** Race day; null when it rolls on. */
+  raceOn: string | null
+  /** Race day done, or its week gone by; never when it rolls on. */
   finished: boolean
 }
 
@@ -669,9 +759,25 @@ export function runStatus(plan: Pick<TrainingPlan, 'weekOf'>, run: RunPlan): Run
   return {
     week,
     weeks: run.weeks,
-    kind: week ? runWeeks(run)[week - 1].kind : null,
+    kind: week ? runWeeks(run, isOngoing(run) ? week : undefined)[week - 1].kind : null,
     startsOn: plan.weekOf < run.startedOn ? run.startedOn : null,
-    raceOn: raceDayOf(run),
-    finished: Boolean(run.done) || (week === null && plan.weekOf > run.startedOn),
+    raceOn: isOngoing(run) ? null : raceDayOf(run),
+    finished: !isOngoing(run) && (Boolean(run.done) || (week === null && plan.weekOf > run.startedOn)),
   }
+}
+
+/* ── What's getting better ──────────────────────────────────────────────── */
+
+/** Their times over about 3 or 5 km, oldest first: the longer one once they have it. */
+export function timedRuns(log: readonly RunEntry[]): { km: 3 | 5; times: { on: string; sec: number }[] } | null {
+  const over = (km: 3 | 5) => log.filter((e) => e.sec != null && e.km >= km && e.km <= km * 1.06).map((e) => ({ on: e.on, sec: Math.round((e.sec! / e.km) * km) })).sort((a, b) => a.on.localeCompare(b.on))
+  const five = over(5)
+  if (five.length) return { km: 5, times: five }
+  const three = over(3)
+  return three.length ? { km: 3, times: three } : null
+}
+
+/** A run they did on their own, added to the log: no session behind it. */
+export function addOwnRun(plan: TrainingPlan, entry: { on: string; km: number; sec: number | null }, id: string): RunEntry[] {
+  return [{ ...entry, kind: 'easy' as const, session: `own-${id}` }, ...(plan.runLog ?? [])].sort((a, b) => b.on.localeCompare(a.on)).slice(0, RUN_LOG_KEEP)
 }

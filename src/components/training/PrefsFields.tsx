@@ -7,12 +7,12 @@ import {
   AREA_COPY,
   EQUIPMENT_COPY,
   EXPERIENCE_COPY,
-  FOCUS_COPY,
   SPLIT_COPY,
   TRAINING_COPY as C,
   WEEKDAY_LONG,
   WEEKDAY_SHORT,
 } from '@/lib/training/copy'
+import { onlyMobility } from '@/lib/training/goal-picks'
 import { ACTIVITIES } from '@/lib/training/library'
 import type { PrefsDraft } from '@/lib/training/prefs'
 import {
@@ -20,7 +20,6 @@ import {
   AREAS,
   EQUIPMENT,
   EXPERIENCES,
-  FOCUSES,
   MINUTES,
   SPLITS,
   WEEKDAYS,
@@ -66,6 +65,15 @@ export function DayToggles({ value, onChange, label: name }: { value: Weekday[];
           </Button>
         )
       })}
+    </div>
+  )
+}
+
+/** One day of the seven: where something goes. */
+export function DayPicker({ value, onChange, label: name }: { value: Weekday; onChange: (d: Weekday) => void; label: string }) {
+  return (
+    <div className="hub-days">
+      <Segmented label={name} columns="wrap" value={value} onChange={onChange} options={WEEKDAYS.map((d) => ({ value: d, label: WEEKDAY_SHORT[d].slice(0, 2), ariaLabel: WEEKDAY_LONG[d] }))} />
     </div>
   )
 }
@@ -171,8 +179,8 @@ export function ActivitiesField({
   )
 }
 
-/** Everything but the activities. */
-export function PrefsFields({ value, onChange }: { value: PrefsDraft; onChange: (next: PrefsDraft) => void }) {
+/** Everything but the goals and the activities. `setup`: the first time, without how the week is split. */
+export function PrefsFields({ value, onChange, setup = false }: { value: PrefsDraft; onChange: (next: PrefsDraft) => void; setup?: boolean }) {
   const set = <K extends keyof PrefsDraft>(k: K, v: PrefsDraft[K]) => onChange({ ...value, [k]: v })
   return (
     <div style={stack('var(--space-6)')}>
@@ -182,16 +190,7 @@ export function PrefsFields({ value, onChange }: { value: PrefsDraft; onChange: 
       <Field title={C.minutesLabel}>
         <Segmented label={C.minutesLabel} columns={4} value={value.minutes} onChange={(m) => set('minutes', m)} options={MINUTES.map((m) => ({ value: m, label: C.minutesOption(m) }))} />
       </Field>
-      <Field title={C.focusLabel}>
-        <Segmented
-          label={C.focusLabel}
-          columns={2}
-          value={value.focus}
-          onChange={(f) => set('focus', f)}
-          options={FOCUSES.map((f) => ({ value: f, label: FOCUS_COPY[f].label, sub: FOCUS_COPY[f].sub }))}
-        />
-      </Field>
-      {value.focus !== 'mobility' && (
+      {!setup && !onlyMobility(value) && (
         <Field title={C.splitLabel}>
           <Segmented
             label={C.splitLabel}

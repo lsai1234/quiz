@@ -82,7 +82,7 @@ export function SessionSheet({
 
   return (
     <Modal onClose={onClose} presentation="sheet" size="md" label={`${WEEKDAY_LONG[session.day]}: ${sessionTitle(session)}`}>
-      <ModalHeader eyebrow={WEEKDAY_LONG[session.day]} title={sessionTitle(session)} subtitle={sessionSummary(session)} />
+      <ModalHeader eyebrow={WEEKDAY_LONG[session.day]} title={sessionTitle(session)} subtitle={sessionSummary(session, plan.prefs)} />
       <ModalBody>
         {detail ? (
           <ExerciseDetail

@@ -3,16 +3,19 @@
  * function takes a plan and returns a new one.
  */
 import { applyProgrammeWeek } from './programme'
-import { doseFor } from './dose'
+import { doseIn } from './dose'
+import { addsMobility, focusOf } from './goal-picks'
 import {
   activityId,
   alternativesFor,
   buildWeek,
   fillSession,
   fits,
+  mobilityMoves,
   mondayOf,
   rebuildActivities,
   sortSessions,
+  splitMobility,
   strengthSession,
   strengthWeek,
   templatesFor,
@@ -106,7 +109,7 @@ function redose(s: StrengthSession, prefs: TrainingPrefs): StrengthSession {
     exercises: s.exercises.map((p) => {
       const ex = exerciseById(p.id)
       if (!ex) return p
-      const d = doseFor(ex, prefs.focus, prefs.experience)
+      const d = doseIn(ex, prefs)
       return { ...p, ...d, doneSets: Math.min(p.doneSets, d.sets) }
     }),
   }
@@ -122,16 +125,19 @@ function refit(s: StrengthSession, prefs: TrainingPrefs): StrengthSession {
       continue
     }
     const alt = alternativesFor(p.id, prefs, kept.map((k) => k.id).concat(s.exercises.map((e) => e.id)))[0]
-    if (alt) kept.push({ id: alt.id, ...doseFor(alt, prefs.focus, prefs.experience), doneSets: 0 })
+    if (alt) kept.push({ id: alt.id, ...doseIn(alt, prefs), doneSets: 0 })
   }
   return { ...s, warmup: warmupFor(s.template, prefs), exercises: kept }
 }
 
 /** Fit a session to their length: take from the end, or fill from the template. */
 function resize(s: StrengthSession, prefs: TrainingPrefs, seed: number): StrengthSession {
+  const { main, mobility } = splitMobility(s.template, s.exercises)
   const full = fillSession(s.template, prefs, seed, new Map(), [])
-  if (full.length <= s.exercises.length) return { ...s, exercises: s.exercises.slice(0, full.length) }
-  return { ...s, exercises: fillSession(s.template, prefs, seed, new Map(), s.exercises) }
+  const fitted = full.length <= main.length ? main.slice(0, full.length) : fillSession(s.template, prefs, seed, new Map(), main)
+  // The mobility after it isn't part of its length: there when they want to move better.
+  const after = !addsMobility(prefs) || s.template === 'mobility' ? [] : mobility.length ? mobility : mobilityMoves(prefs, seed + s.day * 3, new Map(), s.warmup)
+  return { ...s, exercises: [...fitted, ...after] }
 }
 
 /** New training sessions for the setup, keeping the activities they chose. */
@@ -142,7 +148,10 @@ function rebuildStrength(plan: TrainingPlan, prefs: TrainingPrefs, seed: number)
 /** A session that was done stays done if the same thing is still on the same day. */
 function keepDone(plan: TrainingPlan, s: Session): Session {
   const was = plan.sessions.find((o) => o.id === s.id && o.day === s.day)
-  return was?.done ? { ...s, done: true } : s
+  if (was?.done) return { ...s, done: true }
+  // A gym session they've done is the one they did, whatever the new week has on that day.
+  const did = s.type === 'strength' ? plan.sessions.find((o) => o.type === 'strength' && o.done && o.day === s.day) : undefined
+  return did ?? s
 }
 
 export type PrefsPatch = Partial<Omit<TrainingPrefs, 'activities'>>
@@ -155,14 +164,18 @@ export function changePrefs(plan: TrainingPlan, change: PrefsPatch, now: Date): 
     if (JSON.stringify(change[k]) !== JSON.stringify(plan.prefs[k])) Object.assign(patch, { [k]: change[k] })
   }
   if (Object.keys(patch).length === 0) return plan
+  // The first goal sets the focus; a focus on its own (from before the list) drops the list.
+  if (patch.goals) patch.focus = focusOf(patch.goals)
+  else if (patch.focus) patch.goals = undefined
   const prefs: TrainingPrefs = { ...plan.prefs, ...patch }
   const seed = plan.seed
   let sessions = plan.sessions
 
   const daysChanged = patch.days && patch.days.join() !== plan.prefs.days.join()
   const splitChanged = patch.split && patch.split !== plan.prefs.split
+  const aims = Boolean(patch.focus || patch.goals)
   const templatesChanged =
-    patch.focus && templatesFor(prefs, prefs.days.length).join() !== templatesFor(plan.prefs, plan.prefs.days.length).join()
+    aims && templatesFor(prefs, prefs.days.length).join() !== templatesFor(plan.prefs, plan.prefs.days.length).join()
 
   if (splitChanged || templatesChanged || (daysChanged && patch.days!.length !== plan.prefs.days.length)) {
     sessions = rebuildStrength(plan, prefs, seed)
@@ -179,11 +192,11 @@ export function changePrefs(plan: TrainingPlan, change: PrefsPatch, now: Date): 
       sessions = sessions.map((s) => (s.type === 'strength' ? refit(s, prefs) : s))
       if (patch.avoid) sessions = [...strength(sessions), ...rebuildActivities(prefs)]
     }
-    if (patch.focus || patch.experience) sessions = sessions.map((s) => (s.type === 'strength' ? redose(s, prefs) : s))
-    if (patch.minutes || patch.focus || patch.equipment || patch.avoid) {
+    if (aims || patch.experience) sessions = sessions.map((s) => (s.type === 'strength' ? redose(s, prefs) : s))
+    if (patch.minutes || aims || patch.equipment || patch.avoid) {
       sessions = sessions.map((s) => (s.type === 'strength' ? resize(s, prefs, seed) : s))
     }
-    if (patch.focus) sessions = [...strength(sessions), ...rebuildActivities(prefs)]
+    if (aims) sessions = [...strength(sessions), ...rebuildActivities(prefs)]
     sessions = sortSessions(sessions)
   }
   return stamp(withRuns({ ...plan, prefs, sessions, source: sessions === plan.sessions ? plan.source : 'rules' }), now)
@@ -260,7 +273,7 @@ export function swapExercise(plan: TrainingPlan, sessionId: string, fromId: stri
   const others = s.exercises.filter((p) => p.id !== fromId).map((p) => p.id)
   const to = alternativesFor(fromId, plan.prefs, others).find((e) => e.id === toId)
   if (!to) return null
-  const exercises = s.exercises.map((p) => (p.id === fromId ? { id: to.id, ...doseFor(to, plan.prefs.focus, plan.prefs.experience), doneSets: 0 } : p))
+  const exercises = s.exercises.map((p) => (p.id === fromId ? { id: to.id, ...doseIn(to, plan.prefs), doneSets: 0 } : p))
   return stamp({ ...plan, sessions: plan.sessions.map((x) => (x.id === sessionId ? { ...s, exercises } : x)) }, now)
 }
 

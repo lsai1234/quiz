@@ -24,6 +24,7 @@ interface Item {
 interface View {
   enabled: boolean
   phases: { coaching: boolean; video: boolean; programmes: boolean }
+  healthQuestions: boolean
   plans: number
   items: Item[]
 }
@@ -122,6 +123,22 @@ export function TrainingSettings() {
               data-phase={p.key}
             />
           ))}
+        </div>
+      </Card>
+
+      <Card elevation={1}>
+        <div style={{ display: 'grid', gap: 'var(--space-3)' }} data-health-check>
+          <h2 style={HEADING}>Before a first plan</h2>
+          <p style={BODY}>
+            Every member sees the health line under their week: “Train at your own level…”. With this on, they’re also shown the seven standard questions as one list, and either say none apply or are
+            sent to their GP. We keep that they did it, when, and which wording; never an answer.
+          </p>
+          <Checkbox
+            label="Ask the seven health questions"
+            hint="Leave this on until your insurer has said in writing that the line alone is enough. Off, the line is all that’s shown."
+            checked={view.healthQuestions}
+            onChange={(e) => void post({ services: { healthQuestions: e.target.checked } }).catch((err) => setError(err.message))}
+          />
         </div>
       </Card>
 

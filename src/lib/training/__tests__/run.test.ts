@@ -1,6 +1,7 @@
 import { addActivity, changePrefs, moveSession, newPlan, rebuildWeek, removeSession, rollWeek, setDone, setLighter, setRun, setRunResult, setWeekMode } from '../edit'
 import {
   addDays,
+  addOwnRun,
   BASE_KM,
   DISTANCE_KM,
   equivalentSec,
@@ -27,6 +28,8 @@ import {
   stepUp,
   suggestRunDays,
   targetIsAhead,
+  timedRuns,
+  topChoices,
   usualWeeks,
   weekdayOn,
 } from '../run'
@@ -228,9 +231,11 @@ describe('around everything else they set', () => {
     expect(moveSession(plan, 'r-6', 3, MON).run).toMatchObject({ days: [1, 3, 6], longDay: 3 })
     const fewer = removeSession(plan, 'r-1', MON)
     expect(fewer.run!.days).toEqual([3, 6])
-    // Two is the least it works with.
-    expect(removeSession(fewer, 'r-3', MON)).toBe(fewer)
-    expect(RUNS_PER_WEEK['10k'].min).toBe(2)
+    // One is the least it works with.
+    const one = removeSession(fewer, 'r-3', MON)
+    expect(one.run!.days).toEqual([6])
+    expect(removeSession(one, 'r-6', MON)).toBe(one)
+    expect(RUNS_PER_WEEK['10k'].min).toBe(1)
   })
 
   it('shortens the runs in a busy week and keeps them while they’re away', () => {
@@ -267,17 +272,19 @@ describe('around everything else they set', () => {
     expect(runsOf(rollWeek(planWith(), week(6))).some((s) => s.run.eased)).toBe(false)
   })
 
-  it('leaves out the days gone when it’s set up part-way through a week, or starts on Monday', () => {
+  it('leaves out the days gone when it’s set up part-way through a week, or starts on Monday when none are left', () => {
     const wed = planWith({}, {}, day(2))
     expect(runsOf(wed).map((s) => s.day)).toEqual([3, 6])
     expect(missedSessions(wed, 2, wed.weekOf).filter(isRun)).toEqual([])
-    const fri = planWith({}, {}, day(4))
+    // Friday still has Sunday's run in it.
+    expect(runsOf(planWith({}, {}, day(4))).map((s) => s.day)).toEqual([6])
+    const fri = planWith({ days: [1, 3], longDay: 3 }, {}, day(4))
     expect(fri.run!.startedOn).toBe('2027-01-11')
     expect(runsOf(fri)).toEqual([])
     expect(runStatus(fri, fri.run!)).toMatchObject({ week: null, startsOn: '2027-01-11', finished: false })
     // The suggested walk stays until it starts.
     expect(fri.sessions.some((s) => s.type === 'activity' && s.suggested)).toBe(true)
-    expect(runsOf(rollWeek(fri, week(2)))).toHaveLength(3)
+    expect(runsOf(rollWeek(fri, week(2)))).toHaveLength(2)
   })
 })
 
@@ -360,4 +367,82 @@ describe('the calendar', () => {
 
 it('has a pace for every effort, for working out times', () => {
   for (const e of ['walk', 'easy', 'steady', 'tempo', 'fast', 'goal', 'hill'] as const) for (const b of RUN_BASES) expect(secPerKm(e, setup({ base: b }))).toBeGreaterThan(150)
+})
+
+describe('running without an event', () => {
+  const on = (aim: NonNullable<RunSetup['aim']>, over: Partial<RunSetup> = {}): RunSetup => normaliseRun({ mode: 'ongoing', aim, base: '5k', days: [1, 3, 6], longDay: 6, ...over })!
+  const kinds = (s: RunSetup, n: number) => runsForWeek({ run: newRunPlan(s, '2027-01-04'), prefs: { minutes: 45, avoid: [] } }, addDays('2027-01-04', (n - 1) * 7)).map((r) => r.workout.kind)
+  const PACE = ['steady', 'hills', 'tempo', 'intervals']
+
+  it('starts on the next running day, three a week, with no race', () => {
+    // A Tuesday: Sophie runs today.
+    const plan = setRun(newPlan('u1', prefs, day(1)), on('steady'), day(1))
+    expect(runsOf(plan).map((s) => s.day)).toEqual([1, 3, 6])
+    expect(plan.run).toMatchObject({ mode: 'ongoing', aim: 'steady', raceOn: null, targetSec: null, weeks: 0, startedOn: '2027-01-04' })
+    expect(runStatus(plan, plan.run!)).toMatchObject({ week: 1, raceOn: null, finished: false })
+  })
+
+  it('rolls on: three full weeks and a lighter one, never a taper or a race', () => {
+    for (const aim of ['steady', 'quicker', 'further', 'both'] as const) {
+      for (const base of RUN_BASES) {
+        const run = newRunPlan(on(aim, { base, topKm: topChoices(base)[2] }), '2027-01-04')
+        const weeks = runWeeks(run, 60)
+        expect(weeks).toHaveLength(60)
+        const after = weeks.filter((w) => w.kind !== 'run-walk')
+        expect(after.every((w) => w.kind === (w.n % 4 === 0 ? 'lighter' : 'build'))).toBe(true)
+        expect(runWeekOn(run, addDays('2027-01-04', 7 * 300))).toBe(301)
+        // Whatever week they're in, the same week looks the same.
+        expect(runWeeks(run, 13)).toEqual(weeks.slice(0, 13))
+        const full = after.filter((w) => w.kind === 'build').map((w) => w.longKm)
+        for (let i = 1; i < full.length; i++) expect(full[i] - full[i - 1]).toBeLessThanOrEqual(stepUp(full[i - 1]) + 0.01)
+        const top = Math.max(...full)
+        expect(top).toBe(aim === 'further' || aim === 'both' ? run.topKm : BASE_KM[base] || 5)
+        for (const w of weeks) expect(runsForWeek({ run, prefs: { minutes: 45, avoid: [] } }, w.weekOf).map((r) => r.day)).toEqual([1, 3, 6])
+      }
+    }
+  })
+
+  it('has a faster run only for getting quicker, and none in a lighter week', () => {
+    const fast = (s: RunSetup, n: number) => kinds(s, n).filter((k) => PACE.includes(k)).length
+    expect([2, 3, 5, 6].map((n) => fast(on('quicker'), n))).toEqual([1, 1, 1, 1])
+    expect([2, 3, 5, 6].map((n) => fast(on('both'), n))).toEqual([1, 1, 1, 1])
+    expect([2, 3, 5, 6].map((n) => fast(on('steady'), n))).toEqual([0, 0, 0, 0])
+    expect([2, 3, 5, 6].map((n) => fast(on('further'), n))).toEqual([0, 0, 0, 0])
+    expect(fast(on('quicker'), 4)).toBe(0)
+    const knees = newRunPlan(on('both'), '2027-01-04')
+    for (const w of runWeeks(knees, 12)) expect(runsForWeek({ run: knees, prefs: { minutes: 45, avoid: ['knees'] } }, w.weekOf).every((r) => ['easy', 'long'].includes(r.workout.kind))).toBe(true)
+  })
+
+  it('works on one run a week, taking turns for quicker and further', () => {
+    const one = { days: [6], longDay: 6 } as Partial<RunSetup>
+    expect(runProblem(on('both', one), '2027-01-04')).toBeNull()
+    const seen = [2, 3, 5, 6, 7].map((n) => kinds(on('both', one), n))
+    expect(seen.every((k) => k.length === 1)).toBe(true)
+    expect(seen.some((k) => k[0] === 'long') && seen.some((k) => PACE.includes(k[0]))).toBe(true)
+  })
+
+  it('starts a block again for a new aim, and carries on for new days', () => {
+    const plan = rollWeek(setRun(newPlan('u1', prefs, MON), on('steady'), MON), week(9))
+    expect(setRun(plan, on('steady', { days: [2, 5], longDay: 5 }), week(9)).run!.startedOn).toBe('2027-01-04')
+    expect(setRun(plan, on('further'), week(9)).run!.startedOn).toBe('2027-03-01')
+    // To an event and back.
+    const event = setRun(plan, setup(), week(9))
+    expect(event.run!.weeks).toBeGreaterThan(0)
+    expect(setRun(event, on('steady'), week(9)).run).toMatchObject({ mode: 'ongoing', weeks: 0 })
+  })
+
+  it('shows the last block, this one and the next; and marks firsts, never a finish', () => {
+    const plan = rollWeek(setRun(newPlan('u1', prefs, MON), on('further', { topKm: 10 }), MON), week(10))
+    expect(runTotals(plan, plan.run!).map((r) => r.n)).toEqual([5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
+    expect(runMilestones(plan, plan.run!).map((m) => m.id)).toEqual(['first', 'km-8', 'km-10'])
+  })
+
+  it('keeps a run of their own, and their times over 3 or 5 km', () => {
+    const plan = planWith()
+    const runLog = addOwnRun(plan, { on: '2027-01-02', km: 5.1, sec: 1530 }, 'a')
+    expect(runLog[0]).toMatchObject({ session: 'own-a', km: 5.1 })
+    expect(timedRuns(runLog)).toEqual({ km: 5, times: [{ on: '2027-01-02', sec: 1500 }] })
+    expect(timedRuns([{ on: '2027-01-01', km: 3, sec: 1000, kind: 'easy', session: 'x' }])!.km).toBe(3)
+    expect(timedRuns([])).toBeNull()
+  })
 })

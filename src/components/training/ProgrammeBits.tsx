@@ -30,11 +30,12 @@ const KIND_TONE: Record<WeekKind, string> = {
 
 /* ── Programme ─────────────────────────────────────────────────────────────── */
 
-export function ProgrammeCard({ plan, trainer, act, busy }: { plan: TrainingPlan; trainer: string | null; act: Act; busy: string | null }) {
+/** The programme they're on; `offer` is the way to start one (in "Your goals"). */
+export function ProgrammeCard({ plan, trainer, act, busy, offer = false }: { plan: TrainingPlan; trainer: string | null; act: Act; busy: string | null; offer?: boolean }) {
   const [weeks, setWeeks] = useState<8 | 12>(8)
   const p = plan.programme
-  if (p?.endedOn) return null
-  const status = p ? programmeStatus(p, plan.weekOf) : null
+  if (offer ? p && !p.endedOn : !p || p.endedOn) return null
+  const status = p && !p.endedOn ? programmeStatus(p, plan.weekOf) : null
 
   if (!p || !status) {
     return (
@@ -164,7 +165,8 @@ function milestoneLabel(m: Milestone, lift: string): string {
   }
 }
 
-export function GoalCard({ plan, act, busy }: { plan: TrainingPlan; act: Act; busy: string | null }) {
+/** The target they set; `offer` is the way to set one (in "Your goals"). */
+export function GoalCard({ plan, act, busy, offer = false }: { plan: TrainingPlan; act: Act; busy: string | null; offer?: boolean }) {
   const [choosing, setChoosing] = useState(false)
   const [kind, setKind] = useState<GoalKind>('lift')
   // The loaded lifts in their plan, for a weight goal.
@@ -177,6 +179,7 @@ export function GoalCard({ plan, act, busy }: { plan: TrainingPlan; act: Act; bu
   const [target, setTarget] = useState('')
   const [invalid, setInvalid] = useState(false)
   const g = plan.goal
+  if (offer === Boolean(g)) return null
 
   if (g && !choosing) {
     const list = milestones(plan, g)

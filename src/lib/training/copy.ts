@@ -3,11 +3,14 @@
  * file, in the review pack (`trainingCopyRows`).
  *
  * The readiness check is the standard pre-activity questions (after PAR-Q+),
- * in plain words. Its answers are never sent or stored: only that it was
- * done. The safety lines go on every session. Nothing here says what training
+ * in plain words, as one list. Its answers are never sent or stored: only that
+ * it was done, when, and which wording (`HEALTH_WORDING`). The safety lines go on every session. Nothing here says what training
  * does for anyone's health, and nothing prescribes rehab.
  */
-import type { ActivityKind, Area, Equipment, Experience, Focus, Intensity, Minutes, Muscle, Split, Template } from './types'
+import type { ActivityKind, Area, Equipment, Experience, Focus, GoalPick, Intensity, Minutes, Muscle, Split, Template } from './types'
+
+/** Which wording of the health line and questions a member was shown, kept with when. Change it whenever either changes. */
+export const HEALTH_WORDING = '2026-12'
 
 export const TRAINING_COPY = {
   eyebrow: 'Your training plan',
@@ -25,41 +28,68 @@ export const TRAINING_COPY = {
   openUntil: (date: string) => `Open until ${date}. Order again and your 90 days start again.`,
   openMonthly: 'Open for as long as you’re on your monthly plan.',
 
-  /* ── Readiness ── */
-  readyTitle: 'Before your first plan',
-  readyBody: 'Seven quick questions, the standard ones asked before starting a new training plan. Answer for yourself.',
-  readyPrivacy: 'Your answers stay on this screen. We only keep that you’ve done this, and when.',
+  /* ── Before the first plan: the health line, and the questions ── */
+  healthLine: 'Train at your own level. If you have a health condition or an injury, or you’re pregnant, check with your GP or physio before you start.',
+  readyTitle: 'Before you start',
+  readyBody: 'Do any of these apply to you?',
+  readyPrivacy: 'Your answer stays on this screen. We only keep that you’ve done this, and when.',
   readyQuestions: [
-    'Has a doctor ever said you have a heart condition or high blood pressure?',
-    'Do you get pain in your chest at rest, in everyday life, or when you’re active?',
-    'In the last 12 months, have you lost your balance because of dizziness, or lost consciousness?',
-    'Have you been diagnosed with another long-term medical condition?',
-    'Do you take prescribed medicine for a long-term medical condition?',
-    'Do you have, or have you had in the last 12 months, a bone, joint or muscle problem that being more active could make worse?',
-    'Has a doctor ever said you should only be active under medical supervision?',
+    'A doctor has said I have a heart condition or high blood pressure',
+    'I get pain in my chest at rest, in everyday life, or when I’m active',
+    'In the last 12 months I’ve lost my balance because of dizziness, or lost consciousness',
+    'I’ve been diagnosed with another long-term medical condition',
+    'I take prescribed medicine for a long-term medical condition',
+    'I have, or have had in the last 12 months, a bone, joint or muscle problem that being more active could make worse',
+    'A doctor has said I should only be active under medical supervision',
   ],
-  yes: 'Yes',
-  no: 'No',
-  readyCta: 'Next: set up your week',
-  readyAnswerAll: 'Answer all seven to carry on.',
+  readyNone: 'None of these apply',
+  readySome: 'One of these applies',
   gpTitle: 'Talk to your GP first',
-  gpBody: 'A yes to any of these means it’s worth checking with your GP, or another qualified professional, before you start a new training plan. Your box and the rest of your hub carry on as normal.',
+  gpBody: 'Check with your GP, or another qualified professional, before you start a new training plan. Your box and the rest of your hub carry on as normal.',
   gpCleared: 'My GP has said I can start',
-  gpNothingSaved: 'Nothing you answered here has been saved.',
+  gpNothingSaved: 'Nothing you answered here has been saved. Your week will be waiting.',
 
-  /* ── Setup ── */
-  setupTitle: 'Set up your week',
-  setupBody: 'We’ve filled in what we know from your answers. Change anything that isn’t right.',
-  setupBodyFresh: 'A few taps and your week is built. You can change any of it later.',
+  /* ── Setup: four short screens ── */
+  setupProgress: 'Setting up your training',
+  setupStep: (n: number, of: number) => `Step ${n} of ${of}`,
+  back: 'Back',
+  next: 'Next',
+  later: 'Do this later',
+  goalsTitle: 'What are you after?',
+  goalsBody: 'Pick as many as you like. Your first pick leads, the rest fit round it.',
+  goalsHead: 'Your goals',
+  goalsChange: 'Add or change a goal',
+  goalsChangeLine: 'In your order, plus anything you’d like to aim for',
+  goalsSheetBody: 'Your first leads your plan, the rest fit round it.',
+  goalsAim: 'Something to aim for',
+  goalsRunNext: 'Next: how you’d like to run.',
+  goalsRunOut: 'Your runs come out of the week. The ones you’ve logged are kept.',
+  goalsNone: 'Not sure, build me something balanced',
+  goalOther: 'What else?',
+  goalOtherHint: 'A few words is plenty.',
+  weekTitle: 'Your days',
+  weekBody: 'We’ll fit the week round them.',
+  daysRunning: (days: string) => `You run on ${days}.`,
+  activitiesSummary: 'Classes, walks and sport you already do',
+  planBody: 'Tap anything to change it, now or later.',
+  planCta: 'That’s my plan',
+  yourWeek: 'Here’s your week',
+  editMove: 'Which day?',
+  editOut: 'Take it out',
+  editRun: 'Change how you run',
+  editDays: 'Change your days, time or kit',
+  editSuggested: 'A suggestion for a day off. Do it or don’t.',
+  plusMobility: (m: number) => `, plus ${m} of mobility`,
+  mobilityAfter: 'Then ten minutes of mobility',
   needEquipment: 'what kit you have',
   needExperience: 'how much you’ve trained',
   needMore: (what: readonly string[]) => `Still to choose: ${what.join(' and ')}.`,
   beforeYouStarted: 'From next week',
   daysLabel: 'Training days',
-  daysHint: 'Tick the days you can train. Classes, walks and runs go below.',
+  daysHint: 'The days you can train.',
   minutesLabel: 'Time per session',
   minutesOption: (m: Minutes) => `${m} min`,
-  focusLabel: 'What you want from it',
+  goalsLabel: 'What you’re after',
   splitLabel: 'How to split the week',
   equipmentLabel: 'What you train with',
   experienceLabel: 'Your experience',
@@ -73,9 +103,6 @@ export const TRAINING_COPY = {
   activityMinutes: 'Minutes',
   removeActivity: (name: string, day: string) => `Remove ${name} on ${day}`,
   needOne: 'Pick at least one training day or add an activity.',
-  buildCta: 'Build my plan',
-  building: 'Amp is building your week…',
-  buildingSlow: 'Still building: nearly there.',
 
   /* ── The week ── */
   progressLabel: 'This week',
@@ -193,6 +220,19 @@ export const TRAINING_COPY = {
   hubCardOpen: 'Open my plan',
   guideLink: 'Your training plan, in your hub',
 } as const
+
+/** What they're after, in their order (`./goal-picks`). */
+export const GOAL_COPY: Record<GoalPick, string> = {
+  stronger: 'Get stronger',
+  muscle: 'Build muscle',
+  run: 'Run more',
+  fitter: 'Get fitter',
+  lean: 'Get lean',
+  move: 'Move better',
+  sport: 'Train for a sport or event',
+  other: 'Something else',
+}
+export const BALANCED = 'A balanced week'
 
 export const FOCUS_COPY: Record<Focus, { label: string; sub: string }> = {
   strength: { label: 'Strength', sub: 'Heavier, fewer reps' },

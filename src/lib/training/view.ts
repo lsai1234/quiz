@@ -4,12 +4,13 @@
  * browser.
  */
 import { ACTIVITIES, exerciseById } from './library'
-import { sessionMinutes } from './generate'
+import { mobilityMoves, sessionMinutes, splitMobility } from './generate'
+import { MOBILITY_MINUTES, goalsOf, mobilityAfterRuns } from './goal-picks'
 import { neverPlanned } from './missed'
 import { isRun } from './run'
 import { runSummary, runTitle } from './run-view'
-import { ACTIVITY_LABEL, EQUIPMENT_COPY, EXPERIENCE_COPY, FOCUS_COPY, INTENSITY_COPY, TEMPLATE_COPY, TRAINING_COPY as C, WEEKDAY_LONG, WEEKDAY_SHORT, areasPhrase } from './copy'
-import type { PlannedExercise, Session, TrainingPlan, TrainingPrefs, Weekday } from './types'
+import { ACTIVITY_LABEL, BALANCED, EQUIPMENT_COPY, EXPERIENCE_COPY, GOAL_COPY, INTENSITY_COPY, TEMPLATE_COPY, TRAINING_COPY as C, WEEKDAY_LONG, WEEKDAY_SHORT, areasPhrase } from './copy'
+import type { GoalPick, PlannedExercise, Session, TrainingPlan, TrainingPrefs, Weekday } from './types'
 
 export function sessionTitle(s: Session): string {
   if (s.type === 'strength') return TEMPLATE_COPY[s.template]
@@ -21,10 +22,24 @@ export function sessionLength(s: Session): number {
 }
 
 /** "About 45 min · 6 exercises", "30 min · Easy", or a run's "8 km · about 55 min · Easy". */
-export function sessionSummary(s: Session): string {
+export function sessionSummary(s: Session, prefs?: TrainingPrefs): string {
+  // Mobility on top is said as what it is, not lost in the total.
+  if (s.type === 'strength' && splitMobility(s.template, s.exercises).mobility.length) return `${C.aboutMinutes(Math.max(10, sessionLength(s) - MOBILITY_MINUTES))}${C.plusMobility(MOBILITY_MINUTES)}`
+  if (isRun(s) && prefs && mobilityAfterRuns(prefs) && s.run.kind !== 'race') return `${runSummary(s.run, s.minutes)}${C.plusMobility(MOBILITY_MINUTES)}`
   if (s.type === 'strength') return `${C.aboutMinutes(sessionLength(s))} · ${C.exercisesCount(s.exercises.length)}`
   if (isRun(s)) return `${runSummary(s.run, s.minutes)} · ${INTENSITY_COPY[s.intensity]}`
   return `${s.minutes} min · ${INTENSITY_COPY[s.intensity]}`
+}
+
+/** The mobility after a run, for someone running and moving better: worked out, not kept. */
+export const runMobility = (s: Session, plan: Pick<TrainingPlan, 'prefs' | 'seed'>): PlannedExercise[] =>
+  isRun(s) && s.run.kind !== 'race' && mobilityAfterRuns(plan.prefs) ? mobilityMoves(plan.prefs, plan.seed + s.day) : []
+
+/** What they're after, in their order: "Get stronger, then run more". */
+export function goalsLine(prefs: Pick<TrainingPrefs, 'focus' | 'goals' | 'goalNote'>): string {
+  const words = goalsOf(prefs).map((g) => (g === 'other' && prefs.goalNote ? prefs.goalNote : GOAL_COPY[g]))
+  if (!words.length) return BALANCED
+  return words.map((w, i) => (i ? w.charAt(0).toLowerCase() + w.slice(1) : w)).join(', then ')
 }
 
 /** "3 × 8–10", or "3 × 30–40 s". */
@@ -57,12 +72,18 @@ export function longDay(iso: string): string {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 }
 
-/** Their setup in one line, for the trainer: "Build muscle · 3 days (Mon, Wed, Fri) · 45 min · A gym · Some experience · around the knees". */
-export function setupLine(prefs: Pick<TrainingPrefs, 'focus' | 'days' | 'minutes' | 'equipment' | 'experience' | 'avoid'>): string {
+/** Their goals as the hub lists them: running is one whenever it's in their week. */
+export function planGoals(plan: Pick<TrainingPlan, 'prefs' | 'run'>): GoalPick[] {
+  const goals = goalsOf(plan.prefs)
+  return plan.run && !goals.includes('run') ? [...goals, 'run'] : goals
+}
+
+type Days = Pick<TrainingPrefs, 'days' | 'minutes' | 'equipment' | 'experience' | 'avoid'>
+/** "3 days (Mon, Wed, Fri) · 45 min · A gym · Some · working around knees". */
+export function daysLine(prefs: Days): string {
   const days = [...prefs.days].sort((a, b) => a - b)
   return [
-    FOCUS_COPY[prefs.focus]?.label ?? prefs.focus,
-    `${days.length} day${days.length === 1 ? '' : 's'} (${days.map((d) => WEEKDAY_SHORT[d]).join(', ')})`,
+    `${days.length} day${days.length === 1 ? '' : 's'}${days.length ? ` (${days.map((d) => WEEKDAY_SHORT[d]).join(', ')})` : ''}`,
     `${prefs.minutes} min`,
     EQUIPMENT_COPY[prefs.equipment]?.label ?? prefs.equipment,
     EXPERIENCE_COPY[prefs.experience]?.label ?? prefs.experience,
@@ -71,3 +92,6 @@ export function setupLine(prefs: Pick<TrainingPrefs, 'focus' | 'days' | 'minutes
     .filter(Boolean)
     .join(' · ')
 }
+
+/** Their setup in one line, for the trainer: what they're after, then the days. */
+export const setupLine = (prefs: Days & Pick<TrainingPrefs, 'focus' | 'goals' | 'goalNote'>): string => `${goalsLine(prefs)} · ${daysLine(prefs)}`

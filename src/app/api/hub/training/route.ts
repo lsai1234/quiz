@@ -28,7 +28,8 @@ import { buildWeek, mondayOf, rebuildActivities, sortSessions, weekdayOf } from 
 import { startProgramme } from '@/lib/training/programme'
 import { newGoal, tickMilestone, withGoalDone } from '@/lib/training/goals'
 import { missedSessions, nextFreeDay, rehome } from '@/lib/training/missed'
-import { normaliseRun, runningThisWeek, runProblem, runStatus } from '@/lib/training/run'
+import { focusOf } from '@/lib/training/goal-picks'
+import { addDays, addOwnRun, normaliseRun, runningThisWeek, runProblem, runStatus } from '@/lib/training/run'
 import { RUN_COPY } from '@/lib/training/run-copy'
 import { goalText } from '@/lib/training/run-view'
 import { normaliseDraft, normalisePrefs, prefillPrefs } from '@/lib/training/prefs'
@@ -39,6 +40,7 @@ import { isExerciseId } from '@/lib/training/library'
 import { MAX_SETS, normaliseLog, withLog, withSet } from '@/lib/training/progress'
 import { ACTIVITY_KINDS, FELTS, type ActivityKind, type Felt, type StrengthSession, type TrainingPlan, type TrainingPrefs, type Weekday } from '@/lib/training/types'
 import { logChange } from '@/lib/training/changes'
+import { HEALTH_WORDING } from '@/lib/training/copy'
 import { CHANGES_COPY, SETUP_FIELD } from '@/lib/training/changes-copy'
 import { sessionTitle } from '@/lib/training/view'
 
@@ -72,7 +74,7 @@ async function stateFor(user: UserRecord, record: TrainingRecord, now: Date): Pr
   const calendarUrl = plan?.calendarToken && coaching.coaching ? calendarFeedUrl(appBaseUrl(), plan.calendarToken) : null
   const { getThread, waitingFeedback } = await import('@/lib/trainer/store')
   const feedback = trainer ? waitingFeedback(await getThread(user.id)) : { exercises: [], plan: false }
-  return { access, readiness: record.readiness, plan, draft, draftRun: plan ? null : (record.setup?.run ?? null), draftKnown, tutorials: await getTutorials(), trainer, tips, coaching, calendarUrl, videos: await videosFor(coaching.video), feedback }
+  return { access, readiness: record.readiness, healthCheck: settings.services.healthQuestions ? 'questions' : 'statement', plan, draft, draftRun: plan ? null : (record.setup?.run ?? null), draftKnown, tutorials: await getTutorials(), trainer, tips, coaching, calendarUrl, videos: await videosFor(coaching.video), feedback }
 }
 
 export async function GET() {
@@ -104,7 +106,7 @@ export async function POST(req: Request) {
 
   if (body.action === 'ready') {
     // Only that it was done, and when: never the answers (they never leave the page).
-    record = { ...record, readiness: { cleared: true, at: now.toISOString() } }
+    record = { ...record, readiness: { cleared: true, at: now.toISOString(), wording: HEALTH_WORDING, asked: 'questions' } }
     await saveTraining(record)
     return NextResponse.json(await stateFor(user, record, now))
   }
@@ -126,7 +128,11 @@ export async function POST(req: Request) {
   }
 
   if (body.action === 'build') {
-    if (!record.readiness) return bad('Readiness check first', 409)
+    if (!record.readiness) {
+      if ((await getOfferSettings()).services.healthQuestions) return bad('Readiness check first', 409)
+      // The line under their week is all that's asked: keep which wording they were shown, and when.
+      record = { ...record, readiness: { cleared: true, at: now.toISOString(), wording: HEALTH_WORDING, asked: 'statement' } }
+    }
     const prefs = normalisePrefs(body.prefs, body.run != null)
     if (!prefs) return bad('That setup can’t make a plan')
     // A running goal set with it: checked the same way as one set later.
@@ -139,7 +145,7 @@ export async function POST(req: Request) {
     const before = record.plan
     const fresh = withKeptLogs(newPlan(user.id, prefs, now, seed, sessions, 'rules'), record)
     let built = logChange(fresh, { by: 'you', text: CHANGES_COPY.built }, now)
-    if (running) built = logChange(setRun(built, running, now), { by: 'you', text: RUN_COPY.changedSet(goalText(running)) }, now)
+    if (running) built = logChange(withRunGoal(setRun(built, running, now)), { by: 'you', text: RUN_COPY.changedSet(goalText(running)) }, now)
     record = { ...record, plan: await queueCheck(built, now), kept: null, setup: null }
     await saveTraining(record)
     await tellTrainer(user.id, before, record.plan)
@@ -155,13 +161,17 @@ export async function POST(req: Request) {
       const patchRaw = body.patch && typeof body.patch === 'object' ? (body.patch as Record<string, unknown>) : null
       if (!patchRaw) return bad('Nothing to change')
       // Check the whole setup as it would be after the change.
-      const merged = normalisePrefs({ ...current.prefs, ...patchRaw, activities: current.prefs.activities }, runningThisWeek(current))
+      // A focus on its own is the way to change it from before there was a list of goals.
+      const list = 'focus' in patchRaw && !('goals' in patchRaw) ? { goals: undefined } : {}
+      const merged = normalisePrefs({ ...current.prefs, ...list, ...patchRaw, activities: current.prefs.activities }, runningThisWeek(current))
       if (!merged) return bad('That setup can’t make a plan')
       const patch: PrefsPatch = {}
-      for (const k of ['days', 'minutes', 'focus', 'split', 'equipment', 'experience', 'avoid', 'trainAt'] as const) {
+      for (const k of ['days', 'minutes', 'focus', 'goals', 'goalNote', 'split', 'equipment', 'experience', 'avoid', 'trainAt'] as const) {
         if (k in patchRaw) Object.assign(patch, { [k]: merged[k] })
       }
       plan = changePrefs(current, patch, now)
+      // Running taken off their goals: the runs come out with it.
+      if (patch.goals && !patch.goals.includes('run') && plan.run) plan = setRun(plan, null, now)
       break
     }
     case 'add-activity': {
@@ -308,12 +318,12 @@ export async function POST(req: Request) {
     /* ── Running ── */
     case 'run': {
       if (body.run === null) {
-        plan = setRun(current, null, now)
+        plan = withRunGoal(setRun(current, null, now))
         break
       }
       const running = normaliseRun(body.run)
       if (!running || runProblem(running, now.toISOString().slice(0, 10), current.run)) return bad('That running goal can’t be planned')
-      plan = setRun(current, running, now)
+      plan = withRunGoal(setRun(current, running, now))
       break
     }
     case 'run-done': {
@@ -323,6 +333,16 @@ export async function POST(req: Request) {
       if (!id || km === null) return bad('How far did you go?')
       plan = setRunResult(current, id, km, sec, now)
       if (plan === current) return bad('Which run?')
+      break
+    }
+    case 'log-run': {
+      const today = now.toISOString().slice(0, 10)
+      const on = text(body.on, 10)
+      const km = typeof body.km === 'number' && Number.isFinite(body.km) && body.km > 0 && body.km <= 100 ? Math.round(body.km * 100) / 100 : null
+      const sec = typeof body.sec === 'number' && Number.isFinite(body.sec) && body.sec >= 60 && body.sec < 86_400 ? Math.round(body.sec) : null
+      if (km === null) return bad('How far did you go?')
+      if (!on || !/^\d{4}-\d{2}-\d{2}$/.test(on) || on > today || on < addDays(today, -60)) return bad('Which day?')
+      plan = { ...current, runLog: addOwnRun(current, { on, km, sec }, now.getTime().toString(36)), updatedAt: now.toISOString() }
       break
     }
     case 'missed': {
@@ -361,7 +381,7 @@ export async function POST(req: Request) {
 }
 
 const RECHECK = new Set(['prefs', 'rebuild-week', 'rebuild-day', 'programme', 'run'])
-const GOAL_MOVES = new Set(['log', 'log-set', 'done', 'sets', 'run-done'])
+const GOAL_MOVES = new Set(['log', 'log-set', 'done', 'sets', 'run-done', 'log-run'])
 
 /** Programmes and goals are on (Settings → Training plan). */
 async function phase3(): Promise<boolean> {
@@ -387,6 +407,14 @@ async function tellTrainer(userId: string, before: TrainingPlan | null, after: T
   if (after?.check?.state !== 'waiting' || before?.check?.state === 'waiting') return
   const { alertFoundersOfTrainer } = await import('@/lib/push/trainer-alert')
   await alertFoundersOfTrainer('plan-check', userId, (await getOfferSettings()).trainer.replyHours)
+}
+
+/** Running is one of their goals exactly while it's in their week. */
+function withRunGoal(plan: TrainingPlan): TrainingPlan {
+  const goals = plan.prefs.goals
+  if (!goals || goals.includes('run') === Boolean(plan.run)) return plan
+  const next = plan.run ? [...goals, 'run' as const] : goals.filter((g) => g !== 'run')
+  return { ...plan, prefs: { ...plan.prefs, goals: next, focus: focusOf(next) } }
 }
 
 /** A member's own swap, marked: a rebuild names it before replacing it. */

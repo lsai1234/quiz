@@ -5,11 +5,14 @@ import { Badge, Button, Card, Disclosure, Input, Modal, ModalBody, ModalFooter, 
 import { Icon } from '@/components/ui/Icon'
 import { INTENSITY_COPY, TRAINING_COPY as C, areasPhrase } from '@/lib/training/copy'
 import { COACHING_COPY as W } from '@/lib/training/coaching-copy'
-import { entryFor, isRun, runMilestones, runMinutes, runPaces, runStatus, runTotals, runWeeks } from '@/lib/training/run'
+import { entryFor, isOngoing, isRun, runMilestones, runMinutes, runPaces, runStatus, runTotals, runWeeks, timedRuns } from '@/lib/training/run'
 import { DISTANCE_COPY, RUN_COPY as R, RUN_KIND_COPY, RUN_WEEK_COPY } from '@/lib/training/run-copy'
 import { bandText, dayText, goalText, kmText, paceFor, shortDay, stepText, timeText } from '@/lib/training/run-view'
 import type { TrainingAction } from '@/lib/training/state'
 import type { ActivitySession, RunPlan, RunWorkout, TrainingPlan, TrainingPrefs } from '@/lib/training/types'
+import { exerciseById } from '@/lib/training/library'
+import { doseLine, runMobility } from '@/lib/training/view'
+import { RunBars } from './RunBars'
 import { RunFields, draftFrom, newRunDraft, plannableRun, runMissing, type RunDraft } from './RunFields'
 import { body, display, eyebrow, meta, stack, strong } from './styles'
 
@@ -25,7 +28,7 @@ type RunSession = ActivitySession & { run: RunWorkout }
 
 export function RunningCard({ plan, act, busy, onSet }: { plan: TrainingPlan; act: Act; busy: string | null; onSet: () => void }) {
   const run = plan.run
-  // No runs planned: "Your plan" on the training page offers them.
+  // No runs planned: "Your goals" on the training page offers them.
   if (!run) return null
 
   const st = runStatus(plan, run)
@@ -56,34 +59,37 @@ export function RunningCard({ plan, act, busy, onSet }: { plan: TrainingPlan; ac
 
   const runs = plan.sessions.filter(isRun).filter((s) => !s.skipped)
   const km = Math.round(runs.reduce((t, s) => t + s.run.km, 0) * 10) / 10
-  const day = dayText(st.raceOn, plan.weekOf)
+  const ongoing = isOngoing(run)
+  const day = st.raceOn ? dayText(st.raceOn, plan.weekOf) : null
   return (
     <div data-running={st.kind ?? 'soon'}>
       <Card padding="normal">
         <div style={stack('var(--space-4)')}>
           <div style={stack('var(--space-1)')}>
             <div className="flex flex-wrap items-center justify-between" style={{ gap: 'var(--space-2)' }}>
-              <p style={eyebrow}>{st.week ? `${R.title} · ${R.weekOf(st.week, st.weeks)}` : R.title}</p>
-              {st.kind && <Badge tone={st.kind === 'race' ? 'positive' : st.kind === 'build' || st.kind === 'run-walk' ? 'accent' : 'attention'}>{RUN_WEEK_COPY[st.kind].label}</Badge>}
+              <p style={eyebrow}>{st.week && !ongoing ? `${R.title}, ${R.weekOf(st.week, st.weeks).toLowerCase()}` : R.title}</p>
+              {st.kind && !(ongoing && st.kind === 'build') && <Badge tone={st.kind === 'race' ? 'positive' : st.kind === 'build' || st.kind === 'run-walk' ? 'accent' : 'attention'}>{RUN_WEEK_COPY[st.kind].label}</Badge>}
             </div>
             <p style={{ ...display, fontSize: 'var(--text-title)' }}>{goalText(run)}</p>
-            <p style={meta}>{run.raceOn ? R.onDay(day) : R.onDayNoRace(day, name)}</p>
+            {day && <p style={meta}>{run.raceOn ? R.onDay(day) : R.onDayNoRace(day, name)}</p>}
           </div>
-          <BuildStrip plan={plan} run={run} week={st.week} />
+          <RunBars rows={runTotals(plan, run)} week={st.week} />
           <p style={body}>
-            {st.startsOn ? R.startsOn(dayText(st.startsOn, plan.weekOf)) : st.kind ? RUN_WEEK_COPY[st.kind].line : ''}
+            {st.startsOn ? R.startsOn(dayText(st.startsOn, plan.weekOf)) : ongoing && st.kind === 'build' ? R.rollsOn : st.kind ? RUN_WEEK_COPY[st.kind].line : ''}
             {runs.length > 0 && st.kind !== 'race' ? ` ${R.thisWeek(runs.length, kmText(km))}` : ''}
           </p>
-          <Disclosure summary={R.see}>
+          <NowBetter plan={plan} run={run} />
+          <Disclosure summary={ongoing ? R.seeAhead : R.see}>
             <div style={{ ...stack('var(--space-5)'), paddingTop: 'var(--space-3)' }}>
               <WeekList plan={plan} run={run} week={st.week} />
               <Paces run={run} />
             </div>
           </Disclosure>
-          <div>
+          <div className="flex flex-wrap" style={{ gap: 'var(--space-2)' }}>
             <Button variant="secondary" size="sm" disabled={busy !== null} onClick={onSet} data-run-change>
               {R.change}
             </Button>
+            <OwnRun act={act} busy={busy} />
           </div>
         </div>
       </Card>
@@ -91,41 +97,83 @@ export function RunningCard({ plan, act, busy, onSet }: { plan: TrainingPlan; ac
   )
 }
 
-/**
- * The whole build at a glance: a bar a week, as tall as the kilometres in it,
- * this week's lit. "See every week" says the same in words.
- */
-function BuildStrip({ plan, run, week }: { plan: TrainingPlan; run: RunPlan; week: number | null }) {
-  const rows = runTotals(plan, run)
-  const top = Math.max(1, ...rows.map((r) => r.planned))
+/** What's getting better, by what they're running for: how many, how far, or how quick. An event has its own week count. */
+function NowBetter({ plan, run }: { plan: TrainingPlan; run: RunPlan }) {
+  if (!isOngoing(run)) return null
+  const log = plan.runLog ?? []
+  const month = new Date().toISOString().slice(0, 7)
+  const furthest = log.length ? Math.max(...log.map((e) => e.km)) : null
+  const timed = timedRuns(log)
+  const last = timed?.times[timed.times.length - 1]
+  const was = timed && timed.times.length > 1 ? timed.times[0] : null
+  const quicker = run.aim === 'quicker' || run.aim === 'both'
+  const further = run.aim === 'further' || run.aim === 'both'
   return (
-    <div aria-hidden className="flex items-end" style={{ gap: 2, height: 'calc(var(--space-8) * 1.5)' }} data-run-strip>
-      {rows.map((r) => {
-        const now = r.n === week
-        const race = r.kind === 'race'
-        return (
-          <span
-            key={r.n}
-            style={{
-              flex: 1,
-              minWidth: 0,
-              height: `${Math.max(10, (r.planned / top) * 100)}%`,
-              borderRadius: '4px 4px 0 0',
-              background: race ? 'var(--tone-positive)' : 'var(--accent)',
-              opacity: now ? 1 : week && r.n < week ? 0.6 : 0.28,
-            }}
-          />
-        )
-      })}
+    <div className="grid grid-cols-2" style={{ gap: 'var(--space-3)' }} data-run-now={run.aim}>
+      {!quicker && !further && <Figure label={R.nowMonth} value={String(log.filter((e) => e.on.startsWith(month)).length)} sub="" />}
+      {further && <Figure label={R.nowLongest} value={furthest != null ? kmText(furthest) : '–'} sub={furthest == null ? R.nowNone : ''} />}
+      {quicker && <Figure label={R.nowTimed(timed?.km ?? 5)} value={last ? timeText(last.sec) : '–'} sub={was ? R.nowTimedWas(timeText(was.sec)) : last ? shortDay(last.on) : R.nowTimedNone} />}
     </div>
   )
 }
 
+/** A run that wasn't on the plan, added to what they've run. */
+export function OwnRun({ act, busy }: { act: Act; busy: string | null }) {
+  const today = new Date().toISOString().slice(0, 10)
+  const [open, setOpen] = useState(false)
+  const [on, setOn] = useState(today)
+  const [km, setKm] = useState('')
+  const [time, setTime] = useState('')
+  const k = Number(km.replace(',', '.'))
+  const okKm = Number.isFinite(k) && k > 0 && k <= 100
+  const sec = readTime(time)
+  const okTime = time.trim() === '' || sec !== null
+  return (
+    <>
+      <Button variant="ghost" size="sm" icon="plus" disabled={busy !== null} onClick={() => setOpen(true)} data-run-own>
+        {R.ownCta}
+      </Button>
+      {open && (
+        <Modal onClose={() => setOpen(false)} presentation="sheet" size="md" label={R.ownTitle}>
+          <ModalHeader title={R.ownTitle} subtitle={R.ownBody} />
+          <ModalBody>
+            <div style={stack('var(--space-4)')} data-run-own-sheet>
+              <Input label={R.ownWhen} type="date" max={today} value={on} onChange={(e) => setOn(e.target.value)} />
+              <div className="grid grid-cols-2" style={{ gap: 'var(--space-2)' }}>
+                <Input label={R.logKm} inputMode="decimal" autoComplete="off" value={km} onChange={(e) => setKm(e.target.value)} />
+                <Input label={R.logTime} hint={R.logTimeHint} error={okTime ? undefined : R.logTimeBad} autoComplete="off" value={time} onChange={(e) => setTime(e.target.value)} />
+              </div>
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <Button
+              variant="primary"
+              fullWidth
+              disabled={!okKm || !okTime || !on || busy !== null}
+              loading={busy === 'log-run:'}
+              onClick={async () => {
+                if (!(await act({ action: 'log-run', on, km: k, sec }))) return
+                setOpen(false)
+                setKm('')
+                setTime('')
+              }}
+              data-run-own-save
+            >
+              {R.logSave}
+            </Button>
+          </ModalFooter>
+        </Modal>
+      )}
+    </>
+  )
+}
+
 function WeekList({ plan, run, week }: { plan: TrainingPlan; run: RunPlan; week: number | null }) {
-  const long = new Map(runWeeks(run).map((w) => [w.n, w.longKm]))
+  const rows = runTotals(plan, run)
+  const long = new Map(runWeeks(run, isOngoing(run) ? rows[rows.length - 1].n : undefined).map((w) => [w.n, w.longKm]))
   return (
     <ol style={stack('var(--space-2)')} data-run-weeks>
-      {runTotals(plan, run).map((r) => {
+      {rows.map((r) => {
         const km = long.get(r.n) ?? 0
         return (
           <li key={r.n} className="flex items-baseline justify-between" style={{ gap: 'var(--space-3)' }} aria-current={r.n === week ? 'step' : undefined}>
@@ -167,7 +215,7 @@ function Paces({ run }: { run: RunPlan }) {
 export function RunSheet({ plan, trainer, act, busy, error, onClose }: { plan: TrainingPlan; trainer: string | null; act: Act; busy: string | null; error: string | null; onClose: () => void }) {
   const gym = plan.prefs.days
   const live = plan.run && !runStatus(plan, plan.run).finished ? plan.run : null
-  const [draft, setDraft] = useState<RunDraft>(() => (live ? draftFrom(live) : newRunDraft('10k', gym)))
+  const [draft, setDraft] = useState<RunDraft>(() => (live ? draftFrom(live) : newRunDraft(gym)))
   const [stopping, setStopping] = useState(false)
   const ready = plannableRun(draft, live)
   const missing = runMissing(draft, live)
@@ -177,7 +225,7 @@ export function RunSheet({ plan, trainer, act, busy, error, onClose }: { plan: T
       <ModalHeader eyebrow={C.eyebrow} title={R.sheetTitle} subtitle={R.sheetBody} />
       <ModalBody>
         <div style={stack('var(--space-6)')} data-run-sheet>
-          <RunFields value={draft} onChange={setDraft} gym={gym} avoid={plan.prefs.avoid} was={live} />
+          <RunFields value={draft} onChange={setDraft} gym={gym} avoid={plan.prefs.avoid} minutes={plan.prefs.minutes} was={live} />
           {(own || trainer) && <p style={meta}>{[own ? R.replaces : null, trainer ? R.checked(trainer) : null].filter(Boolean).join(' ')}</p>}
           {live && (
             <section style={{ ...stack('var(--space-3)'), paddingTop: 'var(--space-5)', borderTop: '1px solid var(--edge)' }}>
@@ -282,6 +330,7 @@ export function RunBody({ session, plan, prefs, act, busy, coaching }: { session
           </li>
         ))}
       </ol>
+      <RunMobility session={session} plan={plan} />
       {!session.done && gymToday && w.kind !== 'race' && <Note tone="info">{R.gymToday}</Note>}
       {!session.done && w.kind === 'long' && run && runMinutes(w, run) > 90 && <Note tone="info">{R.overNinety}</Note>}
       <RunResult key={`${session.id}-${session.done}-${w.km}`} session={session} plan={plan} act={act} busy={busy} />
@@ -309,6 +358,25 @@ export function RunBody({ session, plan, prefs, act, busy, coaching }: { session
         <p style={meta}>{C.notMedical}</p>
       </div>
     </div>
+  )
+}
+
+/** Running and moving better together: ten minutes of mobility once they're back. */
+function RunMobility({ session, plan }: { session: RunSession; plan: TrainingPlan }) {
+  const moves = runMobility(session, plan)
+  if (!moves.length) return null
+  return (
+    <section data-run-mobility>
+      <h3 style={{ ...eyebrow, marginBottom: 'var(--space-2)' }}>{C.mobilityAfter}</h3>
+      <ul className="hub-list">
+        {moves.map((p) => (
+          <li key={p.id} className="flex items-baseline justify-between" style={{ gap: 'var(--space-3)', padding: 'var(--space-2) 0' }}>
+            <span style={{ ...body, color: 'var(--ink-1)' }}>{exerciseById(p.id)?.name ?? p.id}</span>
+            <span style={{ ...meta, whiteSpace: 'nowrap' }}>{doseLine(p)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

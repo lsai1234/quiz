@@ -11,6 +11,8 @@ import type { PublicTrainer } from '@/lib/trainer/types'
 export interface TrainingState {
   access: TrainingAccess
   readiness: ReadinessRecord | null
+  /** What comes before a first plan: the seven questions, or the line under their week only (Founders Hub → Training plan). */
+  healthCheck?: 'questions' | 'statement'
   /** This week's plan, or null before the first one. */
   plan: TrainingPlan | null
   /** The first setup, filled in from their answers; only before the first plan. */
@@ -72,3 +74,5 @@ export type TrainingAction =
   | { action: 'run'; run: RunSetup | null }
   /** What a run really was: ticks it too. */
   | { action: 'run-done'; sessionId: string; km: number; sec: number | null }
+  /** A run they did on their own: only the log. */
+  | { action: 'log-run'; on: string; km: number; sec: number | null }

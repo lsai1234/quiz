@@ -8,13 +8,12 @@ import { HubSkeleton } from '@/components/hub/HubSkeleton'
 import { Card, Note, buttonSurface } from '@/components/system'
 import { useHubStore } from '@/lib/hub-store'
 import { TRAINING_COPY as C } from '@/lib/training/copy'
-import type { PrefsDraft } from '@/lib/training/prefs'
 import type { TrainingAction, TrainingState } from '@/lib/training/state'
 import { useOfferSettings } from '@/hooks/useOfferSettings'
 import { HUB_PLAN_COPY } from '@/lib/hub-plan/copy'
 import { hubOnSale } from '@/lib/offer/settings'
-import { Readiness } from './Readiness'
 import { Setup } from './Setup'
+import { useBuildPlan } from './useBuildPlan'
 import { Week } from './Week'
 import { WorkoutMode } from './WorkoutMode'
 import { nextSession } from '@/lib/training/view'
@@ -27,7 +26,7 @@ import { body, display, eyebrow, stack } from './styles'
  *
  *   signed out          the hub's own sign-in
  *   hub closed / off    what it is and how to get it
- *   first time          the readiness check, then the setup (from their answers)
+ *   first time          the setup (from their answers), then the health questions while they're on
  *   after that          the week
  *
  * Every change is one POST to `/api/hub/training`, which answers with the
@@ -79,10 +78,10 @@ export function TrainingPage() {
     }
   }, [])
 
-  // The setup as far as they've got: saved quietly, and nothing on screen waits for it.
-  const saveDraft = useCallback((prefs: PrefsDraft, run: unknown) => {
-    void fetch('/api/hub/training', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'draft', prefs, run }) }).catch(() => null)
-  }, [])
+  const { build, saveDraft, busy: building, error: buildError } = useBuildPlan((s) => {
+    setState(s)
+    window.scrollTo({ top: 0 })
+  })
 
   /*
     Workout mode's ticks go out one at a time, in order. When there's no
@@ -156,10 +155,18 @@ export function TrainingPage() {
         <Closed title={C.offTitle} body={C.offBody} />
       ) : !state.access.allowed ? (
         <Closed title={C.noAccessTitle} body={C.noAccessBody} cta={{ href: '/quiz', label: C.noAccessCta }} join={hubOnSale(settings) ? settings.hubPrice.monthly : null} />
-      ) : !state.readiness ? (
-        <Readiness busy={busy === 'ready:'} onCleared={() => void act({ action: 'ready' })} />
       ) : !state.plan ? (
-        state.draft && <Setup draft={state.draft} draftRun={state.draftRun} known={state.draftKnown} onDraft={saveDraft} busy={busy === 'build:'} error={error} onBuild={(prefs, run) => void act({ action: 'build', prefs, run })} />
+        state.draft && (
+          <Setup
+            draft={state.draft}
+            draftRun={state.draftRun}
+            health={state.readiness ? null : (state.healthCheck ?? 'questions')}
+            onDraft={saveDraft}
+            onBuild={(prefs, run, cleared) => void build(prefs, run, cleared)}
+            busy={building}
+            error={buildError}
+          />
+        )
       ) : (
         <Week state={state} plan={state.plan} act={act} busy={busy} error={error} onStart={setWorkoutId} />
       )}

@@ -8,6 +8,8 @@
  */
 
 export type Focus = 'strength' | 'muscle' | 'fitness' | 'endurance' | 'mobility' | 'allround'
+/** What they're after, picked in order (`./goal-picks`). */
+export type GoalPick = 'stronger' | 'muscle' | 'run' | 'fitter' | 'lean' | 'move' | 'sport' | 'other'
 export type Split = 'auto' | 'full' | 'upper-lower' | 'ppl' | 'body-part'
 export type Equipment = 'gym' | 'home' | 'bodyweight'
 export type Experience = 'new' | 'some' | 'experienced'
@@ -119,7 +121,12 @@ export interface TrainingPrefs {
   /** The days for training sessions (activities have their own). */
   days: Weekday[]
   minutes: Minutes
+  /** The first goal's focus, kept for plans from before `goals`. */
   focus: Focus
+  /** What they're after, in order: the first leads. Empty is "something balanced"; unset is a plan from before the list. */
+  goals?: GoalPick[]
+  /** "Something else", in their words: for them and their trainer, never sent to AI. */
+  goalNote?: string | null
   split: Split
   equipment: Equipment
   experience: Experience
@@ -248,7 +255,23 @@ export interface RunWorkout {
 }
 
 /** What they choose: the goal, where they are now, and when they run. */
+/**
+ * Training for an event (5K to marathon, with or without a date), or running
+ * with nothing at the end of it: blocks of four weeks that roll on until they
+ * change it. Plans from before this was asked are events.
+ */
+export type RunMode = 'event' | 'ongoing'
+/** What running without an event is for. */
+export type RunAim = 'steady' | 'quicker' | 'further' | 'both'
+export const RUN_AIMS: RunAim[] = ['steady', 'quicker', 'further', 'both']
+
 export interface RunSetup {
+  mode?: RunMode
+  /** Ongoing only. */
+  aim?: RunAim
+  /** Ongoing, going further: the longest run they'd like to work up to, km. */
+  topKm?: number
+  /** The event; for running without one, the distance quicker sessions are shaped for. */
   distance: RunDistance
   /** The time they'd like, in seconds; null to finish it. */
   targetSec: number | null
@@ -266,7 +289,7 @@ export interface RunSetup {
 export interface RunPlan extends RunSetup {
   /** Monday of week 1, YYYY-MM-DD. */
   startedOn: string
-  /** Weeks to the race, race week included. */
+  /** Weeks to the race, race week included; 0 when it rolls on. */
   weeks: number
   /** The day they set it up: week 1 has no runs before it. */
   setOn?: string
@@ -281,11 +304,15 @@ export interface RunEntry {
   km: number
   sec: number | null
   kind: RunKind
-  /** The session it was, so unticking it takes it back out. */
+  /** The session it was, so unticking it takes it back out; `own-…` for a run they added themselves. */
   session: string
 }
 
 export interface ReadinessRecord {
+  /** Which wording they were shown (`HEALTH_WORDING`); unset before it was kept. */
+  wording?: string
+  /** The questions, or the statement line only (the founders' switch). */
+  asked?: 'questions' | 'statement'
   /** Only ever true: a "yes" is never stored, it sends them to their GP. */
   cleared: true
   at: string

@@ -47,6 +47,8 @@ export const SETUP_FIELD: Record<string, string> = {
   days: 'training days',
   minutes: 'session length',
   focus: 'focus',
+  goals: 'what you’re after',
+  goalNote: 'something else',
   split: 'split',
   equipment: 'kit',
   experience: 'experience',

@@ -2,15 +2,16 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { founderSessionViaApi, signUpViaApi } from '../support/accounts'
+import { pickKit, takeThePlan } from '../support/hub'
 import { completeQuiz } from '../support/quiz'
 
 /**
- * "Set up your hub": the first time in the hub, as its own experience. After
- * an order the hub sends them into it; each step saves through the hub's own
- * routes (their day, the readiness questions, their week); the trainer is
- * introduced; the last screen says where everything lives and the hub stops
- * offering it. "Do this later" leaves at any point and the hub's home offers
- * the rest. Set TRAINING_SHOTS to a folder to keep screenshots.
+ * The first time in the hub. After an order the hub sends them into the
+ * training setup, in the words of how they came: what they're after, their
+ * days, the week. Built, they land on Today, where their day can be set, and
+ * meet the trainer on the plan. "Do this later" leaves, and Today offers it
+ * until it's done or put away. Set TRAINING_SHOTS to a folder to keep
+ * screenshots.
  */
 test.setTimeout(240_000)
 
@@ -59,104 +60,85 @@ test.afterAll(async ({ browser }) => {
   await page.close()
 })
 
-test('after an order, the hub sets itself up a step at a time', async ({ page }) => {
+test('after an order, four short screens make a training week', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await orderAsNewMember(page)
 
   // Arriving from the order: straight into the setup, with the arrival's own words.
   await page.goto('/myhub?welcome=1')
   await expect(page).toHaveURL(/\/myhub\/welcome\?from=arrived/, { timeout: 30_000 })
-  const flow = page.locator('[data-welcome-flow]')
-  await expect(flow).toHaveAttribute('data-welcome-step', 'hello', { timeout: 30_000 })
-  await expect(flow.locator('[data-hub-welcome]')).toBeVisible()
-  await expect(flow.locator('[data-hub-welcome]')).not.toContainText('below')
-  // One line per step, each a bar of the cell: their day, the questions, their week, the trainer.
-  await expect(flow.locator('[data-welcome-list] li')).toHaveCount(4)
-  await expect(flow.locator('[data-welcome-list]')).toContainText('Meet Sam')
-  await audit(page, 'hello')
-  await shot(page, '20-welcome-hello')
-  await page.locator('[data-welcome-start]').click()
+  const setup = page.locator('[data-setup]')
+  await expect(setup).toHaveAttribute('data-setup-step', 'goals', { timeout: 30_000 })
+  await expect(setup.locator('[data-hub-welcome]')).toBeVisible()
+  await expect(setup.locator('[data-hub-welcome]')).not.toContainText('below')
+  await setup.locator('[data-goals-picker]').getByRole('button', { name: /^Run more/ }).click()
+  await expect(setup.getByRole('progressbar')).toHaveAttribute('aria-valuetext', /1 of 4/)
+  await audit(page, 'goals')
+  await shot(page, '20-welcome-goals')
+  await setup.locator('[data-setup-next]').click()
 
-  // Their day: the times, the days, saved to their guide.
-  await expect(flow).toHaveAttribute('data-welcome-step', 'day')
-  await expect(page.locator('[data-welcome-title]')).toBeFocused()
-  await expect(flow.getByRole('progressbar')).toBeVisible()
-  // Back and forward again keeps what they chose.
-  await page.locator('[data-welcome-back]').click()
-  await expect(flow).toHaveAttribute('data-welcome-step', 'hello')
-  await page.locator('[data-welcome-start]').click()
-  const day = page.locator('[data-welcome-day]')
+  // Running, with no race. Back and forward again keeps what they chose.
+  await expect(setup).toHaveAttribute('data-setup-step', 'run')
+  await expect(page.locator('[data-setup-title]')).toBeFocused()
+  await setup.getByRole('radio', { name: /^5 km/ }).click()
+  await page.locator('[data-setup-back]').click()
+  await expect(setup).toHaveAttribute('data-setup-step', 'goals')
+  await setup.locator('[data-setup-next]').click()
+  await expect(setup.getByRole('radio', { name: /^5 km/ })).toBeChecked()
+  await audit(page, 'run')
+  await shot(page, '21-welcome-run')
+  await setup.locator('[data-setup-next]').click()
+
+  await pickKit(page)
+  await audit(page, 'days')
+  await shot(page, '22-welcome-days')
+  await setup.locator('[data-setup-next]').click()
+
+  // The week already there: a line opens to move it.
+  const first = setup.locator('[data-setup-week] [data-session]').first()
+  await first.locator('button').click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByRole('radiogroup', { name: 'Which day?' })).toBeVisible()
+  await audit(page, 'a session')
+  await page.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+  await audit(page, 'week')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  await shot(page, '23-welcome-week')
+  await takeThePlan(page)
+
+  // Straight to Today, which stops offering it.
+  await expect(page).toHaveURL(/\/myhub$/, { timeout: 30_000 })
+  await expect(page.locator('[data-member-home]')).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('[data-welcome-card]')).toHaveCount(0)
+
+  // Their day is set from Today, when they want to: weekends different, with a note when a night is short.
+  await page.goto('/myhub?set=day')
+  const day = page.getByRole('dialog', { name: 'Your day' })
   await day.getByLabel('You get up at').selectOption({ label: '6:30am' })
-  for (const d of ['Monday', 'Wednesday', 'Friday']) {
-    const b = day.getByRole('button', { name: d })
-    if ((await b.getAttribute('aria-pressed')) !== 'true') await b.click()
-  }
-  for (const d of ['Tuesday', 'Thursday', 'Saturday', 'Sunday']) {
-    const b = day.getByRole('button', { name: d })
-    if ((await b.getAttribute('aria-pressed')) === 'true') await b.click()
-  }
-  // Weekends are different: a lie-in and a late night, drawn as their week, with a note when a night is short.
   await day.getByRole('radio', { name: /Weekends/ }).click()
   await expect(day.locator('[data-day-fields]')).toHaveAttribute('data-day-pattern', 'weekend')
   const weekend = day.getByRole('group', { name: 'Saturday and Sunday' })
   await weekend.getByLabel('You get up at').selectOption({ label: '9:30am' })
   await weekend.getByLabel('You go to bed at').selectOption({ label: '1am' })
-  await expect(day.locator('[data-week-row]')).toHaveCount(2)
   await expect(day.locator('[data-day-note="short-night"]')).toContainText('Sunday night')
   await expect(day.locator('[data-day-note="big-swing"]')).toContainText('3 hours')
-  await audit(page, 'day')
-  await shot(page, '21-welcome-day')
-  await page.locator('[data-welcome-day-save]').click()
+  await shot(page, '24-day')
+  await day.getByRole('button', { name: 'Save my day' }).click()
+  await expect(day).toBeHidden()
 
-  // The readiness questions, then their week, filled in from their answers and their day.
-  await expect(flow).toHaveAttribute('data-welcome-step', 'ready')
-  const ready = page.locator('[data-readiness]')
-  for (let i = 0; i < 7; i++) await ready.locator(`[data-question="${i}"]`).getByRole('radio', { name: 'No' }).click()
-  await shot(page, '22-welcome-ready')
-  await page.locator('[data-ready]').click()
-
-  await expect(flow).toHaveAttribute('data-welcome-step', 'setup', { timeout: 20_000 })
-  const setup = page.locator('[data-setup]')
-  await setup.getByRole('radio', { name: /A gym/ }).click()
-  await setup.getByRole('radio', { name: /^Some/ }).click()
-  await audit(page, 'setup')
-  await shot(page, '23-welcome-setup')
-  await page.locator('[data-build]').click()
-
-  // Meet the trainer: who they are, that they're real, and how to ask for a change.
-  await expect(flow).toHaveAttribute('data-welcome-step', 'trainer', { timeout: 30_000 })
-  await expect(page.locator('[data-welcome-trainer]')).toContainText('Sam')
-  await expect(page.locator('[data-welcome-trainer]')).toContainText('A real person')
-  await expect(page.locator('[data-welcome-checking]')).toContainText('Sam is checking your new plan')
-  await expect(flow).toContainText('Not liking this? Tell Sam')
-  await audit(page, 'trainer')
-  await shot(page, '24-welcome-trainer')
-  await page.locator('[data-welcome-next]').click()
-
-  // Done: where everything lives, and the hub stops offering the setup.
-  await expect(flow).toHaveAttribute('data-welcome-step', 'done')
-  await expect(page.locator('[data-welcome-places] li')).toHaveCount(3)
-  await audit(page, 'done')
-  await page.waitForTimeout(1200)
-  // Charged: the cell is the mark, and its light and sparks stay inside the page.
-  await expect(page.locator('.system-cell[data-charged="true"]')).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
-  await shot(page, '25-welcome-done')
-  await page.locator('[data-welcome-finish]').click()
-  await expect(page).toHaveURL(/\/myhub$/)
-  await expect(page.locator('[data-member-home]')).toBeVisible({ timeout: 20_000 })
-  await expect(page.locator('[data-welcome-card]')).toHaveCount(0)
-
-  // What they set is in the hub: the plan, and the guide at their times.
+  // The plan: their runs in it, and the trainer introduced there.
   await page.goto('/myhub/training')
   await expect(page.locator('[data-session-type="strength"]').first()).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('[data-running]')).toContainText('Just keep it going')
+  await expect(page.locator('main')).toContainText('Sam checks your plan')
 })
 
 test('"Do this later": the hub offers the rest, and "I’ll do it myself" puts it away', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await orderAsNewMember(page)
   await page.goto('/myhub/welcome')
-  await expect(page.locator('[data-welcome-flow]')).toHaveAttribute('data-welcome-step', 'hello', { timeout: 30_000 })
+  await expect(page.locator('[data-setup]')).toHaveAttribute('data-setup-step', 'goals', { timeout: 30_000 })
   await page.locator('[data-welcome-later]').click()
 
   await expect(page).toHaveURL(/\/myhub$/)

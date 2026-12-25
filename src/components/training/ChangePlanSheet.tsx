@@ -17,7 +17,7 @@ import { WhatsChanged } from './WhatsChanged'
 
 type Act = (a: TrainingAction) => Promise<boolean>
 
-const KEYS = ['days', 'minutes', 'focus', 'split', 'equipment', 'experience', 'avoid'] as const
+const KEYS = ['days', 'minutes', 'split', 'equipment', 'experience', 'avoid'] as const
 
 /**
  * "Change your plan": the setup again, on the plan they have. Saving sends

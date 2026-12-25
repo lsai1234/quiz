@@ -41,6 +41,8 @@ export interface OptionRowProps {
   selected?: boolean
   /** Square check instead of round: this list takes more than one answer. */
   multi?: boolean
+  /** Picked in order: its place, from 1, in the mark in place of a tick. */
+  order?: number | null
   /** Trailing chevron instead of a check — the row leads somewhere. */
   navigates?: boolean
   /**
@@ -53,21 +55,24 @@ export interface OptionRowProps {
   className?: string
 }
 
-function CheckMark({ selected, multi }: { selected: boolean; multi?: boolean }) {
+function CheckMark({ selected, multi, order }: { selected: boolean; multi?: boolean; order?: number | null }) {
   return (
     <span
       className="shrink-0 inline-flex items-center justify-center"
       style={{
-        width: 'var(--space-5)',
-        height: 'var(--space-5)',
-        borderRadius: multi ? 'var(--radius-chip)' : 'var(--radius-pill)',
+        width: order !== undefined ? 'var(--space-6)' : 'var(--space-5)',
+        height: order !== undefined ? 'var(--space-6)' : 'var(--space-5)',
+        fontFamily: 'var(--font-display)',
+        fontSize: 'var(--text-meta)',
+        fontWeight: 'var(--weight-strong)',
+        borderRadius: multi && order === undefined ? 'var(--radius-chip)' : 'var(--radius-pill)',
         border: `1px solid ${selected ? 'var(--accent)' : 'var(--edge-strong)'}`,
         background: selected ? 'var(--fill-accent)' : 'transparent',
         color: 'var(--ink-on-accent)',
         transition: 'background var(--duration-fast) var(--ease-settle), border-color var(--duration-fast) var(--ease-settle)',
       }}
     >
-      {selected && <Icon name="check" size={12} />}
+      {selected && (order ? order : <Icon name="check" size={12} />)}
     </span>
   )
 }
@@ -78,6 +83,7 @@ export function OptionRow({
   icon,
   selected,
   multi,
+  order,
   navigates,
   role,
   disabled,
@@ -152,7 +158,7 @@ export function OptionRow({
           <Icon name="chevron-right" size={16} />
         </span>
       ) : (
-        selected !== undefined && <CheckMark selected={isSelected} multi={multi} />
+        selected !== undefined && <CheckMark selected={isSelected} multi={multi} order={order} />
       )}
     </button>
   )

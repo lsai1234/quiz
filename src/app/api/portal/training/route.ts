@@ -28,6 +28,7 @@ async function payload() {
   return {
     enabled: settings.services.training,
     phases: { coaching: settings.services.coaching, video: settings.services.video, programmes: settings.services.programmes },
+    healthQuestions: settings.services.healthQuestions,
     plans,
     items: [...EXERCISES.map((e) => row(e.id, e.name, e.pattern)), ...Object.values(ACTIVITIES).map((a) => row(a.id, a.name, 'activity'))],
   }
@@ -50,7 +51,7 @@ export async function POST(req: Request) {
     if (body.services && typeof body.services === 'object') {
       const s = body.services as Record<string, unknown>
       const patch: Record<string, boolean> = {}
-      for (const k of ['coaching', 'video', 'programmes'] as const) if (typeof s[k] === 'boolean') patch[k] = s[k] as boolean
+      for (const k of ['coaching', 'video', 'programmes', 'healthQuestions'] as const) if (typeof s[k] === 'boolean') patch[k] = s[k] as boolean
       await saveServiceSettings(patch)
       return NextResponse.json(await payload())
     }

@@ -161,13 +161,11 @@ export async function hubHome(user: Who, now = new Date()): Promise<HubHome> {
   // The training plan's next session.
   let training: HubHome['training'] = null
   let todaySession: HubHome['todaySession'] = null
-  let ready = false
   if (services.training && open) {
     const { getTraining } = await import('@/lib/training/store')
     const { rollWeek, weekdayOf } = await Promise.all([import('@/lib/training/edit'), import('@/lib/training/generate')]).then(([e, g]) => ({ rollWeek: e.rollWeek, weekdayOf: g.weekdayOf }))
     const { nextSession, progressOf, sessionSummary, sessionTitle } = await import('@/lib/training/view')
     const rec = await getTraining(user.id)
-    ready = Boolean(rec.readiness)
     const plan = rec.plan ? rollWeek(rec.plan, now) : null
     const next = plan ? nextSession(plan, weekdayOf(now)) : null
     const p = plan ? progressOf(plan) : { done: 0, planned: 0 }
@@ -189,7 +187,7 @@ export async function hubHome(user: Who, now = new Date()): Promise<HubHome> {
     }
     training = {
       hasPlan: Boolean(plan),
-      next: next ? { title: sessionTitle(next), day: next.day, summary: sessionSummary(next) } : null,
+      next: next ? { title: sessionTitle(next), day: next.day, summary: sessionSummary(next, plan?.prefs) } : null,
       done: p.done,
       planned: p.planned,
       week: plan ? plan.sessions.map((x) => ({ day: x.day, done: x.done })) : [],
@@ -252,10 +250,9 @@ export async function hubHome(user: Who, now = new Date()): Promise<HubHome> {
   const joinOffer = hubOnSale(settings) && !open && !boxRunning && !membership ? { monthly: settings.hubPrice.monthly } : null
 
   // "Set up your hub": anything to set up, and not been through it yet.
-  const { welcomeSteps } = await import('./welcome')
-  const steps = welcomeSteps({ open, guide: Boolean(guide), training: training ? { allowed: true, ready, hasPlan: training.hasPlan } : null, trainer: Boolean(trainer) })
+  const { needsSetup } = await import('./welcome')
   const { welcomeDone } = await import('./welcome-store')
-  const welcome = { due: steps.length > 0 && !(await welcomeDone(user.id)) }
+  const welcome = { due: needsSetup({ open, training: training ? { allowed: true, hasPlan: training.hasPlan } : null }) && !(await welcomeDone(user.id)) }
 
   return {
     access,

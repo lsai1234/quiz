@@ -222,9 +222,15 @@ export interface ServiceSettings {
   coaching: boolean
   video: boolean
   programmes: boolean
+  /**
+   * The seven health questions before a first training plan. On unless it's
+   * switched off, which leaves the one line under their week. Off is for once
+   * the insurer has said in writing that the line is enough.
+   */
+  healthQuestions: boolean
 }
 
-export const DEFAULT_SERVICES: ServiceSettings = { checkIns: true, guarantee: false, training: false, deals: false, trainer: false, coaching: true, video: true, programmes: true }
+export const DEFAULT_SERVICES: ServiceSettings = { checkIns: true, guarantee: false, training: false, deals: false, trainer: false, coaching: true, video: true, programmes: true, healthQuestions: true }
 
 export function normaliseServices(raw: unknown): ServiceSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof ServiceSettings, unknown>>
@@ -240,6 +246,7 @@ export function normaliseServices(raw: unknown): ServiceSettings {
     video: r.video !== false,
     // Phase 3, the last, is go.
     programmes: r.programmes !== false,
+    healthQuestions: r.healthQuestions !== false,
   }
 }
 

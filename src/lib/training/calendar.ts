@@ -10,7 +10,7 @@ import { TRAINING_COPY as C } from './copy'
 import { mondayOf } from './generate'
 import { sessionLength, sessionTitle } from './view'
 import type { TrainingPlan } from './types'
-import { addDays, gymDays, isRun, runMinutes, runsForWeek, runWeeks } from './run'
+import { addDays, gymDays, isOngoing, isRun, runMinutes, runsForWeek, runWeekOn, runWeeks } from './run'
 import { DISTANCE_COPY, RUN_COPY as R } from './run-copy'
 import { kmText, runLine, runTitle } from './run-view'
 
@@ -69,12 +69,12 @@ export function trainingCalendar(plan: TrainingPlan, baseUrl: string, now = new 
     .join('\r\n')
 }
 
-/** Every run from today to race day, each on its own date: this week's as it stands, the rest as planned. */
+/** Every run from today to race day (the next eight weeks without one), each on its own date: this week's as it stands, the rest as planned. */
 function runEvents(plan: TrainingPlan, baseUrl: string, stamp: string, today: string, clock: (min: number) => string): string[][] {
   const run = plan.run
   if (!run || run.done) return []
   const gym = gymDays(plan.sessions)
-  const runs = runWeeks(run)
+  const runs = runWeeks(run, isOngoing(run) ? (runWeekOn(run, plan.weekOf) ?? 1) + 7 : undefined)
     .filter((w) => w.weekOf >= plan.weekOf)
     .flatMap((w) =>
       w.weekOf === plan.weekOf

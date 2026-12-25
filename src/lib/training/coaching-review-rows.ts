@@ -4,7 +4,7 @@ import { copyRows } from '@/lib/consult/copy-rows'
 import { COACHING_COPY } from './coaching-copy'
 import { TRAINING_EMAIL_COPY } from './email-copy'
 import { MUSCLE_LABEL, PROGRAMME_COPY } from './programme-copy'
-import { BASE_COPY, DISTANCE_COPY, EFFORT_COPY, RUN_COPY, RUN_KIND_COPY, RUN_WEEK_COPY } from './run-copy'
+import { AIM_COPY, BASE_COPY, DISTANCE_COPY, EFFORT_COPY, RUN_COPY, RUN_KIND_COPY, RUN_WEEK_COPY } from './run-copy'
 
 export function coachingCopyRows(): ReviewRow[] {
   return copyRows(
@@ -125,11 +125,17 @@ export function runCopyRows(): ReviewRow[] {
       calendarRace: ['Half marathon'],
       calendarOwn: ['Half marathon'],
       changedSet: ['Half marathon in 1:55:00'],
+      upTo: ['Go further', '10 km'],
+      rolls: ['tomorrow'],
+      starts: ['Tuesday'],
+      nowTimed: [5],
+      nowTimedWas: ['27:10'],
       changedEdit: ['Half marathon in 1:50:00'],
     }),
     [s, where, RUN_COPY.problem['too-soon'](14, 'marathon', 'Sunday 11 April'), 'Race day too close to build up to. Example'],
     ...(['too-far', 'time', 'recent', 'days'] as const).map((k): ReviewRow => [s, where, RUN_COPY.problem[k], `Problem: ${k}`]),
     ...Object.values(DISTANCE_COPY).map((d): ReviewRow => [s, where, d.label, 'Distance']),
+    ...Object.values(AIM_COPY).map((a): ReviewRow => [s, where, `${a.label}: ${a.sub}`, 'How they want to run']),
     ...Object.values(BASE_COPY).map((b): ReviewRow => [s, where, `${b.label}: ${b.sub}`, 'How far they can run now']),
     ...Object.values(RUN_KIND_COPY).flatMap((k): ReviewRow[] => [
       [s, where, `${k.title}: ${k.line}`, 'Kind of run'],

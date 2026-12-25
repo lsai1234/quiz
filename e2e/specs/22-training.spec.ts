@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { founderSessionViaApi, signUpViaApi } from '../support/accounts'
+import { pickKit, takeThePlan } from '../support/hub'
 import { completeQuiz } from '../support/quiz'
 
 /**
  * The training plan in the hub: switched on by a founder, opened by an order,
- * a readiness check that keeps nothing, a setup from their answers, a week of
+ * four short screens from their answers, health questions that keep nothing, a week of
  * sessions, an exercise's detail and a swap, ticks, and changes to the plan.
  * Set TRAINING_SHOTS to a folder to keep screenshots of each screen.
  */
@@ -59,36 +60,63 @@ test('a founder switches it on; an order opens it; the member builds and changes
 
   // From the hub, into the plan.
   await page.goto('/myhub')
-  const row = page.locator('[data-row="training"]')
-  await expect(row).toBeVisible({ timeout: 20_000 })
-  await row.click()
+  const card = page.locator('[data-welcome-card-go]')
+  await expect(card).toBeVisible({ timeout: 20_000 })
+  await card.click()
 
-  // Readiness: all seven, and nothing is kept but that it was done.
-  const ready = page.locator('[data-readiness]')
-  await expect(ready).toBeVisible()
-  await expect(page.locator('[data-ready]')).toBeDisabled()
-  await ready.locator('[data-question="0"]').getByRole('radio', { name: 'Yes' }).click()
-  await expect(page.locator('[data-gp]')).toBeVisible()
-  await shot(page, '1-readiness-gp')
-  for (let i = 0; i < 7; i++) await ready.locator(`[data-question="${i}"]`).getByRole('radio', { name: 'No' }).click()
-  await audit(page, 'readiness')
-  await shot(page, '2-readiness')
-  await page.locator('[data-ready]').click()
-
-  // Setup, filled in from the quiz; the member picks kit and experience.
+  // What they're after, in their order: strength and moving better in the same week.
   const setup = page.locator('[data-setup]')
-  await expect(setup).toBeVisible()
-  await setup.getByRole('radio', { name: /A gym/ }).click()
-  await setup.getByRole('radio', { name: /^Some/ }).click()
+  await expect(setup).toHaveAttribute('data-setup-step', 'goals', { timeout: 20_000 })
+  const goals = setup.locator('[data-goals-picker]')
+  const picked = goals.locator('[aria-pressed="true"]')
+  while (await picked.count()) await picked.first().click()
+  await expect(setup.locator('[data-setup-next]')).toBeDisabled()
+  await goals.getByRole('button', { name: /^Get stronger/ }).click()
+  await goals.getByRole('button', { name: /^Move better/ }).click()
+  await audit(page, 'goals')
+  await shot(page, '1-goals')
+  await setup.locator('[data-setup-next]').click()
+
+  // Their days, filled in from the quiz; the member picks kit and experience.
+  await pickKit(page)
   await setup.getByRole('button', { name: 'Knees' }).click()
   await expect(setup.getByRole('button', { name: 'Knees' })).toHaveAttribute('aria-pressed', 'true')
+  await setup.getByRole('button', { name: 'Classes, walks and sport you already do' }).click()
   await setup.getByLabel('Activity', { exact: true }).selectOption('yoga')
   await setup.getByLabel('Day', { exact: true }).selectOption('6')
   await setup.locator('[data-add-activity]').click()
   await expect(setup.locator('[data-activity="yoga"]')).toBeVisible()
-  await audit(page, 'setup')
-  await shot(page, '3-setup')
+  await audit(page, 'days')
+  await shot(page, '2-days')
+  await setup.locator('[data-setup-next]').click()
+
+  // The week, before anything is built: strength with mobility in it.
+  await expect(setup.locator('[data-setup-week] > li')).toHaveCount(7)
+  await expect(setup.locator('[data-setup-week]')).toContainText('of mobility')
+  await expect(setup.locator('[data-health-line]')).toBeVisible()
+  // What they've chosen is kept: leaving and coming back loses nothing.
+  await page.waitForTimeout(700)
+  await page.reload()
+  await expect(setup).toHaveAttribute('data-setup-step', 'goals', { timeout: 20_000 })
+  await expect(goals.getByRole('button', { name: /^Move better/ })).toHaveAttribute('aria-pressed', 'true')
+  await setup.locator('[data-setup-next]').click()
+  await expect(setup.getByRole('button', { name: 'Knees' })).toHaveAttribute('aria-pressed', 'true')
+  await setup.locator('[data-setup-next]').click()
+  await audit(page, 'the week, first')
+  await shot(page, '3-setup-week')
+
+  // The health questions: one that applies points to a GP and saves nothing; the phone's back button is a step back.
   await page.locator('[data-build]').click()
+  await expect(page.locator('[data-readiness] li')).toHaveCount(7)
+  await audit(page, 'health questions')
+  await page.locator('[data-ready-some]').click()
+  await expect(page.locator('[data-gp]')).toBeVisible()
+  await shot(page, '3b-gp')
+  await page.goBack()
+  await expect(setup).toHaveAttribute('data-setup-step', 'week')
+  await takeThePlan(page)
+  await expect(page).toHaveURL(/\/myhub$/, { timeout: 30_000 })
+  await page.goto('/myhub/training')
 
   // The week.
   const week = page.locator('[data-week]')

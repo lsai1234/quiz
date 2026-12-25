@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { founderSessionViaApi } from '../support/accounts'
-import { openHub } from '../support/hub'
+import { openHub, pickKit, takeThePlan } from '../support/hub'
 
 /**
- * Running in the hub: a goal set with the first plan (the distance, a time, the
+ * Running in the hub: with no race, rolling on; an event set with the first plan (the distance, a time, the
  * day, how often), a race that's too close, the weeks worked out around the gym
  * days; then, part-way through, a run opened and logged, the progress page, the
  * calendar, and changing and stopping it.
@@ -51,20 +51,20 @@ test.afterAll(async ({ browser }) => {
   await page.close()
 })
 
-test('a member sets a running goal with their first plan, and it is planned around their gym days', async ({ page }) => {
+test('a member sets an event with their first plan, and it is planned around their gym days', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
   // Opening the hub gives a mock account its order.
   await openHub(page)
-  expect((await page.request.post('/api/hub/training', { data: { action: 'ready' } })).status()).toBe(200)
   await page.goto('/myhub/training')
   const setup = page.locator('[data-setup]')
   await expect(setup).toBeVisible({ timeout: 30_000 })
-  await setup.getByRole('radio', { name: /A gym/ }).click()
-  await setup.getByRole('radio', { name: /^Some/ }).click()
+  await setup.locator('[data-goals-picker]').getByRole('button', { name: /^Run more/ }).click()
+  await setup.locator('[data-setup-next]').click()
 
-  // The goal, where they are now, a time.
+  // The event, where they are now, a time.
+  await setup.getByRole('radio', { name: /^Train for an event/ }).click()
   await setup.getByRole('radio', { name: 'Half marathon' }).click()
-  await expect(page.locator('[data-build]')).toBeDisabled()
+  await expect(page.locator('[data-setup-next]')).toBeDisabled()
   await setup.getByRole('radio', { name: /^10 km/ }).click()
   await setup.getByRole('radio', { name: /^A time/ }).click()
   const target = setup.locator('[data-time="target"]')
@@ -74,15 +74,19 @@ test('a member sets a running goal with their first plan, and it is planned arou
   // Three weeks away is too close: it says so, with the soonest that works.
   await setup.locator('[data-run-date]').fill(inDays(21))
   await expect(setup.locator('[data-run-problem="too-soon"]')).toContainText('needs at least')
-  await expect(page.locator('[data-build]')).toBeDisabled()
+  await expect(page.locator('[data-setup-next]')).toBeDisabled()
   await setup.locator('[data-run-date]').fill(inDays(16 * 7))
   await expect(setup.locator('[data-run-outcome]')).toContainText(/That’s 1[67] weeks to/)
   await setup.getByRole('radio', { name: '4 runs a week' }).click()
+  await setup.getByRole('button', { name: 'Pick the days, or add a recent time' }).click()
   await expect(setup.locator('[data-run-days] [aria-pressed="true"]')).toHaveCount(4)
   await fits(page, 'setup')
   await audit(page, 'setup')
   await shot(page, '1-setup')
-  await page.locator('[data-build]').click()
+  await setup.locator('[data-setup-next]').click()
+  await pickKit(page)
+  await setup.locator('[data-setup-next]').click()
+  await takeThePlan(page)
 
   const card = page.locator('[data-week] [data-running]')
   await expect(card).toContainText('Half marathon in 1:55:00', { timeout: 30_000 })
@@ -94,12 +98,52 @@ test('a member sets a running goal with their first plan, and it is planned arou
   await shot(page, '2-week')
 })
 
+test('three runs a week with no race: it rolls on, a run of their own counts, and running is one of their goals', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openHub(page)
+  await page.goto('/myhub/training')
+  const setup = page.locator('[data-setup]')
+  await expect(setup).toBeVisible({ timeout: 30_000 })
+  await setup.locator('[data-goals-picker]').getByRole('button', { name: /^Run more/ }).click()
+  await setup.locator('[data-setup-next]').click()
+  await setup.getByRole('radio', { name: /^Go further/ }).click()
+  await setup.getByRole('radio', { name: /^5 km/ }).click()
+  await setup.getByRole('radio', { name: '3 runs a week' }).click()
+  await expect(setup.locator('[data-run-outcome]')).toContainText('it rolls on until you change it')
+  await audit(page, 'no race')
+  await setup.locator('[data-setup-next]').click()
+  await pickKit(page)
+  await setup.locator('[data-setup-next]').click()
+  await expect(setup.locator('[data-setup-week] [data-session^="r-"]')).toHaveCount(3)
+  await takeThePlan(page)
+
+  const card = page.locator('[data-week] [data-running]')
+  await expect(card).toContainText('Go further', { timeout: 30_000 })
+  await expect(page.locator('[data-goal-pick="run"]')).toContainText('Go further')
+  await card.locator('[data-run-own]').click()
+  const sheet = page.getByRole('dialog')
+  await sheet.getByLabel(/Distance/).fill('6.4')
+  await audit(page, 'a run of their own')
+  await sheet.locator('[data-run-own-save]').click()
+  await expect(sheet).toBeHidden()
+  await expect(card.locator('[data-run-now="further"]')).toContainText('6.4 km')
+  await shot(page, '5-no-race')
+
+  // Off their goals, and the runs are out of the week.
+  await page.locator('[data-goals-open]').first().click()
+  await sheet.locator('[data-goals-picker]').getByRole('button', { name: /^Run more/ }).click()
+  await audit(page, 'goals')
+  await sheet.locator('[data-goals-save]').click()
+  await expect(card).toHaveCount(0)
+  await expect(page.locator('[data-session^="r-"]')).toHaveCount(0)
+})
+
 test('part-way there: a run opened and logged, the progress, the calendar, then changed and stopped', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await founderSessionViaApi(page)
   await page.goto('/api/portal/test-views/open?view=training-running')
   const card = page.locator('[data-running]')
-  await expect(card).toContainText('Week 6 of 14', { timeout: 60_000 })
+  await expect(card).toContainText('Running, week 6 of 14', { timeout: 60_000 })
   // The sample bar floats over the page; it isn't part of it.
   await page.addStyleTag({ content: 'nextjs-portal{display:none!important}' })
 
@@ -139,12 +183,13 @@ test('part-way there: a run opened and logged, the progress, the calendar, then 
   await sheet.getByRole('radio', { name: '2 runs a week' }).click()
   await sheet.locator('[data-run-save]').click()
   await expect(sheet).toBeHidden()
-  await expect(card).toContainText('Week 6 of 14')
+  await expect(card).toContainText('Running, week 6 of 14')
   await page.locator('[data-run-change]').click()
   await sheet.locator('[data-run-stop]').click()
   await expect(sheet.getByRole('alertdialog')).toBeVisible()
   await sheet.locator('[data-run-stop-yes]').click()
   await expect(sheet).toBeHidden()
-  await expect(page.locator('[data-run-open]')).toBeVisible()
+  await expect(card).toHaveCount(0)
+  await expect(page.locator('[data-goal-pick="run"]')).toHaveCount(0)
   await expect(page.locator('[data-session-type="strength"]').first()).toBeVisible()
 })

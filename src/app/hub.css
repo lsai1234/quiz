@@ -260,3 +260,22 @@ body:has(.hub-app) .hub-page {
 body:has(.hub-app) .hub-week {
   border-top: 1px solid var(--edge);
 }
+/* Answers in lines, one under another. */
+body:has(.hub-app) .hub-options {
+  border-top: 1px solid var(--edge);
+}
+/* A row of numbers or days to pick one of: even, and big enough for a thumb. */
+body:has(.hub-app) :is(.hub-numbers, .hub-days) > [role='radiogroup'] {
+  flex-wrap: nowrap;
+}
+body:has(.hub-app) :is(.hub-numbers, .hub-days) .system-segment {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 0;
+}
+body:has(.hub-app) .hub-numbers .system-segment {
+  min-height: var(--control-lg);
+  font-family: var(--font-headline, var(--font-display));
+  font-size: 26px;
+  font-weight: var(--weight-headline, var(--weight-display));
+}

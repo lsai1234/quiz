@@ -258,7 +258,7 @@ test('the newer views: setting up the hub, weekends that differ, approved plan f
 
   // "Set up your hub" from the start, and left for later.
   await page.goto('/api/portal/test-views/open?view=welcome-start')
-  await expect(page.locator('[data-welcome-flow]')).toHaveAttribute('data-welcome-step', 'hello', { timeout: 30_000 })
+  await expect(page.locator('[data-setup]')).toHaveAttribute('data-setup-step', 'goals', { timeout: 30_000 })
   await shot(page, 'welcome-start')
   await page.goto('/api/portal/test-views/open?view=welcome-later')
   await expect(page.locator('[data-welcome-card]')).toBeVisible({ timeout: 30_000 })

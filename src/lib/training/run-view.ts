@@ -3,8 +3,8 @@
  * and the goal in one line. Words from `./run-copy` only. Pure; safe in the
  * browser.
  */
-import { DISTANCE_COPY, EFFORT_COPY, RUN_COPY as R, RUN_KIND_COPY, daysPhrase } from './run-copy'
-import { raceDayOf, runPaces, runStatus } from './run'
+import { AIM_COPY, DISTANCE_COPY, EFFORT_COPY, RUN_COPY as R, RUN_KIND_COPY, daysPhrase } from './run-copy'
+import { isOngoing, raceDayOf, runPaces, runStatus } from './run'
 import type { RunDistance, RunEffort, RunPiece, RunPlan, RunSetup, RunStep, RunWorkout, TrainingPlan } from './types'
 
 /** "8 km", "4.5 km", "21.1 km". */
@@ -58,8 +58,12 @@ export function runTitle(w: RunWorkout): string {
 /** "14 km · about 95 min · Easy" pieces, without the intensity. */
 export const runSummary = (w: RunWorkout, minutes: number): string => (w.kind === 'run-walk' ? `About ${minutes} min` : `${kmText(w.km)} · about ${minutes} min`)
 
-/** "Half marathon in 1:55:00". */
-export function goalText(s: Pick<RunSetup, 'distance' | 'targetSec'>): string {
+/** "Half marathon in 1:55:00"; without an event, what they're running for: "Go further, up to 10 km". */
+export function goalText(s: Pick<RunSetup, 'mode' | 'aim' | 'topKm' | 'distance' | 'targetSec'>): string {
+  if (isOngoing(s)) {
+    const name = AIM_COPY[s.aim ?? 'steady'].label
+    return s.topKm ? R.upTo(name, kmText(s.topKm)) : name
+  }
   return R.goalLine(DISTANCE_COPY[s.distance].name, s.targetSec != null ? timeText(s.targetSec) : null)
 }
 
@@ -75,11 +79,11 @@ export function runSetupLine(plan: Pick<TrainingPlan, 'weekOf'>, run: RunPlan): 
   const base = { none: 'not running yet', '3k': 'runs 2 to 4 km now', '5k': 'runs 5 km now', '10k': 'runs 10 km now', '15k': 'runs 15 km or more now' }[run.base]
   return [
     `Running: ${goalText(run)}`,
-    run.raceOn ? `race on ${dayText(raceDayOf(run), plan.weekOf)}` : `no race day, ${run.weeks} weeks`,
+    isOngoing(run) ? 'no event, rolls on' : run.raceOn ? `race on ${dayText(raceDayOf(run), plan.weekOf)}` : `no race day, ${run.weeks} weeks`,
     base,
     run.recent ? `recent ${DISTANCE_COPY[run.recent.distance as RunDistance].name} ${timeText(run.recent.sec)}` : null,
-    `${run.days.length} runs a week (${daysPhrase(run.days, true)})`,
-    st.week ? `week ${st.week} of ${st.weeks}` : null,
+    `${run.days.length} run${run.days.length === 1 ? '' : 's'} a week (${daysPhrase(run.days, true)})`,
+    st.week && !isOngoing(run) ? `week ${st.week} of ${st.weeks}` : null,
   ]
     .filter(Boolean)
     .join(' · ')

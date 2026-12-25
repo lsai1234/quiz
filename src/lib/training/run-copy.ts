@@ -7,7 +7,7 @@
  * week, a shorter run and a race that's too close are said plainly, as normal:
  * no countdown, no streak and nothing to catch up.
  */
-import type { Area, RunBase, RunDistance, RunEffort, RunKind, Weekday } from './types'
+import type { Area, RunAim, RunBase, RunDistance, RunEffort, RunKind, Weekday } from './types'
 import type { RunWeekKind } from './run'
 import { WEEKDAY_LONG, WEEKDAY_SHORT, areasPhrase } from './copy'
 
@@ -16,6 +16,15 @@ export const DISTANCE_COPY: Record<RunDistance, { label: string; name: string; a
   '10k': { label: '10K', name: '10K', a: 'a 10K' },
   half: { label: 'Half marathon', name: 'Half marathon', a: 'a half marathon' },
   marathon: { label: 'Marathon', name: 'Marathon', a: 'a marathon' },
+}
+
+/** The five ways to run: four that roll on, and an event. */
+export const AIM_COPY: Record<RunAim | 'event', { label: string; sub: string }> = {
+  steady: { label: 'Just keep it going', sub: 'A steady habit, no targets' },
+  quicker: { label: 'Get quicker', sub: 'One faster run a week' },
+  further: { label: 'Go further', sub: 'One longer run, growing in small steps' },
+  both: { label: 'Quicker and further', sub: 'One faster run, one longer one' },
+  event: { label: 'Train for an event', sub: '5K to marathon, with or without a date' },
 }
 
 export const BASE_COPY: Record<RunBase, { label: string; sub: string }> = {
@@ -94,14 +103,18 @@ export const RUN_WEEK_COPY: Record<RunWeekKind, { label: string; line: string }>
 
 export const RUN_COPY = {
   /* ── Setting a goal ── */
-  title: 'Running goal',
-  cardLine: 'Training for a 5K, 10K, half or marathon? Tell us the day, the time you’d like and how often you want to run. Your runs are planned around your gym days.',
-  setCta: 'Set a running goal',
+  title: 'Running',
+  cardLine: 'A steady habit, a bit quicker, a bit further, or an event.',
+  setCta: 'Add running',
   setupHint: 'We’ll plan your runs around your training days.',
   setupNone: 'Not now',
-  sheetTitle: 'Your running goal',
-  sheetBody: 'Your runs are built from this and fitted around the rest of your week.',
-  distanceLabel: 'What are you running?',
+  sheetTitle: 'Your running',
+  sheetBody: 'Fitted around the rest of your week.',
+  howLabel: 'How do you want to run?',
+  distanceLabel: 'Which event?',
+  topLabel: 'Longest run to work up to',
+  topHint: 'It grows a kilometre or two at a time, then stays there.',
+  upTo: (name: string, km: string) => `${name}, up to ${km}`,
   baseLabel: 'How far can you run now, without stopping?',
   aimLabel: 'What would you like from it?',
   aimFinish: 'To finish it',
@@ -116,6 +129,7 @@ export const RUN_COPY = {
   dateHint: 'Optional. With a date, the weeks are planned back from it.',
   dateClear: 'No date yet',
   countLabel: 'Runs a week',
+  moreLabel: 'Pick the days, or add a recent time',
   daysLabel: 'Which days',
   daysHint: (gym: string | null) => (gym ? `You’re in the gym on ${gym}.` : 'Any days that suit you.'),
   daysCount: (n: number) => `Pick ${n} days.`,
@@ -125,6 +139,12 @@ export const RUN_COPY = {
   recentNone: 'I don’t have one',
   noRestDay: 'That’s something on every day of the week. Most weeks work better with a day off: try a run on a gym day instead.',
   easyOnly: (areas: Area[]) => `You’re working around your ${areasPhrase(areas)}, so every run is an easy one: no hills or fast running. Running loads them, so stop if anything hurts. For rehab, see a physio.`,
+  /** Under the bars, for running that rolls on. */
+  rolls: (starts: string) => `Starts ${starts}. Every fourth week is lighter, and it rolls on until you change it.`,
+  rollsOn: 'Every fourth week is lighter, and it rolls on until you change it.',
+  startsToday: 'today',
+  startsTomorrow: 'tomorrow',
+  starts: (day: string) => `Starts ${day}.`,
   usualLength: (weeks: number, name: string) => `With no date, that’s ${weeks} weeks to your ${name}.`,
   carriesOn: (n: number, of: number) => `You carry on from week ${n} of ${of}.`,
   lengthTo: (weeks: number, date: string) => `That’s ${weeks} weeks to ${date}.`,
@@ -145,7 +165,7 @@ export const RUN_COPY = {
   },
   suggestShorter: (a: string) => `There’s time for ${a} by then.`,
   build: 'Plan my runs',
-  save: 'Save my running goal',
+  save: 'Save my running',
   checked: (name: string) => `${name} checks every new plan.`,
   replaces: 'Any runs and jogs you’d added become part of this plan.',
 
@@ -157,7 +177,8 @@ export const RUN_COPY = {
   onDayNoRace: (date: string, name: string) => `Your ${name}: ${date}`,
   thisWeek: (runs: number, km: string) => `${runs} run${runs === 1 ? '' : 's'} this week, ${km} in all.`,
   see: 'See every week',
-  change: 'Change running goal',
+  seeAhead: 'See the weeks ahead',
+  change: 'Change my running',
   stop: 'Stop the running plan',
   stopTitle: 'Stop your running plan?',
   stopBody: 'Your runs come out of the week and everything else stays. The runs you’ve logged are kept.',
@@ -169,7 +190,7 @@ export const RUN_COPY = {
   finishedTitle: (name: string) => `${name} done`,
   finishedOn: (date: string, time: string | null) => (time ? `You ran it on ${date} in ${time}.` : `You ran it on ${date}.`),
   finishedUnlogged: 'Your running plan has finished. If you ran it, well done.',
-  again: 'Set another running goal',
+  again: 'Carry on running',
   close: 'Close it',
 
   /* ── Paces ── */
@@ -200,6 +221,21 @@ export const RUN_COPY = {
   logSave: 'Save my run',
   logged: (km: string, time: string | null, pace: string | null) => `You ran ${[km, time ? `in ${time}` : null, pace ? `(${pace} a km)` : null].filter(Boolean).join(' ')}.`,
 
+  /* ── A run of their own ── */
+  ownCta: 'Add a run you did',
+  ownTitle: 'Add a run',
+  ownBody: 'Any run counts, on the plan or not.',
+  ownWhen: 'When',
+  ownBad: 'Add how far you went.',
+
+  /* ── What's getting better ── */
+  nowMonth: 'Runs this month',
+  nowLongest: 'Longest run',
+  nowTimed: (km: number) => `Your ${km} km`,
+  nowTimedNone: 'Time yourself over 3 or 5 km on an easy week, and it shows here.',
+  nowTimedWas: (time: string) => `Was ${time}`,
+  nowNone: 'Not yet',
+
   /* ── Progress ── */
   progressTitle: 'Your running',
   progressMonth: 'This month',
@@ -219,8 +255,8 @@ export const RUN_COPY = {
   calendarOwn: (name: string) => `Your ${name}`,
 
   /* ── "What's changed" ── */
-  changedSet: (what: string) => `Set a running goal: ${what}`,
-  changedEdit: (what: string) => `Changed your running goal: ${what}`,
+  changedSet: (what: string) => `Added running: ${what}`,
+  changedEdit: (what: string) => `Changed your running: ${what}`,
   changedStop: 'Stopped the running plan',
 } as const
 

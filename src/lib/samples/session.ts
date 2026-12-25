@@ -134,7 +134,7 @@ export function withTestSwitches(settings: OfferSettings, s: TestSwitches): Offe
     ...settings,
     heroEnabled: s.hero,
     bonus: { ...settings.bonus, enabled: s.gift },
-    services: { ...settings.services, training: s.training, trainer: s.trainer, deals: s.deals, checkIns: s.checkIns, coaching: s.coaching, video: s.video, programmes: s.programmes },
+    services: { ...settings.services, training: s.training, trainer: s.trainer, deals: s.deals, checkIns: s.checkIns, coaching: s.coaching, video: s.video, programmes: s.programmes, healthQuestions: true },
     trainer: s.trainer && !named ? { ...settings.trainer, ...SAMPLE_TRAINER } : settings.trainer,
     hubPrice: { ...settings.hubPrice, standalone: s.hubOnSale, monthly: settings.hubPrice.monthly > 0 ? settings.hubPrice.monthly : 10 },
   }

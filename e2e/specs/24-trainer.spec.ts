@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { founderSessionViaApi, signUpViaApi } from '../support/accounts'
+import { pickKit, takeThePlan } from '../support/hub'
 import { completeQuiz } from '../support/quiz'
 
 /**
@@ -69,20 +70,19 @@ test('a member tells the trainer an exercise is too hard; the founders approve t
 
   // The hub: Today leads to the plan, where feedback starts. General questions are closed.
   await page.goto('/myhub')
-  const toTraining = page.locator('[data-row="training"]')
+  const toTraining = page.locator('[data-welcome-card-go]')
   await expect(toTraining).toBeVisible({ timeout: 20_000 })
   expect((await page.request.post('/api/hub/trainer', { data: { text: 'How heavy should I go?' } })).status()).toBe(410)
   await toTraining.click()
 
   // Every plan is checked: built, it waits for the trainer.
-  const ready = page.locator('[data-readiness]')
-  await expect(ready).toBeVisible({ timeout: 20_000 })
-  for (let i = 0; i < 7; i++) await ready.locator(`[data-question="${i}"]`).getByRole('radio', { name: 'No' }).click()
-  await page.locator('[data-ready]').click()
-  const setup = page.locator('[data-setup]')
-  await setup.getByRole('radio', { name: /A gym/ }).click()
-  await setup.getByRole('radio', { name: /^Some/ }).click()
-  await page.locator('[data-build]').click()
+  await expect(page.locator('[data-setup]')).toBeVisible({ timeout: 20_000 })
+  await page.locator('[data-goals-none]').click()
+  await pickKit(page)
+  await page.locator('[data-setup-next]').click()
+  await takeThePlan(page)
+  await expect(page).toHaveURL(/\/myhub$/, { timeout: 30_000 })
+  await page.goto('/myhub/training')
   await expect(page.locator('[data-plan-check="waiting"]')).toContainText('Sam is checking your plan', { timeout: 30_000 })
 
   // "Not liking this? Tell Sam" on an exercise: too hard, with a few words.

@@ -6,7 +6,8 @@
  *
  * Pure.
  */
-import { doseFor, exerciseSeconds, roundMinutes, WARMUP_MINUTES } from './dose'
+import { doseIn, exerciseSeconds, roundMinutes, WARMUP_MINUTES } from './dose'
+import { addsMobility, circuits, MOBILITY_MINUTES, onlyMobility } from './goal-picks'
 import { ACTIVITIES, EXERCISES, exerciseById } from './library'
 import type {
   ActivityKind,
@@ -68,9 +69,9 @@ const WARMUP_OF: Record<Template, keyof typeof WARMUPS | null> = {
 const cycle = <T,>(list: T[], n: number): T[] => Array.from({ length: n }, (_, i) => list[i % list.length])
 
 /** Each training day's template, in day order. */
-export function templatesFor(prefs: Pick<TrainingPrefs, 'split' | 'focus' | 'experience'>, n: number): Template[] {
+export function templatesFor(prefs: Pick<TrainingPrefs, 'split' | 'focus' | 'goals' | 'experience'>, n: number): Template[] {
   if (n <= 0) return []
-  if (prefs.focus === 'mobility') return cycle<Template>(['mobility'], n)
+  if (onlyMobility(prefs)) return cycle<Template>(['mobility'], n)
   let base: Template[]
   switch (prefs.split) {
     case 'full':
@@ -98,11 +99,8 @@ export function templatesFor(prefs: Pick<TrainingPrefs, 'split' | 'focus' | 'exp
                 ? ['push', 'pull', 'legs', 'push', 'pull', 'legs']
                 : ['push', 'pull', 'legs', 'push', 'pull', 'legs', 'mobility']
   }
-  // Fitness: every other session a circuit.
-  if (prefs.focus === 'fitness' && n >= 2) return base.map((t, i) => (i % 2 === 1 ? 'conditioning' : t))
-  // Endurance: one circuit a week once there are three sessions.
-  if (prefs.focus === 'endurance' && n >= 3) return base.map((t, i) => (i === n - 1 ? 'conditioning' : t))
-  return base
+  const circuit = circuits(prefs, n)
+  return base.map((t, i) => (circuit.includes(i) ? 'conditioning' : t))
 }
 
 /* ── Choosing exercises ─────────────────────────────────────────────────── */
@@ -157,8 +155,8 @@ export function alternativesFor(id: string, prefs: Pick<TrainingPrefs, 'equipmen
   return candidatesFor(ex.pattern, prefs).filter((e) => e.id !== id && !exclude.includes(e.id))
 }
 
-function planned(ex: Exercise, prefs: Pick<TrainingPrefs, 'focus' | 'experience'>): PlannedExercise {
-  return { id: ex.id, ...doseFor(ex, prefs.focus, prefs.experience), doneSets: 0 }
+function planned(ex: Exercise, prefs: Pick<TrainingPrefs, 'focus' | 'goals' | 'experience'>): PlannedExercise {
+  return { id: ex.id, ...doseIn(ex, prefs), doneSets: 0 }
 }
 
 /** Minutes a strength session takes, warm-up included. */
@@ -226,6 +224,32 @@ export function fillSession(
   return out
 }
 
+/* ── Mobility after a session ───────────────────────────────────────────── */
+
+/** A session's own work, and the mobility that follows it ("Move better"). */
+export function splitMobility(template: Template, exercises: readonly PlannedExercise[]): { main: PlannedExercise[]; mobility: PlannedExercise[] } {
+  if (template === 'mobility') return { main: [...exercises], mobility: [] }
+  const isMobility = (p: PlannedExercise) => exerciseById(p.id)?.role === 'mobility'
+  return { main: exercises.filter((p) => !isMobility(p)), mobility: exercises.filter(isMobility) }
+}
+
+/** Ten minutes of mobility moves that suit them, a different few each session. */
+export function mobilityMoves(prefs: TrainingPrefs, seed: number, rotation: Rotation = new Map(), leave: readonly string[] = []): PlannedExercise[] {
+  const moves = candidatesFor('mobility', prefs).filter((e) => !leave.includes(e.id))
+  const turn = rotation.get('mobility') ?? 0
+  const out: PlannedExercise[] = []
+  let seconds = 0
+  for (let i = 0; i < moves.length; i++) {
+    const ex = moves[(seed + turn + i) % moves.length]
+    const next = planned(ex, prefs)
+    seconds += exerciseSeconds(ex, next)
+    if (out.length && seconds > MOBILITY_MINUTES * 60 + 60) break
+    out.push(next)
+  }
+  rotation.set('mobility', turn + out.length)
+  return out
+}
+
 /* ── Activities ─────────────────────────────────────────────────────────── */
 
 /** How many activities a focus suggests in a week, and which kind. */
@@ -283,13 +307,15 @@ function activitySessions(prefs: TrainingPrefs): ActivitySession[] {
 /* ── The week ───────────────────────────────────────────────────────────── */
 
 export function strengthSession(day: Weekday, template: Template, prefs: TrainingPrefs, seed: number, rotation?: Rotation): StrengthSession {
+  const warmup = warmupFor(template, prefs)
+  const main = fillSession(template, prefs, seed, rotation)
   return {
     id: `t-${day}-${template}`,
     type: 'strength',
     day,
     template,
-    warmup: warmupFor(template, prefs),
-    exercises: fillSession(template, prefs, seed, rotation),
+    warmup,
+    exercises: addsMobility(prefs) && template !== 'mobility' ? [...main, ...mobilityMoves(prefs, seed, rotation, warmup)] : main,
     done: false,
   }
 }

@@ -8,8 +8,9 @@
  * off the frame or outside the limits (`./dose`); a rejected answer means the
  * rules' own week is used instead. Pure.
  */
+import { addsMobility, focusFor } from './goal-picks'
 import { ROLE_ORDER, withinLimits } from './dose'
-import { candidatesFor, SLOTS, sessionMinutes, strengthWeek, warmupFor } from './generate'
+import { candidatesFor, SLOTS, mobilityMoves, sessionMinutes, splitMobility, strengthWeek, warmupFor } from './generate'
 import { exerciseById } from './library'
 import type { Exercise, PlannedExercise, StrengthSession, Template, TrainingPrefs, Weekday } from './types'
 
@@ -31,7 +32,7 @@ export function aiFrame(prefs: TrainingPrefs, seed: number, onlyDay?: Weekday): 
       return {
         day: s.day,
         template: s.template,
-        count: s.exercises.length,
+        count: splitMobility(s.template, s.exercises).main.length,
         candidates: patterns.flatMap((p) => candidatesFor(p, prefs)),
       }
     })
@@ -73,7 +74,7 @@ export function checkAiAnswer(answer: unknown, frame: FrameSession[], prefs: Tra
       if (ids.has(ex.id)) return { ok: false, reason: 'duplicate' }
       ids.add(ex.id)
       const dose = { sets: e.sets, low: e.low, high: e.high, restSec: e.rest_seconds }
-      if (!withinLimits(ex, dose, prefs.focus)) return { ok: false, reason: 'limits' }
+      if (!withinLimits(ex, dose, focusFor(ex, prefs))) return { ok: false, reason: 'limits' }
       exercises.push({ id: ex.id, ...dose, doneSets: 0 })
     }
     // Every lifting session starts from a big movement.
@@ -94,6 +95,8 @@ export function checkAiAnswer(answer: unknown, frame: FrameSession[], prefs: Tra
       done: false,
     }
     if (sessionMinutes(session) > prefs.minutes + 10) return { ok: false, reason: 'too-long' }
+    // "Move better": the mobility after it is the rules' own.
+    if (addsMobility(prefs) && f.template !== 'mobility') session.exercises.push(...mobilityMoves(prefs, f.day, new Map(), session.warmup))
     out.push(session)
   }
   return { ok: true, sessions: out.sort((x, y) => x.day - y.day) }

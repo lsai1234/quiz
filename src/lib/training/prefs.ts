@@ -21,11 +21,12 @@ import {
   type ActivityKind,
   type Equipment,
   type Experience,
-  type Focus,
+  type GoalPick,
   type Minutes,
   type TrainingPrefs,
   type Weekday,
 } from './types'
+import { focusOf, normaliseGoalNote, normaliseGoals } from './goal-picks'
 import { ACTIVITIES } from './library'
 
 const oneOf = <T extends string | number>(list: readonly T[], v: unknown): T | null => (list.includes(v as T) ? (v as T) : null)
@@ -56,7 +57,10 @@ export function normalisePrefs(raw: unknown, running = false): TrainingPrefs | n
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
   const minutes = oneOf(MINUTES, r.minutes)
-  const focus = oneOf(FOCUSES, r.focus)
+  // The list leads; a setup from before it has a focus only.
+  const goals = normaliseGoals(r.goals)
+  const goalNote = goals?.includes('other') ? normaliseGoalNote(r.goalNote) : null
+  const focus = goals ? focusOf(goals) : oneOf(FOCUSES, r.focus)
   const split = oneOf(SPLITS, r.split) ?? 'auto'
   const equipment = oneOf(EQUIPMENT, r.equipment)
   const experience = oneOf(EXPERIENCES, r.experience)
@@ -65,6 +69,8 @@ export function normalisePrefs(raw: unknown, running = false): TrainingPrefs | n
     days: weekdays(r.days),
     minutes,
     focus,
+    ...(goals ? { goals } : {}),
+    ...(goalNote ? { goalNote } : {}),
     split,
     equipment,
     experience,
@@ -77,8 +83,9 @@ export function normalisePrefs(raw: unknown, running = false): TrainingPrefs | n
 }
 
 /** A setup with gaps: the ones we couldn't fill are for them to choose. */
-export type PrefsDraft = Omit<TrainingPrefs, 'equipment' | 'experience' | 'focus'> & {
-  focus: Focus
+export type PrefsDraft = Omit<TrainingPrefs, 'equipment' | 'experience'> & {
+  /** The days are theirs (from their answers, or tapped), so a goal doesn't move them. */
+  ownDays?: boolean
   equipment: Equipment | null
   experience: Experience | null
 }
@@ -88,7 +95,7 @@ export function normaliseDraft(raw: unknown): PrefsDraft | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
   const whole = normalisePrefs({ ...r, equipment: oneOf(EQUIPMENT, r.equipment) ?? 'gym', experience: oneOf(EXPERIENCES, r.experience) ?? 'some' }, true)
-  return whole && { ...whole, equipment: oneOf(EQUIPMENT, r.equipment), experience: oneOf(EXPERIENCES, r.experience) }
+  return whole && { ...whole, equipment: oneOf(EQUIPMENT, r.equipment), experience: oneOf(EXPERIENCES, r.experience), ownDays: r.ownDays === true }
 }
 
 /** Spread a number of sessions over the week, a day apart where possible. */
@@ -102,27 +109,31 @@ export const SPREAD: Record<number, Weekday[]> = {
   7: [0, 1, 2, 3, 4, 5, 6],
 }
 
-function focusFrom(seed: TrainingSeed | null, goals: readonly Goal[]): Focus {
-  switch (seed?.focus) {
-    case 'hypertrophy':
-      return 'muscle'
-    case 'powerlifting':
-      return 'strength'
-    case 'general':
-      return 'allround'
-    case 'football':
-    case 'rugby':
-    case 'basketball':
-    case 'other':
-      return 'fitness'
-  }
-  if (goals.includes('muscle') || goals.includes('bulking')) return 'muscle'
-  if (goals.includes('cutting')) return 'fitness'
+const GOAL_OF: Partial<Record<Goal, GoalPick>> = { muscle: 'muscle', bulking: 'muscle', cutting: 'lean', performance: 'stronger' }
+const SEED_GOAL: Record<string, GoalPick> = { hypertrophy: 'muscle', powerlifting: 'stronger', football: 'sport', rugby: 'sport', basketball: 'sport', other: 'sport' }
+
+/** Every goal their answers give, in the order they gave them; the training focus first. */
+export function goalsFrom(seed: TrainingSeed | null, goals: readonly Goal[]): GoalPick[] {
   const types = seed?.types ?? []
-  if (types.length > 0 && types.every((t) => t === 'cardio')) return 'endurance'
-  if (types.includes('hiit')) return 'fitness'
-  if (goals.includes('performance')) return 'strength'
-  return 'allround'
+  const all = [
+    seed?.focus ? SEED_GOAL[seed.focus] : undefined,
+    ...goals.map((g) => GOAL_OF[g]),
+    types.length > 0 && types.every((t) => t === 'cardio') ? ('run' as const) : undefined,
+    types.includes('hiit') ? ('fitter' as const) : undefined,
+  ]
+  return [...new Set(all.filter((g): g is GoalPick => Boolean(g)))]
+}
+
+/**
+ * The days and length a list of goals suggests, for someone who hasn't said
+ * when they train: runs lead with a gym day or two beside them, and moving
+ * better comes in shorter sessions.
+ */
+export function suggestDays(goals: readonly GoalPick[]): { days: Weekday[]; minutes: Minutes } {
+  const lifts = goals.includes('stronger') || goals.includes('muscle')
+  if (goals[0] === 'run') return { days: SPREAD[lifts || goals.includes('fitter') ? 2 : 1], minutes: 45 }
+  if (goals[0] === 'move') return goals.length === 1 ? { days: SPREAD[3], minutes: 20 } : { days: SPREAD[2], minutes: 30 }
+  return { days: SPREAD[3], minutes: 45 }
 }
 
 const EXPERIENCE_OF: Record<TrainingExperience, Experience> = { new: 'new', intermediate: 'some', experienced: 'experienced' }
@@ -165,10 +176,15 @@ export function prefillPrefs(input: { day: RoutineDay | null; goals: readonly Go
     days = days.filter((d) => !moved.includes(d))
   }
 
+  const picks = goalsFrom(training, goals)
+  const told = Boolean(day?.trainWeekdays?.length || day?.trainDays)
+  const suggested = suggestDays(picks)
   return {
-    days,
-    minutes: 45 as Minutes,
-    focus: focusFrom(training, goals),
+    days: told ? days : suggested.days,
+    ownDays: told,
+    minutes: told ? (45 as Minutes) : suggested.minutes,
+    focus: focusOf(picks),
+    goals: picks,
     split: 'auto',
     equipment: lifts && types.length > 0 ? 'gym' : null,
     experience: training?.experience ? EXPERIENCE_OF[training.experience] : null,

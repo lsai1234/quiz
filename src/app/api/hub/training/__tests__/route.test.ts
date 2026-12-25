@@ -85,11 +85,13 @@ describe('/api/hub/training', () => {
     expect(new Date(s.access.until!).getTime()).toBeGreaterThan(Date.now() + 89 * 86_400_000)
     expect(s.draft).toMatchObject({ days: [0, 2, 4], focus: 'muscle', experience: 'some', equipment: 'gym', trainAt: 1080 })
 
-    // The readiness check comes first, and keeps only that it was done.
+    // The health questions come first, and keep only that they were done, and which wording.
     const prefs = { ...s.draft, equipment: 'gym', experience: 'some' }
+    expect(s.healthCheck).toBe('questions')
     expect((await post({ action: 'build', prefs })).status).toBe(409)
     const ready = await json(await post({ action: 'ready', answers: [true, false] }))
-    expect(Object.keys(ready.readiness!).sort()).toEqual(['at', 'cleared'])
+    expect(Object.keys(ready.readiness!).sort()).toEqual(['asked', 'at', 'cleared', 'wording'])
+    expect(ready.readiness).toMatchObject({ asked: 'questions' })
     expect(JSON.stringify(await getTraining(user.id))).not.toContain('answers')
 
     const built = await json(await post({ action: 'build', prefs }))
@@ -97,6 +99,20 @@ describe('/api/hub/training', () => {
     const training = built.plan!.sessions.filter((x) => x.type === 'strength')
     expect(training.map((x) => x.day)).toEqual([0, 2, 4])
     expect(built.plan!.sessions.some((x) => x.type === 'activity' && x.suggested)).toBe(true)
+  })
+
+  it('builds on the health line alone when the founders have the questions off, and says so on the record', async () => {
+    const user = await member('line-only@example.com', true)
+    await saveServiceSettings({ training: true, healthQuestions: false })
+    try {
+      const s = await json(await GET())
+      expect(s.healthCheck).toBe('statement')
+      const built = await json(await post({ action: 'build', prefs: { ...s.draft, equipment: 'gym', experience: 'some', goals: ['stronger', 'move'] } }))
+      expect(built.plan!.prefs).toMatchObject({ goals: ['stronger', 'move'], focus: 'strength' })
+      expect((await getTraining(user.id)).readiness).toMatchObject({ cleared: true, asked: 'statement' })
+    } finally {
+      await saveServiceSettings({ healthQuestions: true })
+    }
   })
 
   it('changes the plan a tap at a time, and turns away what doesn’t fit', async () => {
@@ -288,13 +304,13 @@ describe('a running goal', () => {
     let s = await json(await post({ action: 'build', prefs, run: half() }))
     expect(s.plan!.run).toMatchObject({ distance: 'half', targetSec: 6900, days: [1, 3, 6] })
     expect(s.plan!.sessions.filter((x) => x.type === 'strength').map((x) => x.day)).toEqual([0, 2, 4])
-    expect(s.plan!.changes![0].text).toBe('Set a running goal: Half marathon in 1:55:00')
+    expect(s.plan!.changes![0].text).toBe('Added running: Half marathon in 1:55:00')
 
     // New days carry on; runs and jogs of their own aren't added on top.
     const started = s.plan!.run!.startedOn
     s = await json(await post({ action: 'run', run: { ...half(), days: [1, 6] } }))
     expect(s.plan!.run).toMatchObject({ days: [1, 6], startedOn: started })
-    expect(s.plan!.changes![0].text).toBe('Changed your running goal: Half marathon in 1:55:00')
+    expect(s.plan!.changes![0].text).toBe('Changed your running: Half marathon in 1:55:00')
     if (s.plan!.weekOf >= started) expect((await post({ action: 'add-activity', day: 5, kind: 'jog', minutes: 30 })).status).toBe(400)
     expect((await post({ action: 'run', run: { ...half(), days: [] } })).status).toBe(400)
 
@@ -302,6 +318,29 @@ describe('a running goal', () => {
     expect(s.plan!.run).toBeNull()
     expect(s.plan!.sessions.some((x) => x.type === 'activity' && x.run)).toBe(false)
     expect(s.plan!.changes![0].text).toBe('Stopped the running plan')
+  })
+
+  it('runs with no race at all, as one of their goals, and takes a run they did on their own', async () => {
+    await saveServiceSettings({ training: true })
+    await member(`norace-${Date.now()}@example.com`, true)
+    await post({ action: 'ready' })
+    const setup = { mode: 'ongoing', aim: 'further', topKm: 10, base: '5k', days: [1, 3, 6], longDay: 6 }
+    let s = await json(await post({ action: 'build', prefs: { ...prefs, goals: ['stronger'] }, run: setup }))
+    expect(s.plan!.run).toMatchObject({ mode: 'ongoing', aim: 'further', topKm: 10, raceOn: null })
+    expect(s.plan!.prefs.goals).toEqual(['stronger', 'run'])
+
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+    s = await json(await post({ action: 'log-run', on: day(-2), km: 4.2, sec: 1500 }))
+    expect(s.plan!.runLog![0]).toMatchObject({ on: day(-2), km: 4.2, sec: 1500 })
+    expect((await post({ action: 'log-run', on: day(3), km: 4, sec: null })).status).toBe(400)
+    expect((await post({ action: 'log-run', on: day(-90), km: 4, sec: null })).status).toBe(400)
+    expect((await post({ action: 'log-run', on: day(-1), km: 0, sec: null })).status).toBe(400)
+
+    // Taken off their goals, the runs come out of the week; what they ran stays.
+    s = await json(await post({ action: 'prefs', patch: { goals: ['move'] } }))
+    expect(s.plan!.run ?? null).toBeNull()
+    expect(s.plan!.sessions.some((x) => x.type === 'activity' && x.run)).toBe(false)
+    expect(s.plan!.runLog).toHaveLength(1)
   })
 
   it('is a plan on its own for someone who only runs', async () => {

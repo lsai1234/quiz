@@ -23,6 +23,9 @@ export interface Cooldown {
 const MOBILITY = EXERCISES.filter((e) => e.role === 'mobility')
 
 export function cooldownFor(session: Pick<StrengthSession, 'exercises' | 'warmup'>, prefs: Pick<TrainingPrefs, 'equipment' | 'avoid' | 'experience'>): Cooldown {
+  // "Move better": the mobility is in the session already (`splitMobility`), so there's no second lot.
+  const has = session.exercises.map((p) => exerciseById(p.id)?.role)
+  const included = has.includes('mobility') && has.some((r) => r && r !== 'mobility')
   const lifts = session.exercises.map((p) => exerciseById(p.id)).filter((e): e is Exercise => Boolean(e))
   // How much each muscle was worked: compounds count double.
   const worked = new Map<Muscle, number>()
@@ -34,5 +37,6 @@ export function cooldownFor(session: Pick<StrengthSession, 'exercises' | 'warmup
     .sort((a, b) => b.score - a.score || a.e.id.localeCompare(b.e.id))
     .map((x) => x.e.id)
   const first = lifts.find((e) => e.unit === 'reps' && e.role === 'compound' && !e.equipment.includes('bodyweight'))
+  if (included) return { ramp: first?.id ?? null, cooldown: [], addOns: [] }
   return { ramp: first?.id ?? null, cooldown: ranked.slice(0, 3), addOns: ranked.slice(3, 5) }
 }
