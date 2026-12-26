@@ -5,7 +5,7 @@ import { QuizIcon } from './QuizIcon'
 /**
  * The answer control, shared by both quizzes.
  *
- * Lifted out of `Act2Quiz` unchanged when the v2 adaptive interview arrived.
+ * Lifted out of the classic quiz unchanged when the v2 adaptive interview arrived.
  * Two quizzes drawing their own version of the same control is how they drift
  * apart visually, and a visual difference between the arms would contaminate
  * the experiment: a conversion gap has to be attributable to the questions, not

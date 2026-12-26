@@ -22,7 +22,9 @@ engine as the longer versions below, so scoring isn't repeated anywhere.
 - **Pregnancy stops it.** Anyone pregnant or breastfeeding is shown a page with
   no products, and nothing goes in a basket.
 - A goal with fewer than three products in stock isn't offered.
-- `/quiz?quizArm=v1` and `v2` still open the longer versions for comparison.
+- `/quiz?quizArm=v2` still opens the longer adaptive quiz for comparison; `v1` is
+  the Quick quiz. The older classic quiz screen (`Act2Quiz`) has been deleted, so
+  what follows about it is history; `quiz-flow.ts` and the scoring it fed remain.
 
 ## Amp Consult's ending
 

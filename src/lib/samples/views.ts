@@ -84,8 +84,8 @@ const results = (person: SamplePerson, plan: 'oneoff' | 'monthly') => `/quiz?tes
 const member = (id: string, group: string, label: string, note: string, scenario: SampleScenario, href = '/myhub'): TestViewDef => ({ id, group, label, note, kind: 'member', href, scenario })
 
 export const TEST_VIEWS: TestViewDef[] = [
-  { id: 'quiz-performance', group: 'Quiz', label: 'Classic quiz · performance', note: 'From the first question, on the performance track', kind: 'link', href: '/quiz?quizArm=v1&test=quiz&track=performance' },
-  { id: 'quiz-wellbeing', group: 'Quiz', label: 'Classic quiz · everyday wellness', note: 'From the first question, on the wellness track', kind: 'link', href: '/quiz?quizArm=v1&test=quiz&track=wellbeing' },
+  { id: 'quiz-performance', group: 'Quiz', label: 'Quick quiz · performance', note: 'From the first question, on the performance track', kind: 'link', href: '/quiz?quizArm=v1&test=quiz&track=performance' },
+  { id: 'quiz-wellbeing', group: 'Quiz', label: 'Quick quiz · everyday wellness', note: 'From the first question, on the wellness track', kind: 'link', href: '/quiz?quizArm=v1&test=quiz&track=wellbeing' },
   { id: 'quiz-adaptive', group: 'Quiz', label: 'Adaptive quiz', note: 'The newer quiz, from the first question', kind: 'link', href: '/quiz?quizArm=v2&test=quiz' },
   { id: 'quiz-consult', group: 'Quiz', label: 'Amp Consult', note: 'The consult, founders only', kind: 'link', href: '/quizv2' },
   { id: 'quiz-hub', group: 'Quiz', label: 'Quiz after joining the hub', note: 'Ends in the hub, not the results page; nothing is saved', kind: 'link', href: '/quiz?then=hub&test=quiz' },

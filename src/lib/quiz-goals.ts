@@ -3,7 +3,7 @@ import type { Goal } from './types'
 /**
  * The goal grids, shared by both quizzes.
  *
- * Extracted from `Act2Quiz` when v2 arrived. The goals screen is the one screen
+ * Extracted from the classic quiz when v2 arrived. The goals screen is the one screen
  * the two quizzes have in common and it has to stay identical between them: it
  * is the top of both funnels, so a difference in wording or ordering there
  * would move the numbers in a way that had nothing to do with the questions

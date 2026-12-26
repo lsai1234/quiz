@@ -2,7 +2,7 @@ import type { QuizTrack, QuizAnswers } from '@/lib/types'
 
 /**
  * Single source of truth for the quiz's step order and per-track inclusion.
- * `Act2Quiz` derives progress, next/prev/skip and the review jumps from this —
+ * the classic quiz derives progress, next/prev/skip and the review jumps from this —
  * replacing the old numeric-index coupling so the flow can't desync.
  *
  * Order leads with the engaging goal question; personal info comes second.

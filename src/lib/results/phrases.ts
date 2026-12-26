@@ -47,7 +47,7 @@ export const GOAL_LINES: Partial<Record<Goal, string>> = {
  * they eat. Shown above the product name and its claim, in place of a goal
  * line when one of these moved the product most.
  *
- * Wording follows the v1 quiz options (Act2Quiz.tsx). The v2 quiz sets
+ * Wording follows the v1 quiz options. The v2 quiz sets
  * trainingFocus and trainingExperience from its "training shape" answer
  * without asking them directly, so for v2 these lines are our reading of
  * what was said.

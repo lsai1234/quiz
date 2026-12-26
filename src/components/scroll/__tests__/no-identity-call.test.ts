@@ -6,13 +6,12 @@ import { readFileSync } from 'fs'
  * Its name, archetype, description, focus areas and "Routine fit" score were
  * all written by `gpt-4o-mini` (the score invented without seeing the
  * products), and nothing an AI writes may reach a customer. The reveal now
- * opens on the stack's own rule-based name. Both quiz versions finish the same
- * way, so both are checked.
+ * opens on the stack's own rule-based name.
  *
  * Read from source rather than rendered: the call sits in an async function
  * at the end of a long flow, and what matters is that it is not there at all.
  */
-const FILES = ['src/components/scroll/Act2Quiz.tsx', 'src/components/quiz/v2/QuizV2.tsx']
+const FILES = ['src/components/quiz/v2/QuizV2.tsx']
 
 /** Source with comments removed, so a note about what was removed can stay. */
 function code(path: string): string {
